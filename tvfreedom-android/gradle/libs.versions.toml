@@ -1,8 +1,8 @@
 [versions]
 # Plugin set shared with SCUS (SimpleCricketUmpireScorer), proven together on this machine.
-agp = "9.6.0-alpha02"
-kotlin = "2.5.0-Beta2"
-compose-multiplatform = "1.13.0-beta01"
+agp = "9.6.0-alpha03"
+kotlin = "2.5.0-RC"
+compose-multiplatform = "1.13.0-beta02"
 compose-material3-mp = "1.13.0-beta01"
 lifecycle-mp = "2.11.0"
 navigation3-mp = "1.2.0"
@@ -14,7 +14,7 @@ versionCode = "10"
 versionName = "0.5.1"
 
 activity-compose = "1.14.0-alpha03"
-compose-ui = "1.13.0-beta02"
+compose-ui = "1.13.0-rc01"
 material3 = "1.5.0-beta02"
 lifecycle = "2.11.0"
 coroutines = "1.11.0"
