@@ -75,3 +75,10 @@ The PC tool `tvfreedom.py` does the same job over `adb` from a computer.
 Lists for 131 TV models from 44 brands come from [Clean Your TV](https://github.com/Gathin23/cleanyourtv)
 and the [Clean Your TV app](https://github.com/udhaykumarbala/cleanyourtv-app), both MIT. See
 [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+
+## Support
+
+Free to use. If it helps you, [pay by UPI (India)](https://raghavsatyadev.github.io/donate/) or scan:
+<!-- Add when the profile is live: [GitHub Sponsors](https://github.com/sponsors/raghavsatyadev) -->
+
+<img src="https://raghavsatyadev.github.io/donate/upi-qr.png" width="180" alt="UPI QR code for satyadev@goaxb">
