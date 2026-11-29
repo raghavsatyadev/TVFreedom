@@ -11,8 +11,61 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
-// Multi-TV management, quiet background discovery, and auto-reconnect helpers.
+// Multi-TV management, quiet background discovery, and ON_RESUME auto-reconnect helpers.
+
+/**
+ * Watch foreground transitions (`platform.open`): when returning from the background while a TV is open,
+ * keep showing its cached state and quietly reconnect a stale ADB socket for up to 10 s.
+ */
+fun TvFreedomViewModel.observeForegroundReconnect() {
+    viewModelScope.launch {
+        var wasBg = false
+        platform.open.collect { count ->
+            if (count == 0) {
+                wasBg = true
+            } else if (wasBg) {
+                wasBg = false
+                if (state.info != null && !state.busy) {
+                    quietReconnectWindow()
+                }
+            }
+        }
+    }
+}
+
+private suspend fun TvFreedomViewModel.quietReconnectWindow() {
+    val deadline = TimeSource.Monotonic.markNow() + 10.seconds
+    val cur = tv
+    if (cur != null && cur.connected && runCatching { cur.sh("echo ok") }.getOrNull()?.trim() == "ok") {
+        return
+    }
+    val info = state.info ?: return
+    val saved = state.savedTv
+    val host = cur?.host ?: saved?.host ?: TvLink.parseAddress(info.host)?.first ?: return
+    val port = cur?.port ?: saved?.port ?: TvLink.parseAddress(info.host)?.second ?: 5555
+    var triedMdns = false
+    while (deadline.hasNotPassedNow() && state.info != null) {
+        tryConnectAddress(host, port, timeoutS = 3)?.let { ok ->
+            tv = ok
+            return
+        }
+        if (!triedMdns && info.serial.isNotEmpty()) {
+            triedMdns = true
+            relocateBySerial(info.serial, wide = false)?.let { moved ->
+                tv = moved
+                val updated = withContext(Dispatchers.IO) {
+                    storage.savedTvs.upsert(info.copy(host = moved.address), moved.host, moved.port)
+                }
+                update { copy(info = info.copy(host = moved.address), savedTv = updated, savedTvs = storage.savedTvs.all()) }
+                return
+            }
+        }
+        delay(1_200)
+    }
+}
 
 fun TvFreedomViewModel.loadSavedTvs() {
     viewModelScope.launch {

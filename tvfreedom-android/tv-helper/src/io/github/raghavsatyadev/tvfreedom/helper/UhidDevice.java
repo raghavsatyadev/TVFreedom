@@ -1,16 +1,16 @@
 package io.github.raghavsatyadev.tvfreedom.helper;
 
 import java.io.Closeable;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 /**
  * Pure-Java Linux /dev/uhid virtual HID driver (Android 10+, shell uid 2000).
- * Creates a transient virtual mouse or classic gamepad without native libraries or root;
- * closing the file descriptor automatically destroys the virtual device on exit.
+ * Opens /dev/uhid read-write, drains kernel output events on a daemon thread so writes never stall,
+ * and destroys the virtual mouse or classic gamepad cleanly on close.
  */
 final class UhidDevice implements Closeable {
     private static final int UHID_DESTROY = 1;
@@ -86,11 +86,12 @@ final class UhidDevice implements Closeable {
         (byte) 0xC0       // End Collection
     };
 
-    private final FileOutputStream out;
-    private boolean closed = false;
+    private final RandomAccessFile dev;
+    private final Object writeLock = new Object();
+    private volatile boolean closed = false;
 
     private UhidDevice(String name, String uniq, int productId, byte[] descriptor) throws IOException {
-        this.out = new FileOutputStream("/dev/uhid");
+        this.dev = new RandomAccessFile("/dev/uhid", "rw");
         ByteBuffer buf = ByteBuffer.allocate(UHID_EVENT_SIZE).order(ByteOrder.LITTLE_ENDIAN);
         buf.putInt(0, UHID_CREATE2);
         putFixedString(buf, 4, 128, name);
@@ -104,8 +105,26 @@ final class UhidDevice implements Closeable {
         buf.putInt(276, 0);
         buf.position(280);
         buf.put(descriptor);
-        out.write(buf.array(), 0, UHID_EVENT_SIZE);
-        out.flush();
+        synchronized (writeLock) {
+            dev.write(buf.array(), 0, UHID_EVENT_SIZE);
+        }
+        startEventDrain(uniq);
+    }
+
+    /** Drain kernel UHID_START / UHID_OPEN / UHID_OUTPUT events in the background. */
+    private void startEventDrain(String tag) {
+        Thread t = new Thread(() -> {
+            byte[] sink = new byte[UHID_EVENT_SIZE];
+            while (!closed) {
+                try {
+                    if (dev.read(sink) < 0) break;
+                } catch (Throwable ignored) {
+                    break;
+                }
+            }
+        }, "uhid-drain-" + tag);
+        t.setDaemon(true);
+        t.start();
     }
 
     static UhidDevice createMouse() throws IOException {
@@ -123,8 +142,9 @@ final class UhidDevice implements Closeable {
         buf.putShort(4, (short) report.length);
         buf.position(6);
         buf.put(report);
-        out.write(buf.array());
-        out.flush();
+        synchronized (writeLock) {
+            if (!closed) dev.write(buf.array());
+        }
     }
 
     void sendMouse(int buttons, int dx, int dy, int wheel) throws IOException {
@@ -162,14 +182,15 @@ final class UhidDevice implements Closeable {
     public void close() {
         if (closed) return;
         closed = true;
-        try {
-            ByteBuffer buf = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
-            buf.putInt(0, UHID_DESTROY);
-            out.write(buf.array());
-            out.flush();
-        } catch (Throwable ignored) {
-        } finally {
-            try { out.close(); } catch (Throwable ignored) {}
+        synchronized (writeLock) {
+            try {
+                ByteBuffer buf = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
+                buf.putInt(0, UHID_DESTROY);
+                dev.write(buf.array());
+            } catch (Throwable ignored) {
+            } finally {
+                try { dev.close(); } catch (Throwable ignored) {}
+            }
         }
     }
 }

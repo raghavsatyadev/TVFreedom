@@ -144,7 +144,16 @@ fun TvFreedomViewModel.remoteScreenOff() {
     viewModelScope.launch {
         val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
         val sdk = state.info?.sdk?.toIntOrNull() ?: withContext(Dispatchers.IO) { HomeOps(t).sdk() }
-        val msg = withContext(Dispatchers.IO) { RemoteSession.screenOffKeepAudio(t, sdk) }
+        val session = activeRemote
+        val msg = withContext(Dispatchers.IO) {
+            session?.screenOffKeepAudio(sdk) ?: RemoteSession.screenOffKeepAudio(t, sdk)
+        }
         update { copy(notice = msg) }
+    }
+}
+
+fun TvFreedomViewModel.remoteScreenOn() {
+    viewModelScope.launch(Dispatchers.IO) {
+        activeRemote?.screenOn() ?: tv?.let { runCatching { it.sh("input keyevent 224") } }
     }
 }

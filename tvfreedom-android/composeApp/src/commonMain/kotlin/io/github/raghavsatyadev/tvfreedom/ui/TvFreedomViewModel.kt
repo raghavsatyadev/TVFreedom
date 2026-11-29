@@ -46,6 +46,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         loadSavedTvs()
         loadDebloatPrefs()
         checkUpdates()
+        observeForegroundReconnect()
     }
 
     /** The Connect screen's address box. Kept here, so a failed connect or a list redraw keeps what was typed. */

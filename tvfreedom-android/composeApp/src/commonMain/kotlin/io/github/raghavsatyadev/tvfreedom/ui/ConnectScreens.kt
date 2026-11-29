@@ -96,7 +96,7 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
                                 else -> "Network debugging"
                             })
                         },
-                    ) { Text(c.address) }
+                    ) { Text(if (c.hostname.isNotEmpty()) "${c.hostname} (${c.address})" else c.address) }
                 }
             }
         }

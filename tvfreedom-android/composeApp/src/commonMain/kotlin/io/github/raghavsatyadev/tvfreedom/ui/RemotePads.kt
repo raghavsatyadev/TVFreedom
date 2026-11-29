@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -226,7 +227,8 @@ fun PointerControl(
 
 /**
  * Classic sideways game controller laid out upright on the phone:
- * D-pad or Stick on top, Home / Select / Start in the middle, X / Y / A / B diamond + L / R at bottom.
+ * Hold sideways (turn 90° counter-clockwise): D-pad/Stick under left thumb, Home/Select/Start in middle,
+ * X/Y/A/B diamond under right thumb, L/R shoulders along the top edge. All labels rotate 90° to read upright.
  */
 @Composable
 fun GamepadControl(
@@ -235,7 +237,6 @@ fun GamepadControl(
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val c = MaterialTheme.colorScheme
     var useStick by remember { mutableStateOf(false) }
     var mask by remember { mutableIntStateOf(0) }
     var hat by remember { mutableIntStateOf(8) } // 8 = centered (null state)
@@ -259,46 +260,69 @@ fun GamepadControl(
     ) {
         if (uhidError.isNotEmpty()) Notice(uhidError)
 
+        // Top half (left hand when rotated sideways): L shoulder + D-pad or Stick
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            PadButton("L", { setBit(4, it) }, Modifier.width(72.dp).height(42.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !useStick, onClick = { useStick = false; push(newLx = 0, newLy = 0) }, label = { Text("D-pad") })
-                FilterChip(selected = useStick, onClick = { useStick = true; push(newHat = 8) }, label = { Text("Stick") })
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                FilterChip(
+                    selected = !useStick,
+                    onClick = { useStick = false; push(newLx = 0, newLy = 0) },
+                    label = { Text("D-pad") },
+                )
+                FilterChip(
+                    selected = useStick,
+                    onClick = { useStick = true; push(newHat = 8) },
+                    label = { Text("Stick") },
+                )
             }
-            PadButton("R", { setBit(5, it) }, Modifier.width(72.dp).height(42.dp))
+            if (useStick) {
+                // Rotate drag axes 90° counter-clockwise so landscape stick matches screen axes
+                ThumbStick(
+                    onMove = { px, py -> push(newLx = py, newLy = -px) },
+                    modifier = Modifier.size(164.dp),
+                )
+            } else {
+                // Sideways orientation: portrait Right=Up(0), Left=Down(4), Top=Left(6), Bottom=Right(2)
+                Box(Modifier.size(164.dp)) {
+                    PadButton("◀", { push(newHat = if (it) 6 else 8) }, Modifier.align(Alignment.TopCenter).size(52.dp), rotated = true)
+                    PadButton("▶", { push(newHat = if (it) 2 else 8) }, Modifier.align(Alignment.BottomCenter).size(52.dp), rotated = true)
+                    PadButton("▼", { push(newHat = if (it) 4 else 8) }, Modifier.align(Alignment.CenterStart).size(52.dp), rotated = true)
+                    PadButton("▲", { push(newHat = if (it) 0 else 8) }, Modifier.align(Alignment.CenterEnd).size(52.dp), rotated = true)
+                }
+            }
+            PadButton("L", { setBit(4, it) }, Modifier.width(56.dp).height(96.dp), rotated = true)
         }
 
-        if (useStick) {
-            ThumbStick(
-                onMove = { x, y -> push(newLx = x, newLy = y) },
-                modifier = Modifier.size(164.dp),
-            )
-        } else {
-            Box(Modifier.size(164.dp)) {
-                PadButton("▲", { push(newHat = if (it) 0 else 8) }, Modifier.align(Alignment.TopCenter).size(52.dp))
-                PadButton("▼", { push(newHat = if (it) 4 else 8) }, Modifier.align(Alignment.BottomCenter).size(52.dp))
-                PadButton("◀", { push(newHat = if (it) 6 else 8) }, Modifier.align(Alignment.CenterStart).size(52.dp))
-                PadButton("▶", { push(newHat = if (it) 2 else 8) }, Modifier.align(Alignment.CenterEnd).size(52.dp))
-            }
-        }
-
+        // Middle: Home, Select, Start
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            PadButton("Select", { setBit(6, it) }, Modifier.height(40.dp))
-            FilledTonalButton(onClick = onHome, shapes = ButtonDefaults.shapes()) { Icon(Icons.Home, "Home") }
-            PadButton("Start", { setBit(7, it) }, Modifier.height(40.dp))
+            PadButton("SEL", { setBit(6, it) }, Modifier.size(56.dp), rotated = true)
+            FilledTonalButton(onClick = onHome, shapes = ButtonDefaults.shapes()) {
+                Icon(Icons.Home, "Home", Modifier.graphicsLayer { rotationZ = 90f })
+            }
+            PadButton("STR", { setBit(7, it) }, Modifier.size(56.dp), rotated = true)
         }
 
-        Box(Modifier.size(176.dp)) {
-            PadButton("X", { setBit(2, it) }, Modifier.align(Alignment.TopCenter).size(56.dp), accent = true)
-            PadButton("B", { setBit(1, it) }, Modifier.align(Alignment.BottomCenter).size(56.dp), accent = true)
-            PadButton("Y", { setBit(3, it) }, Modifier.align(Alignment.CenterStart).size(56.dp), accent = true)
-            PadButton("A", { setBit(0, it) }, Modifier.align(Alignment.CenterEnd).size(56.dp), accent = true)
+        // Bottom half (right hand when rotated sideways): classic Nintendo X/Y/A/B diamond + R shoulder
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(56.dp))
+            Box(Modifier.size(176.dp)) {
+                PadButton("Y", { setBit(3, it) }, Modifier.align(Alignment.TopCenter).size(56.dp), accent = true, rotated = true)
+                PadButton("A", { setBit(0, it) }, Modifier.align(Alignment.BottomCenter).size(56.dp), accent = true, rotated = true)
+                PadButton("B", { setBit(1, it) }, Modifier.align(Alignment.CenterStart).size(56.dp), accent = true, rotated = true)
+                PadButton("X", { setBit(2, it) }, Modifier.align(Alignment.CenterEnd).size(56.dp), accent = true, rotated = true)
+            }
+            PadButton("R", { setBit(5, it) }, Modifier.width(56.dp).height(96.dp), rotated = true)
         }
     }
 }
 
 @Composable
-private fun PadButton(label: String, onPressChange: (Boolean) -> Unit, modifier: Modifier = Modifier, accent: Boolean = false) {
+private fun PadButton(
+    label: String,
+    onPressChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    rotated: Boolean = false,
+) {
     val c = MaterialTheme.colorScheme
     var down by remember { mutableStateOf(false) }
     val bg = when {
@@ -327,10 +351,15 @@ private fun PadButton(label: String, onPressChange: (Boolean) -> Unit, modifier:
                     onPressChange(false)
                 }
             }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = fg)
+        Text(
+            label,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = fg,
+            modifier = Modifier.graphicsLayer { rotationZ = if (rotated) 90f else 0f },
+        )
     }
 }
 

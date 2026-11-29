@@ -40,19 +40,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvApp
 
-/** App manager + APK / split / bundle sideloader + TV app store launcher. */
+/** Stateful shell for App manager + APK / split / bundle sideloader + TV app store launcher. */
 @Composable
 fun AppsScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val a = s.apps
+    val pickApk = rememberApkPicker(vm::onApkPicked)
+    AppsContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.TV) },
+        onPickApk = pickApk,
+        onOpenStore = { vm.openTvStore() },
+        onRefresh = vm::refreshApps,
+        onFilter = vm::setAppFilter,
+        onOpenApp = vm::openTvApp,
+        onStopApp = vm::stopTvApp,
+        onToggleEnable = vm::toggleTvAppEnabled,
+        onUninstall = vm::uninstallTvApp,
+        onConfirmInstall = vm::confirmPendingInstall,
+        onCancelInstall = vm::cancelPendingInstall,
+    )
+}
+
+/** Stateless, previewable Apps & Sideloader screen. */
+@Composable
+fun AppsContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    onPickApk: () -> Unit = {},
+    onOpenStore: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onFilter: (AppFilter) -> Unit = {},
+    onOpenApp: (TvApp) -> Unit = {},
+    onStopApp: (TvApp) -> Unit = {},
+    onToggleEnable: (TvApp) -> Unit = {},
+    onUninstall: (TvApp) -> Unit = {},
+    onConfirmInstall: () -> Unit = {},
+    onCancelInstall: () -> Unit = {},
+) {
+    val a = state.apps
     var query by rememberSaveable { mutableStateOf("") }
     var expandedPkg by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmToggle by remember { mutableStateOf<TvApp?>(null) }
     var confirmUninstall by remember { mutableStateOf<TvApp?>(null) }
-    val pickApk = rememberApkPicker(vm::onApkPicked)
 
     val filtered = remember(a.apps, a.filter, query) {
         val q = query.trim().lowercase()
@@ -68,21 +100,28 @@ fun AppsScreen(vm: TvFreedomViewModel) {
         }
     }
 
+    val age = formatAge(a.lastSeenMs)
+    val sub = when {
+        a.apps.isNotEmpty() && age.isNotEmpty() -> "${a.apps.size} apps · last seen $age"
+        a.apps.isNotEmpty() -> "${a.apps.size} apps on TV"
+        else -> state.savedTv?.displayName
+    }
+
     Page(
         title = "Apps",
-        state = s,
-        subtitle = if (a.apps.isNotEmpty()) "${a.apps.size} apps on TV" else s.savedTv?.displayName,
-        onBack = { vm.go(Screen.TV) },
+        state = state,
+        subtitle = sub,
+        onBack = onBack,
         actions = {
-            IconButton(onClick = { vm.openTvStore() }, enabled = !s.busy) { Icon(Icons.Store, "Open TV Store") }
-            IconButton(onClick = vm::refreshApps, enabled = !s.busy && !a.loading) { Icon(Icons.Refresh, "Refresh apps") }
+            IconButton(onClick = onOpenStore, enabled = !state.busy) { Icon(Icons.Store, "Open TV Store") }
+            IconButton(onClick = onRefresh, enabled = !state.busy && !a.loading) { Icon(Icons.Refresh, "Refresh apps") }
         },
-        fab = Fab("Install APK", Icons.Add, pickApk),
+        fab = Fab("Install APK", Icons.Add, onPickApk),
     ) {
         item(key = "quick") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondAction("Install APK / Bundle", Icons.Upload, enabled = !s.busy, modifier = Modifier.weight(1f), onClick = pickApk)
-                SecondAction("TV Store", Icons.Store, enabled = !s.busy, onClick = { vm.openTvStore() })
+                SecondAction("Install APK / Bundle", Icons.Upload, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onPickApk)
+                SecondAction("TV Store", Icons.Store, enabled = !state.busy, onClick = onOpenStore)
             }
         }
         item(key = "search") {
@@ -103,7 +142,7 @@ fun AppsScreen(vm: TvFreedomViewModel) {
                 AppFilter.entries.forEach { f ->
                     FilterChip(
                         selected = a.filter == f,
-                        onClick = { vm.setAppFilter(f) },
+                        onClick = { onFilter(f) },
                         label = { Text(f.label) },
                     )
                 }
@@ -126,10 +165,10 @@ fun AppsScreen(vm: TvFreedomViewModel) {
                     index = i,
                     total = filtered.size,
                     expanded = expandedPkg == app.pkg,
-                    busy = s.busy,
+                    busy = state.busy,
                     onToggleExpand = { expandedPkg = if (expandedPkg == app.pkg) null else app.pkg },
-                    onOpen = { vm.openTvApp(app) },
-                    onStop = { vm.stopTvApp(app) },
+                    onOpen = { onOpenApp(app) },
+                    onStop = { onStopApp(app) },
                     onToggleEnable = { confirmToggle = app },
                     onUninstall = { confirmUninstall = app },
                 )
@@ -155,7 +194,7 @@ fun AppsScreen(vm: TvFreedomViewModel) {
             },
             confirmButton = {
                 Button(
-                    onClick = { confirmToggle = null; vm.toggleTvAppEnabled(app) },
+                    onClick = { confirmToggle = null; onToggleEnable(app) },
                     shapes = ButtonDefaults.shapes(),
                 ) { Text(if (app.isDisabled) "Turn on" else "Turn off") }
             },
@@ -173,7 +212,7 @@ fun AppsScreen(vm: TvFreedomViewModel) {
             text = { Text("Removes ${app.pkg} and its data from this TV. You can reinstall it later from the store or an APK.") },
             confirmButton = {
                 Button(
-                    onClick = { confirmUninstall = null; vm.uninstallTvApp(app) },
+                    onClick = { confirmUninstall = null; onUninstall(app) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
@@ -191,9 +230,9 @@ fun AppsScreen(vm: TvFreedomViewModel) {
         InstallInspectDialog(
             pending = pending,
             progress = a.installProgress,
-            busy = s.busy,
-            onInstall = vm::confirmPendingInstall,
-            onDismiss = vm::cancelPendingInstall,
+            busy = state.busy,
+            onInstall = onConfirmInstall,
+            onDismiss = onCancelInstall,
         )
     }
 }

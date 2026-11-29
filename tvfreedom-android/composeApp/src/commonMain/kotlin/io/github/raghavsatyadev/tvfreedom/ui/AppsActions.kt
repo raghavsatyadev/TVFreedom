@@ -30,6 +30,7 @@ data class AppsUi(
     val apps: List<TvApp> = emptyList(),
     val filter: AppFilter = AppFilter.ALL,
     val loading: Boolean = false,
+    val lastSeenMs: Long = 0L,
     val pendingInstall: PendingInstall? = null,
     val installProgress: Float? = null,
 )
@@ -38,7 +39,18 @@ internal fun TvFreedomViewModel.setApps(f: AppsUi.() -> AppsUi) = update { copy(
 
 fun TvFreedomViewModel.openApps() {
     update { copy(screen = Screen.APPS, notice = "") }
-    if (state.apps.apps.isEmpty()) refreshApps()
+    val savedId = state.savedTv?.id
+    if (state.apps.apps.isEmpty() && savedId != null) {
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { storage.tvCache.loadApps(savedId) }
+            if (cached != null && state.apps.apps.isEmpty()) {
+                setApps { copy(apps = cached.apps, lastSeenMs = cached.savedAtMs) }
+            }
+            refreshApps()
+        }
+    } else if (state.apps.apps.isEmpty()) {
+        refreshApps()
+    }
 }
 
 fun TvFreedomViewModel.setAppFilter(filter: AppFilter) = setApps { copy(filter = filter) }
@@ -52,8 +64,10 @@ fun TvFreedomViewModel.refreshApps() {
             val keep = withContext(Dispatchers.IO) { storage.keep() }
             val dex = withContext(Dispatchers.IO) { storage.helperDex() }
             val list = withContext(Dispatchers.IO) { AppOps(t).loadApps(keep, dex) }
-            setApps { copy(apps = list) }
+            val nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            setApps { copy(apps = list, lastSeenMs = nowMs) }
             state.savedTv?.let { saved ->
+                withContext(Dispatchers.IO) { storage.tvCache.saveApps(saved.id, list, nowMs) }
                 val updated = withContext(Dispatchers.IO) {
                     storage.savedTvs.updateCache(
                         id = saved.id,

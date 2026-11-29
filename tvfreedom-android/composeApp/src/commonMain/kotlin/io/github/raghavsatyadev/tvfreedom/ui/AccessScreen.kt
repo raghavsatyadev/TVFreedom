@@ -28,10 +28,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-/** "Who has access" — active ADB connections, authorized ADB keys (fingerprints + last seen), revoke others, and answer debugging prompt. */
+/** Thin stateful shell for "Who has access" ADB audit screen. */
 @Composable
 fun AccessScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
+    AccessContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.TV) },
+        onRefresh = vm::refreshAccess,
+        onAnswerPrompt = vm::answerDebugPrompt,
+        onToggleKnown = vm::toggleKnownClient,
+        onRevokeOthers = vm::revokeOtherAdbKeys,
+    )
+}
+
+/** Stateless, previewable "Who has access" ADB connections & authorized keys screen. */
+@Composable
+fun AccessContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onAnswerPrompt: (Boolean, Boolean) -> Unit = { _, _ -> },
+    onToggleKnown: (String) -> Unit = {},
+    onRevokeOthers: () -> Unit = {},
+) {
+    val s = state
     val a = s.access
     val report = a.report
     var confirmRevoke by remember { mutableStateOf(false) }
@@ -40,9 +60,9 @@ fun AccessScreen(vm: TvFreedomViewModel) {
         title = "Who has access",
         state = s,
         subtitle = s.savedTv?.displayName ?: s.info?.model,
-        onBack = { vm.go(Screen.TV) },
+        onBack = onBack,
         actions = {
-            IconButton(onClick = vm::refreshAccess, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
+            IconButton(onClick = onRefresh, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
         },
     ) {
         if (report.allowPromptVisible) {
@@ -57,10 +77,10 @@ fun AccessScreen(vm: TvFreedomViewModel) {
                         Text("You can answer the TV's dialog right from this phone.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { vm.answerDebugPrompt(allow = true, alwaysAllow = true) }, shapes = ButtonDefaults.shapes()) {
+                            Button(onClick = { onAnswerPrompt(true, true) }, shapes = ButtonDefaults.shapes()) {
                                 Text("Always allow")
                             }
-                            TextButton(onClick = { vm.answerDebugPrompt(allow = false, alwaysAllow = false) }, shapes = ButtonDefaults.shapes()) {
+                            TextButton(onClick = { onAnswerPrompt(false, false) }, shapes = ButtonDefaults.shapes()) {
                                 Text("Dismiss")
                             }
                         }
@@ -92,7 +112,7 @@ fun AccessScreen(vm: TvFreedomViewModel) {
                             )
                         },
                         trailingContent = if (!client.isThisPhone) ({
-                            TextButton(onClick = { vm.toggleKnownClient(client.ip) }, shapes = ButtonDefaults.shapes()) {
+                            TextButton(onClick = { onToggleKnown(client.ip) }, shapes = ButtonDefaults.shapes()) {
                                 Text(if (client.markedMine) "Marked mine" else "It's mine")
                             }
                         }) else null,
@@ -158,7 +178,7 @@ fun AccessScreen(vm: TvFreedomViewModel) {
             text = { Text("Removes every other computer authorized to reach this TV over ADB, keeping only this phone (or opens Developer options if the TV locks the key file).") },
             confirmButton = {
                 Button(
-                    onClick = { confirmRevoke = false; vm.revokeOtherAdbKeys() },
+                    onClick = { confirmRevoke = false; onRevokeOthers() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,

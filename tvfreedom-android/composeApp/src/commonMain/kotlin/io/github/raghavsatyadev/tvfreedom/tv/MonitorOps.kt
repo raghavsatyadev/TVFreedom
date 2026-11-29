@@ -261,14 +261,21 @@ object MonitorParse {
     fun bluetooth(raw: String): List<ConnectedDevice> {
         val out = mutableListOf<ConnectedDevice>()
         val macRx = Regex("""([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})""")
+        val bracketRx = Regex("""^\s*\[[^\]]*]\s*""")
         raw.lines().forEach { line ->
             val t = line.trim()
+            if ('{' in t || "profile connection" in t || "metadata(" in t) return@forEach
             val mac = macRx.find(t)?.groupValues?.get(1) ?: return@forEach
-            val after = t.substringAfter(mac).trim().trimStart('(', '[', ' ').trimEnd(')')
-            val name = Regex("""\(([^)]+)\)""").find(t)?.groupValues?.get(1)
-                ?: after.substringBefore(" [").ifEmpty { mac }
+            val afterMac = t.substringAfter(mac).trim()
+            val stripped = bracketRx.replace(afterMac, "").trim()
+            val parenName = Regex("""\(([^)=|]+)\)""").find(stripped)?.groupValues?.get(1)?.trim()
+            val name = when {
+                !parenName.isNullOrEmpty() -> parenName
+                stripped.isNotEmpty() -> stripped.substringBefore(" [").trim()
+                else -> mac
+            }
             val connected = "connected" in t.lowercase() && "disconnected" !in t.lowercase()
-            if (out.none { it.address == mac }) out += ConnectedDevice(name.trim(), mac, connected)
+            if (out.none { it.address == mac }) out += ConnectedDevice(name, mac, connected)
         }
         return out
     }

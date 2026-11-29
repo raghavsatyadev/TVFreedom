@@ -37,7 +37,11 @@ fun TvFreedomViewModel.openMonitor() {
     lastNetSnap = null
     update { copy(screen = Screen.MONITOR, notice = "") }
     refreshMonitorFacts()
-    viewModelScope.launch { sampleMonitorOnce() }
+    viewModelScope.launch {
+        sampleMonitorOnce()
+        kotlinx.coroutines.delay(500)
+        sampleMonitorOnce()
+    }
 }
 
 fun TvFreedomViewModel.setMonitorTab(tab: Int) {
@@ -102,7 +106,11 @@ fun TvFreedomViewModel.refreshTvVitalsQuietly() {
             }
         }
     }
-    viewModelScope.launch { sampleMonitorOnce() }
+    viewModelScope.launch {
+        sampleMonitorOnce()
+        kotlinx.coroutines.delay(500)
+        sampleMonitorOnce()
+    }
 }
 
 fun TvFreedomViewModel.refreshPerAppMonitor() {

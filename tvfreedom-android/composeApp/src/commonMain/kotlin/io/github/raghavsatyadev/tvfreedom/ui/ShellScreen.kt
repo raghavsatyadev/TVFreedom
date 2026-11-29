@@ -64,15 +64,33 @@ private val QUICK_SHELL_CMDS = listOf(
     "logcat -d -t 40",
 )
 
-/** Interactive `adb shell` terminal: selectable/copyable output, pinned input bar, confirms any mutating command. */
+/** Stateful shell for the interactive ADB Shell terminal. */
 @Composable
 fun ShellScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
+    val copyText = rememberCopyText()
+    ShellContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.TV) },
+        onRun = vm::runShellCommand,
+        onClear = vm::clearShell,
+        onCopyAll = { text -> copyText(text); vm.tellNotice("Copied shell output to clipboard.") },
+    )
+}
+
+/** Stateless, previewable ADB Shell screen. */
+@Composable
+fun ShellContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    onRun: (String) -> Unit = {},
+    onClear: () -> Unit = {},
+    onCopyAll: (String) -> Unit = {},
+) {
+    val s = state
     val sh = s.shell
     var input by rememberSaveable { mutableStateOf("") }
     var pendingConfirm by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
-    val copyText = rememberCopyText()
 
     LaunchedEffect(sh.entries.size) {
         if (sh.entries.isNotEmpty()) listState.animateScrollToItem(sh.entries.size - 1)
@@ -85,7 +103,7 @@ fun ShellScreen(vm: TvFreedomViewModel) {
             pendingConfirm = cmd
         } else {
             input = ""
-            vm.runShellCommand(cmd)
+            onRun(cmd)
         }
     }
 
@@ -94,15 +112,13 @@ fun ShellScreen(vm: TvFreedomViewModel) {
         topBar = {
             TopAppBar(
                 title = { Text("ADB Shell") },
-                navigationIcon = { IconButton(onClick = { vm.go(Screen.TV) }) { Icon(Icons.Back, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Back, "Back") } },
                 actions = {
                     if (sh.entries.isNotEmpty()) {
                         IconButton(onClick = {
-                            val all = sh.entries.joinToString("\n\n") { "$ ${it.command}\n${it.output}" }
-                            copyText(all)
-                            vm.tellNotice("Copied shell output to clipboard.")
+                            onCopyAll(sh.entries.joinToString("\n\n") { "$ ${it.command}\n${it.output}" })
                         }) { Icon(Icons.Copy, "Copy all output") }
-                        IconButton(onClick = vm::clearShell) { Icon(Icons.Delete, "Clear") }
+                        IconButton(onClick = onClear) { Icon(Icons.Delete, "Clear") }
                     }
                 },
             )
@@ -213,7 +229,7 @@ fun ShellScreen(vm: TvFreedomViewModel) {
                     onClick = {
                         pendingConfirm = null
                         input = ""
-                        vm.runShellCommand(cmd)
+                        onRun(cmd)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,

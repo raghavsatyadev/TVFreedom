@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.helper;
 
 import android.hardware.input.InputManager;
+import android.os.IBinder;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.view.InputDevice;
@@ -15,8 +16,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Transient persistent Remote session helper run via app_process from /data/local/tmp.
- * Injects low-latency key/text events via InputManager and optional /dev/uhid mouse + gamepad.
- * Exits and tears down all virtual HID devices immediately when stdin closes or QUIT arrives.
+ * Injects low-latency key/text events via InputManager, /dev/uhid mouse + gamepad,
+ * and SurfaceControl display power-off (keep audio playing on Android 13 or older).
  */
 public final class RemoteMain {
     private static Object inputManager;
@@ -84,6 +85,12 @@ public final class RemoteMain {
                         );
                     }
                     break;
+                case "SCREEN_OFF":
+                    setDisplayPower(0);
+                    break;
+                case "SCREEN_ON":
+                    setDisplayPower(2);
+                    break;
                 case "CLOSE_HID":
                     closeHid();
                     break;
@@ -94,6 +101,48 @@ public final class RemoteMain {
             System.out.println("ERR " + t.getMessage());
             System.out.flush();
         }
+    }
+
+    /** Turn display panel off (mode=0) or on (mode=2) via SurfaceControl without pausing audio (Android <=13). */
+    private static void setDisplayPower(int mode) {
+        try {
+            Class<?> sc = Class.forName("android.view.SurfaceControl");
+            IBinder token = resolveDisplayToken(sc);
+            if (token == null) {
+                System.out.println("ERR SCREEN no display token");
+                System.out.flush();
+                return;
+            }
+            Method setMode = sc.getMethod("setDisplayPowerMode", IBinder.class, int.class);
+            setMode.invoke(null, token, mode);
+            System.out.println(mode == 0 ? "OK SCREEN_OFF" : "OK SCREEN_ON");
+        } catch (Throwable t) {
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            System.out.println("ERR SCREEN " + cause.getMessage());
+        }
+        System.out.flush();
+    }
+
+    private static IBinder resolveDisplayToken(Class<?> sc) {
+        try {
+            Method m = sc.getMethod("getInternalDisplayToken");
+            IBinder tok = (IBinder) m.invoke(null);
+            if (tok != null) return tok;
+        } catch (Throwable ignored) {}
+        try {
+            Method idsMethod = sc.getMethod("getPhysicalDisplayIds");
+            long[] ids = (long[]) idsMethod.invoke(null);
+            if (ids != null && ids.length > 0) {
+                Method tokMethod = sc.getMethod("getPhysicalDisplayToken", long.class);
+                IBinder tok = (IBinder) tokMethod.invoke(null, ids[0]);
+                if (tok != null) return tok;
+            }
+        } catch (Throwable ignored) {}
+        try {
+            Method m = sc.getMethod("getBuiltInDisplay", int.class);
+            return (IBinder) m.invoke(null, 0);
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     private static void initMouse() {
@@ -133,7 +182,6 @@ public final class RemoteMain {
 
     private static void initInputManager() {
         try {
-            // Android 14+ uses InputManagerGlobal; older Android uses InputManager.getInstance().
             Class<?> cls;
             try {
                 cls = Class.forName("android.hardware.input.InputManagerGlobal");

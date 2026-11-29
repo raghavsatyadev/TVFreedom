@@ -55,7 +55,7 @@ sealed interface ConnectResult {
 }
 
 /** A TV found on the network: [why] says how (mDNS service or open port 5555); [pairing] is a pairing port. */
-data class Candidate(val address: String, val why: String, val pairing: Boolean = false)
+data class Candidate(val address: String, val why: String, val pairing: Boolean = false, val hostname: String = "")
 
 /** Finds TVs and opens adb connections to them, with this phone's adb key. */
 interface TvLink {

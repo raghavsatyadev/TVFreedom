@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,15 +59,49 @@ import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
 import io.github.raghavsatyadev.tvfreedom.tv.RemoteMode
 import io.github.raghavsatyadev.tvfreedom.tv.STREAMING_CATALOG
 
-/**
- * Full-featured phone Remote with pinned controls (never scroll away):
- * D-pad, Touchpad, Mouse Pointer (/dev/uhid), Game Controller (/dev/uhid), keyboard input,
- * fixed-HDMI volume detection, streaming shortcuts, any-app launcher, screen-off and restart.
- */
+/** Thin stateful shell for the phone Remote; tears down transient `/dev/uhid` helper on exit. */
 @Composable
 fun RemoteScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val r = s.remote
+    DisposableEffect(Unit) { onDispose { vm.closeRemote() } }
+    RemoteContent(
+        title = vm.state.savedTv?.displayName ?: vm.state.info?.model ?: "Remote",
+        notice = vm.state.notice,
+        remote = vm.state.remote,
+        onBack = { vm.go(Screen.TV) },
+        onMode = vm::setRemoteMode,
+        onKey = vm::remoteKey,
+        onText = vm::remoteText,
+        onMouse = vm::remoteMouse,
+        onGamepad = vm::remoteGamepad,
+        onToggleHaptics = vm::toggleRemoteHaptics,
+        onScreenOff = vm::remoteScreenOff,
+        onScreenOn = vm::remoteScreenOn,
+        onRestart = vm::rebootAndCheck,
+        onLaunchApp = vm::remoteLaunchApp,
+        onSaveShortcuts = vm::setRemoteShortcuts,
+    )
+}
+
+/** Stateless, previewable Remote screen with pinned D-pad/Touchpad/Pointer/Gamepad, keyboard & shortcuts. */
+@Composable
+fun RemoteContent(
+    title: String,
+    notice: String,
+    remote: RemoteUi,
+    onBack: () -> Unit = {},
+    onMode: (RemoteMode) -> Unit = {},
+    onKey: (Int) -> Unit = {},
+    onText: (String) -> Unit = {},
+    onMouse: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onGamepad: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onToggleHaptics: () -> Unit = {},
+    onScreenOff: () -> Unit = {},
+    onScreenOn: () -> Unit = {},
+    onRestart: () -> Unit = {},
+    onLaunchApp: (String) -> Unit = {},
+    onSaveShortcuts: (List<String>) -> Unit = {},
+) {
+    val r = remote
     val haptic = LocalHapticFeedback.current
     var modeMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
@@ -76,20 +111,18 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
     var confirmRestart by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
 
-    DisposableEffect(Unit) { onDispose { vm.closeRemote() } }
-
     fun sendKey(code: Int) {
         if (r.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        vm.remoteKey(code)
+        onKey(code)
     }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             TopAppBar(
-                title = { Text(s.savedTv?.displayName ?: s.info?.model ?: "Remote") },
+                title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = { vm.go(Screen.TV) }) { Icon(Icons.Back, "Back") }
+                    IconButton(onClick = onBack) { Icon(Icons.Back, "Back") }
                 },
                 actions = {
                     Box {
@@ -102,7 +135,7 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
                                 DropdownMenuItem(
                                     text = { Text(m.label) },
                                     leadingIcon = { Icon(modeIcon(m), null) },
-                                    onClick = { modeMenu = false; vm.setRemoteMode(m) },
+                                    onClick = { modeMenu = false; onMode(m) },
                                 )
                             }
                         }
@@ -113,7 +146,12 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
                             DropdownMenuItem(
                                 text = { Text("Screen off (keep audio)") },
                                 leadingIcon = { Icon(Icons.ScreenOff, null) },
-                                onClick = { moreMenu = false; vm.remoteScreenOff() },
+                                onClick = { moreMenu = false; onScreenOff() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Wake screen") },
+                                leadingIcon = { Icon(Icons.Tv, null) },
+                                onClick = { moreMenu = false; onScreenOn() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Restart TV") },
@@ -123,7 +161,7 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
                             DropdownMenuItem(
                                 text = { Text(if (r.haptics) "Key vibration: On" else "Key vibration: Off") },
                                 leadingIcon = { Icon(Icons.Touch, null) },
-                                onClick = { moreMenu = false; vm.toggleRemoteHaptics() },
+                                onClick = { moreMenu = false; onToggleHaptics() },
                             )
                             DropdownMenuItem(
                                 text = { Text("Edit streaming buttons") },
@@ -145,17 +183,17 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (s.notice.isNotEmpty()) Notice(s.notice)
+            if (notice.isNotEmpty()) Notice(notice)
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(targetState = r.mode, label = "remote-mode") { mode ->
                     when (mode) {
                         RemoteMode.DPAD -> DpadControl(onKey = ::sendKey)
                         RemoteMode.TOUCHPAD -> TouchpadControl(onKey = ::sendKey)
-                        RemoteMode.POINTER -> PointerControl(uhidError = r.uhidError, onMouse = vm::remoteMouse)
+                        RemoteMode.POINTER -> PointerControl(uhidError = r.uhidError, onMouse = onMouse)
                         RemoteMode.GAMEPAD -> GamepadControl(
                             uhidError = r.uhidError,
-                            onGamepad = vm::remoteGamepad,
+                            onGamepad = onGamepad,
                             onHome = { sendKey(KeyCodes.HOME) },
                         )
                     }
@@ -172,14 +210,14 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
                         shape = MaterialTheme.shapes.extraLarge,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = {
-                            if (typed.isNotEmpty()) { vm.remoteText(typed); typed = "" }
+                            if (typed.isNotEmpty()) { onText(typed); typed = "" }
                             sendKey(KeyCodes.ENTER)
                         }),
                         modifier = Modifier.weight(1f),
                     )
                     FilledTonalIconButton(onClick = { sendKey(KeyCodes.DEL) }) { Icon(Icons.Back, "Backspace") }
                     FilledTonalIconButton(onClick = {
-                        if (typed.isNotEmpty()) { vm.remoteText(typed); typed = "" }
+                        if (typed.isNotEmpty()) { onText(typed); typed = "" }
                         else sendKey(KeyCodes.ENTER)
                     }) { Icon(Icons.Send, "Send") }
                 }
@@ -220,10 +258,11 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 r.shortcuts.take(3).forEach { svc ->
                     FilledTonalButton(
-                        onClick = { vm.remoteLaunchApp(svc.pkg) },
+                        onClick = { onLaunchApp(svc.pkg) },
                         modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(svc.name, maxLines = 1) }
+                    ) { Text(svc.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
                 }
                 FilledTonalIconButton(onClick = { showAllApps = true }) { Icon(Icons.Apps, "Open any app") }
             }
@@ -233,7 +272,7 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
     if (showAllApps) {
         RemoteAppLauncherDialog(
             apps = r.installedApps,
-            onPick = { pkg -> showAllApps = false; vm.remoteLaunchApp(pkg) },
+            onPick = { pkg -> showAllApps = false; onLaunchApp(pkg) },
             onDismiss = { showAllApps = false },
         )
     }
@@ -242,7 +281,7 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
         ShortcutPickerDialog(
             current = r.shortcuts.map { it.pkg }.toSet(),
             installed = r.installedApps,
-            onSave = { pkgs -> editShortcuts = false; vm.setRemoteShortcuts(pkgs) },
+            onSave = { pkgs -> editShortcuts = false; onSaveShortcuts(pkgs) },
             onDismiss = { editShortcuts = false },
         )
     }
@@ -254,7 +293,7 @@ fun RemoteScreen(vm: TvFreedomViewModel) {
             title = { Text("Restart TV?") },
             text = { Text("Reboots the TV and checks that its home screen comes back.") },
             confirmButton = {
-                TextButton(onClick = { confirmRestart = false; vm.rebootAndCheck() }, shapes = ButtonDefaults.shapes()) { Text("Restart") }
+                TextButton(onClick = { confirmRestart = false; onRestart() }, shapes = ButtonDefaults.shapes()) { Text("Restart") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmRestart = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }

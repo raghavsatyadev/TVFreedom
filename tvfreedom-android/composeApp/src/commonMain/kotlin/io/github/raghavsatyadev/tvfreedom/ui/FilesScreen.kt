@@ -39,29 +39,58 @@ import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvFile
 import io.github.raghavsatyadev.tvfreedom.tv.TvFileKind
 
-/** Browse TV Download/Movies/Music/Pictures, send files, save to phone, open/play on TV, or delete. */
+/** Stateful shell for TV file browser and Wi-Fi transfer. */
 @Composable
 fun FilesScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val f = s.files
+    val pickFiles = rememberFilesPicker(vm::sendFilesToTv)
+    FilesContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.TV) },
+        onPickFiles = pickFiles,
+        onBrowse = vm::browseTvDir,
+        onGoParent = vm::goParentTvDir,
+        onOpenFile = vm::openTvFile,
+        onSaveFile = vm::saveTvFileToPhone,
+        onDeleteFile = vm::deleteTvFile,
+        onDismissVlc = vm::dismissVlcOffer,
+        onVlcStore = vm::installVlcFromStore,
+        onVlcDownload = vm::installVlcFromVideoLan,
+    )
+}
+
+/** Stateless, previewable Files screen (Download/Movies/Music/Pictures, transfer, play on TV, delete). */
+@Composable
+fun FilesContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    onPickFiles: () -> Unit = {},
+    onBrowse: (String) -> Unit = {},
+    onGoParent: () -> Unit = {},
+    onOpenFile: (TvFile) -> Unit = {},
+    onSaveFile: (TvFile) -> Unit = {},
+    onDeleteFile: (TvFile) -> Unit = {},
+    onDismissVlc: () -> Unit = {},
+    onVlcStore: () -> Unit = {},
+    onVlcDownload: () -> Unit = {},
+) {
+    val f = state.files
     var sheetFile by remember { mutableStateOf<TvFile?>(null) }
     var confirmDelete by remember { mutableStateOf<TvFile?>(null) }
     var confirmVlcDownload by remember { mutableStateOf(false) }
-    val pickFiles = rememberFilesPicker(vm::sendFilesToTv)
 
     val canGoUp = f.currentDir.trimEnd('/') != "/sdcard" && f.currentDir.trimEnd('/') != "/storage/emulated/0" &&
         FileOps.QUICK_FOLDERS.none { it.second == f.currentDir.trimEnd('/') }
 
     Page(
         title = "Files",
-        state = s,
+        state = state,
         subtitle = f.currentDir,
-        onBack = { vm.go(Screen.TV) },
+        onBack = onBack,
         actions = {
-            if (canGoUp) IconButton(onClick = vm::goParentTvDir, enabled = !s.busy) { Icon(Icons.Up, "Parent folder") }
-            IconButton(onClick = { vm.browseTvDir(f.currentDir) }, enabled = !s.busy && !f.loading) { Icon(Icons.Refresh, "Refresh") }
+            if (canGoUp) IconButton(onClick = onGoParent, enabled = !state.busy) { Icon(Icons.Up, "Parent folder") }
+            IconButton(onClick = { onBrowse(f.currentDir) }, enabled = !state.busy && !f.loading) { Icon(Icons.Refresh, "Refresh") }
         },
-        fab = Fab("Send to TV", Icons.Upload, pickFiles),
+        fab = Fab("Send to TV", Icons.Upload, onPickFiles),
     ) {
         item(key = "folders") {
             Row(
@@ -71,7 +100,7 @@ fun FilesScreen(vm: TvFreedomViewModel) {
                 FileOps.QUICK_FOLDERS.forEach { (label, path) ->
                     FilterChip(
                         selected = f.currentDir.trimEnd('/') == path,
-                        onClick = { vm.browseTvDir(path) },
+                        onClick = { onBrowse(path) },
                         label = { Text(label) },
                     )
                 }
@@ -124,11 +153,11 @@ fun FilesScreen(vm: TvFreedomViewModel) {
             item(key = "file:${file.path}") {
                 SegmentedListItem(
                     onClick = {
-                        if (file.isDir) vm.browseTvDir(file.path) else sheetFile = file
+                        if (file.isDir) onBrowse(file.path) else sheetFile = file
                     },
                     shapes = seg(i, f.files.size),
                     colors = segColors(),
-                    enabled = !s.busy,
+                    enabled = !state.busy,
                     leadingContent = { Icon(fileIcon(file.kind), null) },
                     trailingContent = { Icon(if (file.isDir) Icons.Next else Icons.More, null) },
                     supportingContent = {
@@ -152,14 +181,14 @@ fun FilesScreen(vm: TvFreedomViewModel) {
                 var idx = 0
                 if (openable) {
                     SegmentedListItem(
-                        onClick = { sheetFile = null; vm.openTvFile(file) },
+                        onClick = { sheetFile = null; onOpenFile(file) },
                         shapes = seg(idx++, n),
                         colors = segColors(),
                         leadingContent = { Icon(if (file.kind == TvFileKind.APK) Icons.Upload else Icons.Play, null) },
                     ) { Text(if (file.kind == TvFileKind.APK) "Install on TV" else "Open on TV") }
                 }
                 SegmentedListItem(
-                    onClick = { sheetFile = null; vm.saveTvFileToPhone(file) },
+                    onClick = { sheetFile = null; onSaveFile(file) },
                     shapes = seg(idx++, n),
                     colors = segColors(),
                     leadingContent = { Icon(Icons.Download, null) },
@@ -182,7 +211,7 @@ fun FilesScreen(vm: TvFreedomViewModel) {
             text = { Text("Permanently removes ${file.path} from the TV.") },
             confirmButton = {
                 Button(
-                    onClick = { confirmDelete = null; vm.deleteTvFile(file) },
+                    onClick = { confirmDelete = null; onDeleteFile(file) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
@@ -198,7 +227,7 @@ fun FilesScreen(vm: TvFreedomViewModel) {
 
     f.offerVlcFor?.let { file ->
         AlertDialog(
-            onDismissRequest = vm::dismissVlcOffer,
+            onDismissRequest = onDismissVlc,
             icon = { Icon(Icons.Movie, null) },
             title = { Text("No player on the TV") },
             text = { Text("Nothing on this TV can play ${file.name}. Install VLC from the TV's store, or download the signed official VLC APK from VideoLAN?") },
@@ -207,8 +236,8 @@ fun FilesScreen(vm: TvFreedomViewModel) {
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = vm::installVlcFromStore, shapes = ButtonDefaults.shapes()) { Text("Open TV store") }
-                    TextButton(onClick = vm::dismissVlcOffer, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                    TextButton(onClick = onVlcStore, shapes = ButtonDefaults.shapes()) { Text("Open TV store") }
+                    TextButton(onClick = onDismissVlc, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
                 }
             },
         )
@@ -221,7 +250,7 @@ fun FilesScreen(vm: TvFreedomViewModel) {
             title = { Text("Download VLC from VideoLAN?") },
             text = { Text("TVFreedom will download the official VLC APK from get.videolan.org and verify VideoLAN's signing key before installing it on your TV.") },
             confirmButton = {
-                Button(onClick = { confirmVlcDownload = false; vm.installVlcFromVideoLan() }, shapes = ButtonDefaults.shapes()) { Text("Download & install") }
+                Button(onClick = { confirmVlcDownload = false; onVlcDownload() }, shapes = ButtonDefaults.shapes()) { Text("Download & install") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmVlcDownload = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }

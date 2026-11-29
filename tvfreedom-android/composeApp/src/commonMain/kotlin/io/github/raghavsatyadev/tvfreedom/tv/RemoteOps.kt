@@ -145,6 +145,26 @@ class RemoteSession(private val tv: Tv) {
         if (s.isOpen) runCatching { s.writeLine("CLOSE_HID") }
     }
 
+    /** Turn display panel off via SurfaceControl while keeping audio playing (Android 13 or older). */
+    suspend fun screenOffKeepAudio(sdk: Int): String {
+        if (sdk > 33) return "Android 14+ blocks turning off the screen while audio keeps playing."
+        val s = stream
+        if (s != null && s.isOpen) {
+            s.writeLine("SCREEN_OFF")
+            val reply = s.readLine().orEmpty()
+            if (reply.startsWith("OK SCREEN_OFF")) return "Screen turned off (audio stays on). Press any remote key to wake."
+        }
+        return screenOffKeepAudio(tv, sdk)
+    }
+
+    suspend fun screenOn() {
+        val s = stream
+        if (s != null && s.isOpen) {
+            runCatching { s.writeLine("SCREEN_ON"); s.readLine() }
+        }
+        key(KeyCodes.WAKEUP)
+    }
+
     suspend fun close() {
         mouseReady = false
         gamepadReady = false

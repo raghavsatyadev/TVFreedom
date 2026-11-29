@@ -42,19 +42,14 @@ import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Advanced Monitor: This TV (CPU/RAM/storage rings, 1-min network graph, devices, facts) + By App telemetry. */
+/** Stateful shell for Advanced Monitor with live 2-second vitals polling. */
 @Composable
 fun MonitorScreen(vm: TvFreedomViewModel) {
     val s = vm.state
-    val m = s.monitor
-    val info = s.info
-    var query by rememberSaveable { mutableStateOf("") }
-    var expandedPkg by rememberSaveable { mutableStateOf<String?>(null) }
     val keep = remember { vm.storage.keep() }
 
-    // Live 2-second vitals polling while viewing This TV
-    LaunchedEffect(m.tab) {
-        if (m.tab == 0) {
+    LaunchedEffect(s.monitor.tab) {
+        if (s.monitor.tab == 0) {
             while (true) {
                 vm.sampleMonitorOnce()
                 delay(2_000)
@@ -62,24 +57,48 @@ fun MonitorScreen(vm: TvFreedomViewModel) {
         }
     }
 
+    MonitorContent(
+        state = s,
+        keep = keep,
+        onBack = { vm.go(Screen.TV) },
+        onRefresh = { if (s.monitor.tab == 0) vm.refreshMonitorFacts() else vm.refreshPerAppMonitor() },
+        onTab = vm::setMonitorTab,
+        onSort = vm::setMonitorSort,
+        onOpenApp = vm::openAppFromMonitor,
+        onStopApp = vm::stopAppFromMonitor,
+    )
+}
+
+/** Stateless, previewable Advanced Monitor screen (This TV + By App telemetry). */
+@Composable
+fun MonitorContent(
+    state: UiState,
+    keep: Set<String> = emptySet(),
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onTab: (Int) -> Unit = {},
+    onSort: (MonitorSort) -> Unit = {},
+    onOpenApp: (String) -> Unit = {},
+    onStopApp: (String) -> Unit = {},
+) {
+    val m = state.monitor
+    val info = state.info
+    var query by rememberSaveable { mutableStateOf("") }
+    var expandedPkg by rememberSaveable { mutableStateOf<String?>(null) }
+
     Page(
         title = "Monitor",
-        state = s,
-        subtitle = s.savedTv?.displayName ?: info?.model,
-        onBack = { vm.go(Screen.TV) },
+        state = state,
+        subtitle = state.savedTv?.displayName ?: info?.model,
+        onBack = onBack,
         actions = {
-            IconButton(
-                onClick = {
-                    if (m.tab == 0) vm.refreshMonitorFacts() else vm.refreshPerAppMonitor()
-                },
-                enabled = !s.busy,
-            ) { Icon(Icons.Refresh, "Refresh") }
+            IconButton(onClick = onRefresh, enabled = !state.busy) { Icon(Icons.Refresh, "Refresh") }
         },
     ) {
         item(key = "tabs") {
             PrimaryTabRow(selectedTabIndex = m.tab) {
-                Tab(selected = m.tab == 0, onClick = { vm.setMonitorTab(0) }, text = { Text("This TV") })
-                Tab(selected = m.tab == 1, onClick = { vm.setMonitorTab(1) }, text = { Text("By app") })
+                Tab(selected = m.tab == 0, onClick = { onTab(0) }, text = { Text("This TV") })
+                Tab(selected = m.tab == 1, onClick = { onTab(1) }, text = { Text("By app") })
             }
         }
 
@@ -182,7 +201,7 @@ fun MonitorScreen(vm: TvFreedomViewModel) {
                     MonitorSort.entries.forEach { sort ->
                         FilterChip(
                             selected = m.sort == sort,
-                            onClick = { vm.setMonitorSort(sort) },
+                            onClick = { onSort(sort) },
                             label = { Text(sort.label) },
                         )
                     }
@@ -219,8 +238,8 @@ fun MonitorScreen(vm: TvFreedomViewModel) {
                         expanded = expandedPkg == row.pkg,
                         protected = Guard.keepReason(row.pkg, keep = keep).isNotEmpty(),
                         onToggle = { expandedPkg = if (expandedPkg == row.pkg) null else row.pkg },
-                        onOpen = { vm.openAppFromMonitor(row.pkg) },
-                        onStop = { vm.stopAppFromMonitor(row.pkg) },
+                        onOpen = { onOpenApp(row.pkg) },
+                        onStop = { onStopApp(row.pkg) },
                     )
                 }
             }

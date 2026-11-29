@@ -49,11 +49,53 @@ import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksOps
 import io.github.raghavsatyadev.tvfreedom.tv.hostname
 
-/** Standalone Tweaks: Home screen switcher (TVFreedom + Projectivy/FLauncher/AT4K/Monet), Private DNS, animations, cache trim, screenshot. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Thin stateful shell for Standalone Tweaks, Screenshot, and 3rd-party Home Screen switcher. */
 @Composable
 fun TweaksScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
+    TweaksContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.TV) },
+        onRefresh = vm::refreshTweaks,
+        onRestoreStockHome = vm::restoreStockHomeScreen,
+        onOpenDesigns = vm::openDesigns,
+        onOpenTvStore = vm::openTvStore,
+        onDownloadLauncher = vm::downloadAltLauncher,
+        onConfirmDownload = vm::confirmLauncherDownload,
+        onCancelDownload = vm::cancelLauncherDownload,
+        onSwitchHome = vm::activateAltLauncher,
+        onConfirmAccessibility = vm::confirmLauncherAccessibility,
+        onDismissAccessibility = vm::dismissAccessibilityAsk,
+        onPrivateDns = vm::applyLivePrivateDns,
+        onAnimations = vm::applyLiveAnimations,
+        onClearCaches = vm::clearTvCaches,
+        onTakeScreenshot = vm::captureTvScreenshot,
+        onSaveScreenshot = vm::saveCapturedScreenshot,
+    )
+}
+
+/** Stateless, previewable Tweaks screen (Home screens, Private DNS, animations, cache trim, screenshot). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TweaksContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onRestoreStockHome: () -> Unit = {},
+    onOpenDesigns: () -> Unit = {},
+    onOpenTvStore: (String) -> Unit = {},
+    onDownloadLauncher: (AltLauncher) -> Unit = {},
+    onConfirmDownload: () -> Unit = {},
+    onCancelDownload: () -> Unit = {},
+    onSwitchHome: (AltLauncher, Boolean) -> Unit = { _, _ -> },
+    onConfirmAccessibility: () -> Unit = {},
+    onDismissAccessibility: () -> Unit = {},
+    onPrivateDns: (Boolean, String) -> Unit = { _, _ -> },
+    onAnimations: (String) -> Unit = {},
+    onClearCaches: () -> Unit = {},
+    onTakeScreenshot: () -> Unit = {},
+    onSaveScreenshot: () -> Unit = {},
+) {
+    val s = state
     val tw = s.tweaks
     val st = tw.state
     var dnsHost by remember(st.dnsHost) { mutableStateOf(st.dnsHost) }
@@ -70,9 +112,9 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         title = "Tweaks",
         state = s,
         subtitle = s.savedTv?.displayName ?: s.info?.model,
-        onBack = { vm.go(Screen.TV) },
+        onBack = onBack,
         actions = {
-            IconButton(onClick = vm::refreshTweaks, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
+            IconButton(onClick = onRefresh, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
         },
     ) {
         item(key = "home:label") { GroupLabel("Home screen") }
@@ -94,12 +136,12 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                             enabled = !s.busy,
                         ) { showLaunchers = !showLaunchers }
                         if (st.stockHomePkg.isNotEmpty() && st.currentHomePkg != st.stockHomePkg) {
-                            TextButton(onClick = vm::restoreStockHomeScreen, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                            TextButton(onClick = onRestoreStockHome, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
                                 Text("Back to TV's own home")
                             }
                         }
                         if (st.currentHomePkg == HomeOps.LAUNCHER) {
-                            TextButton(onClick = vm::openDesigns, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                            TextButton(onClick = onOpenDesigns, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
                                 Text("Designs")
                             }
                         }
@@ -140,7 +182,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                                         ) { Text("Make home screen") }
                                     } else {
                                         if (launcher.playStoreAvailable) {
-                                            TextButton(onClick = { vm.openTvStore(launcher.pkg) }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                            TextButton(onClick = { onOpenTvStore(launcher.pkg) }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
                                                 Text("TV store")
                                             }
                                         }
@@ -177,7 +219,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                         }
                         Switch(
                             checked = st.dnsEnabled,
-                            onCheckedChange = { on -> vm.applyLivePrivateDns(on, dnsHost) },
+                            onCheckedChange = { on -> onPrivateDns(on, dnsHost) },
                             enabled = !s.busy && dnsSupported && (!dnsBad || st.dnsEnabled),
                         )
                     }
@@ -197,7 +239,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (dnsHost != st.dnsHost && !dnsBad && dnsSupported) {
-                        SecondAction("Apply DNS", Icons.Done, enabled = !s.busy) { vm.applyLivePrivateDns(true, dnsHost) }
+                        SecondAction("Apply DNS", Icons.Done, enabled = !s.busy) { onPrivateDns(true, dnsHost) }
                     }
                 }
             }
@@ -207,7 +249,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         item(key = "perf:anim") {
             SegmentedListItem(
                 checked = st.fastAnimations,
-                onCheckedChange = { fast -> vm.applyLiveAnimations(if (fast) "0.5" else "1.0") },
+                onCheckedChange = { fast -> onAnimations(if (fast) "0.5" else "1.0") },
                 shapes = seg(0, 2),
                 colors = segColors(),
                 enabled = !s.busy,
@@ -218,7 +260,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         }
         item(key = "perf:cache") {
             SegmentedListItem(
-                onClick = vm::clearTvCaches,
+                onClick = onClearCaches,
                 shapes = seg(1, 2),
                 colors = segColors(),
                 enabled = !s.busy,
@@ -248,9 +290,9 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SecondAction(if (bmp == null) "Take screenshot" else "Retake", Icons.Camera, enabled = !s.busy, onClick = vm::captureTvScreenshot)
+                        SecondAction(if (bmp == null) "Take screenshot" else "Retake", Icons.Camera, enabled = !s.busy, onClick = onTakeScreenshot)
                         if (bmp != null) {
-                            SecondAction("Save to phone", Icons.Download, enabled = !s.busy, onClick = vm::saveCapturedScreenshot)
+                            SecondAction("Save to phone", Icons.Download, enabled = !s.busy, onClick = onSaveScreenshot)
                         }
                     }
                 }
@@ -267,7 +309,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                 Text("TVFreedom will fetch the latest release APK from github.com/${launcher.githubRepo} and show its package and signing fingerprint before installing.")
             },
             confirmButton = {
-                Button(onClick = { warnDownload = null; vm.downloadAltLauncher(launcher) }, shapes = ButtonDefaults.shapes()) {
+                Button(onClick = { warnDownload = null; onDownloadLauncher(launcher) }, shapes = ButtonDefaults.shapes()) {
                     Text("Download")
                 }
             },
@@ -279,7 +321,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
 
     tw.pendingDownload?.let { dl ->
         AlertDialog(
-            onDismissRequest = vm::cancelLauncherDownload,
+            onDismissRequest = onCancelDownload,
             icon = { Icon(Icons.Shield, null) },
             title = { Text("Install ${dl.launcher.name}?") },
             text = {
@@ -292,10 +334,10 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                 }
             },
             confirmButton = {
-                Button(onClick = vm::confirmLauncherDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Install on TV") }
+                Button(onClick = onConfirmDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Install on TV") }
             },
             dismissButton = {
-                TextButton(onClick = vm::cancelLauncherDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                TextButton(onClick = onCancelDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
             },
         )
     }
@@ -317,7 +359,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
                 }
             },
             confirmButton = {
-                Button(onClick = { confirmSwitch = null; vm.activateAltLauncher(launcher, disableStock) }, shapes = ButtonDefaults.shapes()) {
+                Button(onClick = { confirmSwitch = null; onSwitchHome(launcher, disableStock) }, shapes = ButtonDefaults.shapes()) {
                     Text("Switch home")
                 }
             },
@@ -329,17 +371,17 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
 
     tw.askAccessibility?.let { launcher ->
         AlertDialog(
-            onDismissRequest = vm::dismissAccessibilityAsk,
+            onDismissRequest = onDismissAccessibility,
             icon = { Icon(Icons.Shield, null) },
             title = { Text("Enable ${launcher.name}'s Home button helper?") },
             text = {
                 Text("${launcher.name} includes an optional accessibility service so pressing Home always opens it even when the stock launcher stays enabled. Turn it on?")
             },
             confirmButton = {
-                Button(onClick = vm::confirmLauncherAccessibility, shapes = ButtonDefaults.shapes()) { Text("Yes, turn on") }
+                Button(onClick = onConfirmAccessibility, shapes = ButtonDefaults.shapes()) { Text("Yes, turn on") }
             },
             dismissButton = {
-                TextButton(onClick = vm::dismissAccessibilityAsk, shapes = ButtonDefaults.shapes()) { Text("No thanks") }
+                TextButton(onClick = onDismissAccessibility, shapes = ButtonDefaults.shapes()) { Text("No thanks") }
             },
         )
     }

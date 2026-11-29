@@ -47,6 +47,7 @@ class Storage(
     val settings = Settings(prefs)
     val designs = DesignStore(fs, root / "designs")
     val savedTvs = SavedTvStore(fs, root / "saved_tvs.json")
+    val tvCache = TvCacheStore(fs, root / "tv_cache")
     val ignoredApps = IgnoredAppsStore(fs, root / "ignored_apps.json")
     val customLists = CustomListStore(fs, root / "custom_community.lst")
 
@@ -65,8 +66,14 @@ class Storage(
         return out.sortedByKey()
     }
 
-    /** The Clean Your TV community lists, read once. */
-    val community: Community? by lazy { runCatching { Community(asset("lists/community.lst")) }.getOrNull() }
+    /** The Clean Your TV community lists (131 models) plus extended MIT device lists (330+ total), read once. */
+    val community: Community? by lazy {
+        runCatching {
+            val base = asset("lists/community.lst")
+            val ext = runCatching { asset("lists/extended.lst") }.getOrDefault("")
+            Community(if (ext.isBlank()) base else "$base\n$ext")
+        }.getOrNull()
+    }
 
     /** Active community lists: user's custom list if installed, else the built-in community list. */
     fun activeCommunity(): Community? = customLists.load() ?: community

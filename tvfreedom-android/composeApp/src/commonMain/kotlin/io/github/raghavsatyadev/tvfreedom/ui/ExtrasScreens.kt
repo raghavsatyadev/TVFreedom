@@ -123,19 +123,36 @@ fun TvFreedomViewModel.openChangelog() {
 fun TvFreedomViewModel.githubIssueUrl(deviceReport: Boolean): String =
     UpdateCheck.issueUrl(state.info, platform.appVersionName, deviceReport)
 
-/** Changelog & Update screen showing installed version, update banner, and GitHub release notes. */
+/** Stateful shell for Changelog & Update screen. */
 @Composable
 fun ChangelogScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val u = s.updates
     val openUrl = rememberOpenUrl()
+    ChangelogContent(
+        state = vm.state,
+        appVersion = vm.platform.appVersionName,
+        onBack = { vm.go(Screen.SETTINGS) },
+        onRefresh = { vm.checkUpdates(force = true) },
+        onOpenUrl = openUrl,
+    )
+}
+
+/** Stateless, previewable Changelog & Update screen. */
+@Composable
+fun ChangelogContent(
+    state: UiState,
+    appVersion: String,
+    onBack: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onOpenUrl: (String) -> Unit = {},
+) {
+    val u = state.updates
     Page(
         title = "What's new",
-        state = s,
-        subtitle = "Installed: v${vm.platform.appVersionName}",
-        onBack = { vm.go(Screen.SETTINGS) },
+        state = state,
+        subtitle = "Installed: v$appVersion",
+        onBack = onBack,
         actions = {
-            IconButton(onClick = { vm.checkUpdates(force = true) }, enabled = !u.checking) { Icon(Icons.Refresh, "Check now") }
+            IconButton(onClick = onRefresh, enabled = !u.checking) { Icon(Icons.Refresh, "Check now") }
         },
     ) {
         u.latestNew?.let { newer ->
@@ -149,7 +166,7 @@ fun ChangelogScreen(vm: TvFreedomViewModel) {
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text("Published ${newer.publishedAt}. Download the signed APK from GitHub Releases.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        SecondAction("Open GitHub release", Icons.Update) { openUrl(newer.htmlUrl) }
+                        SecondAction("Open GitHub release", Icons.Update) { onOpenUrl(newer.htmlUrl) }
                     }
                 }
             }
@@ -162,7 +179,7 @@ fun ChangelogScreen(vm: TvFreedomViewModel) {
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Could not load release notes.", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { openUrl(UpdateCheck.RELEASES_URL) }, shapes = ButtonDefaults.shapes()) {
+                        TextButton(onClick = { onOpenUrl(UpdateCheck.RELEASES_URL) }, shapes = ButtonDefaults.shapes()) {
                             Text("View releases on GitHub")
                         }
                     }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -99,14 +100,28 @@ class Discovery(private val ctx: Context) {
         }
     }
 
-    /** Both, one entry per IP (an adb endpoint wins over a bare open port), pairing endpoints listed too. */
-    suspend fun find(): List<Candidate> {
+    /** Both, one entry per IP (an adb endpoint wins over a bare open port), pairing endpoints listed too, with LAN DNS names. */
+    suspend fun find(): List<Candidate> = withContext(Dispatchers.IO) {
         val mdns = mdns()
         val byIp = linkedMapOf<String, Candidate>()
         mdns.filter { !it.pairing }.forEach { byIp.putIfAbsent(it.address.substringBefore(':'), it) }
         scan().forEach { byIp.putIfAbsent(it.address.substringBefore(':'), it) }
-        return byIp.values.toList() + mdns.filter { it.pairing }
+        val all = byIp.values.toList() + mdns.filter { it.pairing }
+        coroutineScope {
+            all.map { c ->
+                async {
+                    val ip = c.address.substringBefore(':')
+                    val host = resolveHost(ip)
+                    if (host.isNotEmpty()) c.copy(hostname = host) else c
+                }
+            }.awaitAll()
+        }
     }
+
+    private fun resolveHost(ip: String): String = runCatching {
+        val name = InetAddress.getByName(ip).canonicalHostName.trim().trimEnd('.')
+        if (name.isEmpty() || name == ip) "" else name.removeSuffix(".local").removeSuffix(".lan")
+    }.getOrDefault("")
 
     private fun open(ip: String, port: Int) = runCatching {
         Socket().use { it.connect(InetSocketAddress(ip, port), 400) }

@@ -25,7 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** The connected TV at a glance: vitals, quick actions (Clean, Remote, Install, Send) and every tool. */
+/** Thin stateful shell for the connected TV hub. */
 @Composable
 fun TvScreen(vm: TvFreedomViewModel) {
     val s = vm.state
@@ -35,21 +35,77 @@ fun TvScreen(vm: TvFreedomViewModel) {
     val title = saved?.displayName ?: "${info.brand} ${info.model}".trim()
     val openUrl = rememberOpenUrl()
 
+    TvHubContent(
+        title = title,
+        subtitle = "Android ${info.android} · ${info.host}",
+        state = s,
+        canRename = saved != null,
+        onRenameClick = { renaming = true },
+        onDisconnect = vm::disconnect,
+        onSettings = { vm.go(Screen.SETTINGS) },
+        onOpenChangelog = vm::openChangelog,
+        onOpenMonitor = vm::openMonitor,
+        onDebloat = { vm.makePlan() },
+        onOpenRemote = vm::openRemote,
+        onOpenApps = vm::openApps,
+        onOpenFiles = { vm.openFiles() },
+        onOpenTweaks = vm::openTweaks,
+        onOpenDesigns = vm::openDesigns,
+        onOpenRestore = vm::openRestore,
+        onOpenShell = vm::openShell,
+        onOpenAccess = vm::openAccess,
+        onRestart = vm::rebootAndCheck,
+        onDeviceReport = { openUrl(vm.githubIssueUrl(deviceReport = true)) },
+    )
+
+    if (renaming && saved != null) {
+        RenameTvDialog(
+            current = saved.displayName,
+            onSave = { name -> vm.renameSavedTv(saved.id, name); renaming = false },
+            onDismiss = { renaming = false },
+        )
+    }
+}
+
+/** Stateless, previewable TV Hub screen showing vitals, quick actions, and every TV management tool. */
+@Composable
+fun TvHubContent(
+    title: String,
+    subtitle: String,
+    state: UiState,
+    canRename: Boolean = true,
+    onRenameClick: () -> Unit = {},
+    onDisconnect: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onOpenChangelog: () -> Unit = {},
+    onOpenMonitor: () -> Unit = {},
+    onDebloat: () -> Unit = {},
+    onOpenRemote: () -> Unit = {},
+    onOpenApps: () -> Unit = {},
+    onOpenFiles: () -> Unit = {},
+    onOpenTweaks: () -> Unit = {},
+    onOpenDesigns: () -> Unit = {},
+    onOpenRestore: () -> Unit = {},
+    onOpenShell: () -> Unit = {},
+    onOpenAccess: () -> Unit = {},
+    onRestart: () -> Unit = {},
+    onDeviceReport: () -> Unit = {},
+) {
     Page(
         title = title,
-        state = s,
-        subtitle = "Android ${info.android} · ${info.host}",
-        onBack = vm::disconnect,
+        state = state,
+        subtitle = subtitle,
+        onBack = onDisconnect,
         actions = {
-            if (saved != null) IconButton(onClick = { renaming = true }, enabled = !s.busy) { Icon(Icons.Edit, "Rename TV") }
-            IconButton(onClick = vm::disconnect, enabled = !s.busy) { Icon(Icons.Swap, "Other TV") }
-            IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
+            if (canRename) IconButton(onClick = onRenameClick, enabled = !state.busy) { Icon(Icons.Edit, "Rename TV") }
+            IconButton(onClick = onDisconnect, enabled = !state.busy) { Icon(Icons.Swap, "Other TV") }
+            IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
         },
     ) {
-        s.updates.latestNew?.let { newer ->
+        state.updates.latestNew?.let { newer ->
             item(key = "update:pill") {
                 Card(
-                    onClick = vm::openChangelog,
+                    onClick = onOpenChangelog,
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
                 ) {
@@ -66,14 +122,14 @@ fun TvScreen(vm: TvFreedomViewModel) {
             }
         }
         item(key = "hero") {
-            TvVitalsSummaryCard(vitals = s.monitor.vitals, onClick = vm::openMonitor)
+            TvVitalsSummaryCard(vitals = state.monitor.vitals, onClick = onOpenMonitor)
         }
-        item(key = "main") { MainAction("Debloat this TV", Icons.Clean, enabled = !s.busy, onClick = { vm.makePlan() }) }
+        item(key = "main") { MainAction("Debloat this TV", Icons.Clean, enabled = !state.busy, onClick = onDebloat) }
         item(key = "quick") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondAction("Remote", Icons.Remote, enabled = !s.busy, modifier = Modifier.weight(1f), onClick = vm::openRemote)
-                SecondAction("Install", Icons.Upload, enabled = !s.busy, modifier = Modifier.weight(1f), onClick = vm::openApps)
-                SecondAction("Send", Icons.Folder, enabled = !s.busy, modifier = Modifier.weight(1f), onClick = { vm.openFiles() })
+                SecondAction("Remote", Icons.Remote, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onOpenRemote)
+                SecondAction("Install", Icons.Upload, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onOpenApps)
+                SecondAction("Send", Icons.Folder, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onOpenFiles)
             }
         }
         item(key = "note") {
@@ -89,10 +145,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         val manageCount = 5
         item(key = "tool:remote") {
             SegmentedListItem(
-                onClick = vm::openRemote,
+                onClick = onOpenRemote,
                 shapes = seg(0, manageCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Remote, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("D-pad, touchpad, pointer, game controller and keyboard") },
@@ -100,10 +156,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "tool:apps") {
             SegmentedListItem(
-                onClick = vm::openApps,
+                onClick = onOpenApps,
                 shapes = seg(1, manageCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Apps, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Browse, open, stop, uninstall or install APKs & bundles") },
@@ -111,10 +167,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "tool:files") {
             SegmentedListItem(
-                onClick = { vm.openFiles() },
+                onClick = onOpenFiles,
                 shapes = seg(2, manageCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Folder, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Send files, save to phone, play media or delete") },
@@ -122,10 +178,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "tool:tweaks") {
             SegmentedListItem(
-                onClick = vm::openTweaks,
+                onClick = onOpenTweaks,
                 shapes = seg(3, manageCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Tune, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Home screens, Private DNS, speed, caches and screenshot") },
@@ -133,10 +189,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "tool:monitor") {
             SegmentedListItem(
-                onClick = vm::openMonitor,
+                onClick = onOpenMonitor,
                 shapes = seg(4, manageCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Speed, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Live CPU, memory, storage, network and per-app usage") },
@@ -147,10 +203,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         val advCount = 5
         item(key = "adv:designs") {
             SegmentedListItem(
-                onClick = vm::openDesigns,
+                onClick = onOpenDesigns,
                 shapes = seg(0, advCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Home, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Pick a look for TVFreedom Home") },
@@ -158,10 +214,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "adv:restore") {
             SegmentedListItem(
-                onClick = vm::openRestore,
+                onClick = onOpenRestore,
                 shapes = seg(1, advCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.History, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Undo any change or turn back to factory") },
@@ -169,10 +225,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "adv:shell") {
             SegmentedListItem(
-                onClick = vm::openShell,
+                onClick = onOpenShell,
                 shapes = seg(2, advCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Terminal, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Run adb shell commands on the TV") },
@@ -180,10 +236,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "adv:access") {
             SegmentedListItem(
-                onClick = vm::openAccess,
+                onClick = onOpenAccess,
                 shapes = seg(3, advCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Key, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("See and revoke computers allowed over ADB") },
@@ -191,10 +247,10 @@ fun TvScreen(vm: TvFreedomViewModel) {
         }
         item(key = "adv:restart") {
             SegmentedListItem(
-                onClick = vm::rebootAndCheck,
+                onClick = onRestart,
                 shapes = seg(4, advCount),
                 colors = segColors(),
-                enabled = !s.busy,
+                enabled = !state.busy,
                 leadingContent = { Icon(Icons.Power, null) },
                 supportingContent = { Text("Restart the TV and check its home screen") },
             ) { Text("Restart and check") }
@@ -202,7 +258,7 @@ fun TvScreen(vm: TvFreedomViewModel) {
 
         item(key = "report") {
             TextButton(
-                onClick = { openUrl(vm.githubIssueUrl(deviceReport = true)) },
+                onClick = onDeviceReport,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -210,13 +266,5 @@ fun TvScreen(vm: TvFreedomViewModel) {
                 Text("Help add this TV to debloat lists")
             }
         }
-    }
-
-    if (renaming && saved != null) {
-        RenameTvDialog(
-            current = saved.displayName,
-            onSave = { name -> vm.renameSavedTv(saved.id, name); renaming = false },
-            onDismiss = { renaming = false },
-        )
     }
 }
