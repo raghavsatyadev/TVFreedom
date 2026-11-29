@@ -7,10 +7,12 @@ import io.github.raghavsatyadev.tvfreedom.core.Removal
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
 import io.github.raghavsatyadev.tvfreedom.store.Storage
+import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
+import io.github.raghavsatyadev.tvfreedom.tv.Undo
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 
@@ -34,6 +36,8 @@ data class HomeDraft(
     val reported: Boolean,
     /** What the TV opens on Home now. */
     val currentHome: String = "",
+    /** Current background appop mode for Mi TV+ when installed & enabled on this TV, else null. */
+    val miTvPlusBgMode: String? = null,
 ) {
     /** Phase 4 has something to do: the launcher is missing or old, not Home yet, or a stock home screen is still on. */
     val launcherDue get() = installed == null || installed < bundled || homeOff.isNotEmpty() ||
@@ -73,11 +77,16 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             favourites = DEFAULT_FAVOURITES.filter { it in apps },
             columns = home.columns(),
         )
+        val extra = ExtraOps(tv)
+        val sdk = info.sdk.toIntOrNull() ?: home.sdk()
+        val miTvPlusBg = if (ExtraOps.MI_TV_PLUS in all && ExtraOps.MI_TV_PLUS !in off) {
+            runCatching { extra.appop(ExtraOps.MI_TV_PLUS, extra.backgroundOp(sdk)) }.getOrNull()
+        } else null
         log("launcher on the TV: ${installed ?: "not installed"}, newest: $bundled; ${apps.size} TV apps")
         log("would turn off: ${(homeOff + dreamOff).joinToString { it.pkg }.ifEmpty { "nothing" }}; screensaver now $oldScreensaver")
         return HomeDraft(apps, config, homeOff, dreamOff, oldScreensaver, installed, bundled,
             fromLists = fromModel4 != null && fromModel5 != null, reported = reported != null,
-            currentHome = ops.homeActivity())
+            currentHome = ops.homeActivity(), miTvPlusBgMode = miTvPlusBg)
     }
 
     /** Every other app with a HOME screen, when this model has no tested list (core and TV settings stay). */
@@ -100,7 +109,13 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
      * What the user chose on the plan: [config] for the launcher (its brandColor included), whether to keep the
      * favourites an older one saved, and the company [logo] as PNG (null: no logo, so any on the TV is taken off).
      */
-    class Choice(val config: LauncherConfig, val keepTvFavourites: Boolean, val apk: ByteArray, val logo: ByteArray? = null)
+    class Choice(
+        val config: LauncherConfig,
+        val keepTvFavourites: Boolean,
+        val apk: ByteArray,
+        val logo: ByteArray? = null,
+        val stopMiTvPlusBackground: Boolean = false,
+    )
 
     /**
      * Phase 4, after the typed GO: install or update the launcher, set it up and turn off the stock home screen.
@@ -110,7 +125,10 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         val rows = draft.homeOff.map { Removal(it.pkg, it.action, 4, it.comment, "home setup") }
         val runDir = storage.writeHomeRun(info, 4, rows, emptyMap())
         log("phase 4 saved: ${runDir.name}")
-        val undo: suspend (Tv) -> Unit = { rollBack(it, rows, null, draft.currentHome) }
+        val undo: suspend (Tv) -> Unit = {
+            Undo.run(it, storage.undoLines(runDir)).forEach(log)
+            rollBack(it, rows, null, draft.currentHome)
+        }
         try {
             ensureLauncher(tv, draft, choice)
             val ops = TvOps(tv, tv.address)
@@ -118,6 +136,14 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             rows.forEach { r -> log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}") }
             if (rows.isEmpty()) log("the old home screen is already off")
             log("home screen set to TVFreedom: ${HomeOps(tv).setHome("${HomeOps.LAUNCHER}/.MainActivity").ifEmpty { "ok" }}")
+            if (choice.stopMiTvPlusBackground && draft.miTvPlusBgMode != null && draft.miTvPlusBgMode != "ignore") {
+                val extra = ExtraOps(tv)
+                val sdk = info.sdk.toIntOrNull() ?: HomeOps(tv).sdk()
+                val op = extra.backgroundOp(sdk)
+                storage.addUndo(runDir, Undo.appop(ExtraOps.MI_TV_PLUS, op, draft.miTvPlusBgMode))
+                val (old, out) = extra.restrictBackground(ExtraOps.MI_TV_PLUS, sdk)
+                log("${ExtraOps.MI_TV_PLUS} $op ignore (was $old): $out")
+            }
         } catch (e: Exception) {
             runner.verified(runDir, false)
             runCatching { undo(tv) }

@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.design.Design
 import io.github.raghavsatyadev.tvfreedom.design.Looks
@@ -379,3 +380,32 @@ private val FULL_PREVIEW_SAMPLE_APPS = listOf(
     "com.google.android.youtube.tv", "com.plexapp.android", "com.spotify.tv.android",
     "com.android.vending", "org.jellyfin.androidtv",
 )
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiFullPreviewPortraitPreview() {
+    val all = Looks.ALL
+    TvFreedomTheme {
+        A2uiFullPreviewContent(
+            design = all[9],
+            allDesigns = all,
+            apps = PREVIEW_APPS,
+            columns = 5,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiFullPreviewHorizontalPreview() {
+    val all = Looks.ALL
+    TvFreedomTheme {
+        A2uiFullPreviewContent(
+            design = all[8],
+            allDesigns = all,
+            apps = PREVIEW_APPS,
+            columns = 5,
+            initialHorizontal = true,
+        )
+    }
+}

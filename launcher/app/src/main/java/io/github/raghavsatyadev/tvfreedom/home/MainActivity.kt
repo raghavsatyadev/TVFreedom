@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.home
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -19,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var apps: A2uiApps
     private lateinit var renderer: A2uiRenderer
     private var loadedStamp: Long = -1L
+    private val stopStickyBg = Runnable { stopStickyBackgroundApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,15 +64,20 @@ class MainActivity : Activity() {
             ((if (wpFile.isFile) wpFile.lastModified() else 0L) shl 1)
         if (stamp != loadedStamp) mountSurface()
         renderer.onResume()
+        root.removeCallbacks(stopStickyBg)
+        stopStickyBackgroundApps()
+        root.postDelayed(stopStickyBg, STICKY_BG_DELAY_MS)
     }
 
     override fun onPause() {
         super.onPause()
+        root.removeCallbacks(stopStickyBg)
         renderer.onPause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        root.removeCallbacks(stopStickyBg)
         renderer.onDestroy()
     }
 
@@ -108,8 +115,21 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Stop kept streaming apps (such as Mi TV+) that stay resident after pressing Home, without disabling them. */
+    private fun stopStickyBackgroundApps() {
+        val am = getSystemService(ACTIVITY_SERVICE) as? ActivityManager ?: return
+        for (pkg in STICKY_BG_PACKAGES) {
+            try {
+                am.killBackgroundProcesses(pkg)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     companion object {
         var COLUMNS = 4
         val TILE_SCALE get() = (4f / COLUMNS).coerceIn(1f, 1.3f)
+        private const val STICKY_BG_DELAY_MS = 1200L
+        private val STICKY_BG_PACKAGES = listOf("com.mitv.tvhome.mitvplus")
     }
 }

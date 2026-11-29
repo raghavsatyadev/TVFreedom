@@ -61,6 +61,7 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
     var calendars by remember { mutableStateOf(c.calendars) }
     var black by remember { mutableStateOf(c.trueBlack) }
     var watching by remember { mutableStateOf(c.continueWatching) }
+    var stopMiTvPlus by remember { mutableStateOf(vm.state.stopMiTvPlusBg) }
     var locating by remember { mutableStateOf("") }
     // An older home screen on the TV can't say what it uses: its favourites are kept unless changed here.
     val old = draft.olderLauncher
@@ -126,13 +127,29 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
             }) { Text("$columns per row") }
 
         GroupLabel("Extras, off unless you turn them on")
+        val hasMiTvPlus = draft.miTvPlusBgMode != null
+        val miTvAlreadyOff = draft.miTvPlusBgMode == "ignore"
+        val extraCount = if (hasMiTvPlus) 3 else 2
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SegmentedListItem(checked = black, onCheckedChange = { black = it }, shapes = seg(0, 2), colors = segColors(),
+            SegmentedListItem(checked = black, onCheckedChange = { black = it }, shapes = seg(0, extraCount), colors = segColors(),
                 supportingContent = { Text("Best on OLED TVs. App colours still show on the tiles.") },
                 trailingContent = { Switch(black, null) }) { Text("Pure black background") }
-            SegmentedListItem(checked = watching, onCheckedChange = { watching = it }, shapes = seg(1, 2), colors = segColors(),
+            SegmentedListItem(checked = watching, onCheckedChange = { watching = it }, shapes = seg(1, extraCount), colors = segColors(),
                 supportingContent = { Text("A row of shows you started, from apps that share them with the TV.") },
                 trailingContent = { Switch(watching, null) }) { Text("Continue watching") }
+            if (hasMiTvPlus) {
+                SegmentedListItem(
+                    checked = stopMiTvPlus || miTvAlreadyOff,
+                    onCheckedChange = { stopMiTvPlus = it },
+                    enabled = !miTvAlreadyOff,
+                    shapes = seg(2, extraCount),
+                    colors = segColors(),
+                    supportingContent = {
+                        Text(if (miTvAlreadyOff) "Already stopped in the background." else "Keeps Mi TV+ usable, but stops it running after you press Home. Restore puts it back.")
+                    },
+                    trailingContent = { Switch(stopMiTvPlus || miTvAlreadyOff, null) },
+                ) { Text("Stop Mi TV+ in background") }
+            }
         }
 
         GroupLabel("Screensaver")
@@ -171,7 +188,8 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
             vm.saveHome(c.copy(favourites = favourites.toList(), columns = columns, place = place.trim(),
                     latitude = lat.trim(), longitude = lon.trim(), calendars = calendars.trim(),
                     trueBlack = black, continueWatching = watching),
-                keepTvFavourites = old && favourites.toList() == draft.config.favourites)
+                keepTvFavourites = old && favourites.toList() == draft.config.favourites,
+                stopMiTvPlusBg = stopMiTvPlus && !miTvAlreadyOff)
         }
     }
 }

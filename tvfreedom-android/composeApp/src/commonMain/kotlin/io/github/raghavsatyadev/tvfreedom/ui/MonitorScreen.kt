@@ -35,10 +35,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.core.Guard
 import io.github.raghavsatyadev.tvfreedom.tv.AppMonitorRow
+import io.github.raghavsatyadev.tvfreedom.tv.AppProc
+import io.github.raghavsatyadev.tvfreedom.tv.ConnectedDevice
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
+import io.github.raghavsatyadev.tvfreedom.tv.NetConn
+import io.github.raghavsatyadev.tvfreedom.tv.NetPoint
+import io.github.raghavsatyadev.tvfreedom.tv.TvFacts
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -223,10 +229,10 @@ fun MonitorContent(
                 }
                 .let { list ->
                     when (m.sort) {
-                        MonitorSort.CPU -> list.sortedByDescending { it.cpuPct }
-                        MonitorSort.RAM -> list.sortedByDescending { it.rssMb }
-                        MonitorSort.NET -> list.sortedByDescending { it.totalBytes }
-                        MonitorSort.CONNS -> list.sortedByDescending { it.connections.size }
+                        MonitorSort.CPU -> list.sortedWith(compareByDescending<AppMonitorRow> { it.cpuPct }.thenByDescending { it.rssMb })
+                        MonitorSort.RAM -> list.sortedWith(compareByDescending<AppMonitorRow> { it.rssMb }.thenByDescending { it.cpuPct })
+                        MonitorSort.NET -> list.sortedWith(compareByDescending<AppMonitorRow> { it.totalBytes }.thenByDescending { it.rssMb })
+                        MonitorSort.CONNS -> list.sortedWith(compareByDescending<AppMonitorRow> { it.connections.size }.thenByDescending { it.rssMb })
                     }
                 }
             filtered.forEachIndexed { i, row ->
@@ -320,5 +326,42 @@ private fun AppMonitorItem(
                 }
             },
         ) { Text(appName(row.pkg)) }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun MonitorPreview() {
+    val pts = listOf(120f, 340f, 280f, 510f, 430f, 690f, 420f).map { NetPoint(it, it * 0.12f) }
+    val facts = TvFacts(
+        resolution = "1920x1080",
+        density = "320",
+        soc = "mt9611",
+        abi = "armeabi-v7a",
+        securityPatch = "2025-11-05",
+        wifiSsid = "HomeWiFi-5G",
+        ipAddress = "192.168.1.108",
+        bluetooth = listOf(ConnectedDevice("Xiaomi RC", "AA:BB:CC:11:22:33", true)),
+        usb = listOf("SanDisk Ultra 64GB"),
+    )
+    val apps = listOf(
+        AppMonitorRow(
+            pkg = "com.netflix.ninja",
+            uid = 10042,
+            cpuPct = 11.4f,
+            rssMb = 245f,
+            rxBytes = 840_000_000L,
+            txBytes = 12_000_000L,
+            processes = listOf(AppProc(2104, 10042, 11.4f, 250_880, "com.netflix.ninja")),
+            connections = listOf(NetConn("TCP", "52.84.12.40:443", "ESTABLISHED", 10042)),
+        )
+    )
+    TvFreedomTheme {
+        MonitorContent(
+            state = UiState(
+                info = PREVIEW_INFO,
+                monitor = MonitorUi(vitals = PREVIEW_VITALS, facts = facts, netHistory = pts, apps = apps),
+            )
+        )
     }
 }

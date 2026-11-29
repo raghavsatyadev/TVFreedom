@@ -80,10 +80,10 @@ class ChangeRestore(private val storage: Storage, private val runner: Runner, pr
                 log("uninstall ${HomeOps.LAUNCHER}: ${ExtraOps(tv).uninstall(HomeOps.LAUNCHER)}")
             }
         }
-        runner.saveWait(tv)
+        if (!keptHome || chosen.any { it.kind != ChangeKind.HOME }) runner.saveWait(tv)
         val still = list(tv, info).flatMap { it.changes }.map { it.id }.toSet()
         // Favourites can't be read back, so once put back they count as done.
-        val (left, done) = chosen.partition { it.id in still && !it.lines.all { l -> l.startsWith("favourites ") } }
+        val (left, done) = chosen.partition { it.id in still && !(it.lines.isNotEmpty() && it.lines.all { l -> l.startsWith("favourites ") }) }
         forget(info, done.filter { it.run != null })
         return ChangeUndo(left, keptHome)
     }

@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
 import io.github.raghavsatyadev.tvfreedom.tv.RemoteMode
@@ -387,4 +388,28 @@ private fun ShortcutPickerDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") } },
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RemoteDpadPreview() {
+    TvFreedomTheme {
+        RemoteContent(
+            title = "Living Room TV",
+            notice = "",
+            remote = RemoteUi(mode = RemoteMode.DPAD, shortcuts = STREAMING_CATALOG.take(3), ready = true),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RemoteGamepadPreview() {
+    TvFreedomTheme {
+        RemoteContent(
+            title = "Living Room TV",
+            notice = "",
+            remote = RemoteUi(mode = RemoteMode.GAMEPAD, shortcuts = STREAMING_CATALOG.take(3), ready = true),
+        )
+    }
 }

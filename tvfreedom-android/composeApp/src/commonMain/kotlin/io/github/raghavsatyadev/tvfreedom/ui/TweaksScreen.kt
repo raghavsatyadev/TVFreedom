@@ -42,11 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.raghavsatyadev.tvfreedom.tv.AltLauncher
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksOps
+import io.github.raghavsatyadev.tvfreedom.tv.TweaksState
 import io.github.raghavsatyadev.tvfreedom.tv.hostname
 
 /** Thin stateful shell for Standalone Tweaks, Screenshot, and 3rd-party Home Screen switcher. */
@@ -383,6 +385,30 @@ fun TweaksContent(
             dismissButton = {
                 TextButton(onClick = onDismissAccessibility, shapes = ButtonDefaults.shapes()) { Text("No thanks") }
             },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun TweaksPreview() {
+    TvFreedomTheme {
+        TweaksContent(
+            state = UiState(
+                info = PREVIEW_INFO,
+                tweaks = TweaksUi(
+                    state = TweaksState(
+                        sdk = 30,
+                        currentHomePkg = "com.google.android.tvlauncher",
+                        stockHomePkg = "com.google.android.tvlauncher",
+                        dnsEnabled = true,
+                        dnsHost = "dns.adguard-dns.com",
+                        fastAnimations = true,
+                        animScale = "0.5",
+                        freeStorageMb = 8900,
+                    )
+                ),
+            )
         )
     }
 }

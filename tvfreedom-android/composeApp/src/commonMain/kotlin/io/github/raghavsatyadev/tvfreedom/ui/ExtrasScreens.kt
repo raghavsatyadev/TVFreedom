@@ -24,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.raghavsatyadev.tvfreedom.store.ReleaseInfo
 import io.github.raghavsatyadev.tvfreedom.store.UpdateCheck
 import io.github.raghavsatyadev.tvfreedom.tv.AccessOps
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.raghavsatyadev.tvfreedom.tv.AccessReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -204,5 +205,20 @@ fun ChangelogContent(
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ChangelogPreview() {
+    val releases = listOf(
+        ReleaseInfo("v0.6.0", "TVFreedom 0.6.0", "- Full Remote with mouse pointer & gamepad\n- App manager, APK/bundle sideloader & Wi-Fi files", "", "2026-11-30", true),
+        ReleaseInfo("v0.5.1", "TVFreedom 0.5.1", "- Bundled TVFreedomHome.apk and plain restore labels", "", "2026-11-26", false),
+    )
+    TvFreedomTheme {
+        ChangelogContent(
+            state = UiState(updates = UpdatesUi(releases = releases, latestNew = releases.first())),
+            appVersion = "0.5.1",
+        )
     }
 }

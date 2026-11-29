@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.FileOps
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
@@ -266,4 +267,17 @@ private fun fileIcon(kind: TvFileKind) = when (kind) {
     TvFileKind.IMAGE -> Icons.Image
     TvFileKind.APK -> Icons.Apps
     TvFileKind.OTHER -> Icons.File
+}
+
+@Preview(showBackground = true)
+@Composable
+fun FilesPreview() {
+    val files = listOf(
+        TvFile("Movies", "/sdcard/Download/Movies", true, 4096, "2026-11-28 20:15", TvFileKind.FOLDER, "inode/directory"),
+        TvFile("Documentary_4K.mkv", "/sdcard/Download/Documentary_4K.mkv", false, 1_850_000_000L, "2026-11-29 19:00", TvFileKind.VIDEO, "video/x-matroska"),
+        TvFile("SmartTube.apk", "/sdcard/Download/SmartTube.apk", false, 36_500_000L, "2026-11-29 18:10", TvFileKind.APK, "application/vnd.android.package-archive"),
+    )
+    TvFreedomTheme {
+        FilesContent(state = UiState(info = PREVIEW_INFO, files = FilesUi(files = files)))
+    }
 }

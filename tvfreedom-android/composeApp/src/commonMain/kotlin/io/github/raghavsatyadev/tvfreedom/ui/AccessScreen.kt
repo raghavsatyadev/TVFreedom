@@ -26,7 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.tvfreedom.tv.AccessReport
+import io.github.raghavsatyadev.tvfreedom.tv.AdbClient
+import io.github.raghavsatyadev.tvfreedom.tv.AuthorizedKey
 
 /** Thin stateful shell for "Who has access" ADB audit screen. */
 @Composable
@@ -190,5 +194,23 @@ fun AccessContent(
                 TextButton(onClick = { confirmRevoke = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
             },
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AccessPreview() {
+    val report = AccessReport(
+        connected = listOf(
+            AdbClient("192.168.1.37", 49122, 5555, isThisPhone = true, markedMine = true),
+            AdbClient("192.168.1.50", 51404, 5555, isThisPhone = false, markedMine = false),
+        ),
+        keys = listOf(
+            AuthorizedKey("This phone (TVFreedom)", "A2:37:F4:1B:78:70:38:6B:55:CE:A6:FC:38:79:ED:6E", "just now", true, ""),
+            AuthorizedKey("raghav@laptop", "14:9A:0B:33:E1:72:44:8F:01:22:33:44:55:66:77:88", "2d ago", false, ""),
+        ),
+    )
+    TvFreedomTheme {
+        AccessContent(state = UiState(info = PREVIEW_INFO, access = AccessUi(report = report)))
     }
 }

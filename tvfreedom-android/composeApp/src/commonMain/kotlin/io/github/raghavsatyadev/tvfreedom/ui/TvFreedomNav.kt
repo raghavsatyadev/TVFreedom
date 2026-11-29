@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -83,20 +84,29 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     fadeOut(tween(180)))
         },
         predictivePopTransitionSpec = { swipeEdge ->
-            val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
-            val pivotX = if (fromRight) 0.25f else 0.75f
-            val slideSign = if (fromRight) -1 else 1
+            val slideSign = when (swipeEdge) {
+                NavigationEvent.EDGE_LEFT -> 1
+                NavigationEvent.EDGE_RIGHT -> -1
+                else -> 0
+            }
+            val origin = when (swipeEdge) {
+                NavigationEvent.EDGE_LEFT -> TransformOrigin(0.75f, 0.5f)
+                NavigationEvent.EDGE_RIGHT -> TransformOrigin(0.25f, 0.5f)
+                else -> TransformOrigin.Center
+            }
+            val linearFloat = tween<Float>(260, easing = LinearEasing)
+            val linearOffset = tween<IntOffset>(260, easing = LinearEasing)
             val enter = scaleIn(
-                animationSpec = tween(260, easing = LinearEasing),
+                animationSpec = linearFloat,
                 initialScale = 0.94f,
-            ) + slideInHorizontally(tween(260, easing = LinearEasing)) { -slideSign * (it / 12) } +
-                fadeIn(tween(260, easing = LinearEasing), initialAlpha = 0.75f)
+            ) + slideInHorizontally(linearOffset) { -slideSign * (it / 12) } +
+                fadeIn(linearFloat, initialAlpha = 0.85f)
             val exit = scaleOut(
-                animationSpec = tween(260, easing = LinearEasing),
+                animationSpec = linearFloat,
                 targetScale = 0.88f,
-                transformOrigin = TransformOrigin(pivotX, 0.5f),
-            ) + slideOutHorizontally(tween(260, easing = LinearEasing)) { slideSign * (it / 8) } +
-                fadeOut(tween(260, easing = LinearEasing), targetAlpha = 0f)
+                transformOrigin = origin,
+            ) + slideOutHorizontally(linearOffset) { slideSign * (it / 8) } +
+                fadeOut(tween(durationMillis = 90, delayMillis = 170, easing = LinearEasing), targetAlpha = 0f)
             enter togetherWith exit
         },
         entryProvider = entryProvider {

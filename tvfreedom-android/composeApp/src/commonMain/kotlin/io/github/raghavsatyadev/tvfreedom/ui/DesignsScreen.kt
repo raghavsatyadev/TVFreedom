@@ -38,9 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.design.A2uiPrompt
 import io.github.raghavsatyadev.tvfreedom.design.Design
+import io.github.raghavsatyadev.tvfreedom.design.Looks
 
 /** Pick a dynamic A2UI template, browse in ListView with real TV apps, zoom/rotate full screen, ask AI, and send to TV. */
 @Composable
@@ -447,5 +449,19 @@ private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, o
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DesignsPreview() {
+    val picked = Looks.ALL.first()
+    TvFreedomTheme {
+        DesignsContent(
+            state = UiState(info = PREVIEW_INFO, designs = DesignsUi(apps = PREVIEW_APPS, columns = 5, picked = picked)),
+            aiReady = true,
+            onBack = {}, onPick = {}, onCustomize = {}, onDeletePreset = {},
+            onAskAi = {}, onOpenSettings = {}, onSend = {}, onUndo = {},
+        )
     }
 }

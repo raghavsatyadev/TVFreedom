@@ -72,6 +72,8 @@ data class UiState(
     val homeConfig: LauncherConfig? = null,
     /** Keep the favourites an older launcher on the TV saved (the user left the list as it was). */
     val keepTvFavourites: Boolean = false,
+    /** Restrict Mi TV+ from running in the background during Phase 4 home setup (opt-in). */
+    val stopMiTvPlusBg: Boolean = false,
     /** Background colours that go with the company logo; bumps [brandStamp] when the logo or colour changes. */
     val brandColors: List<String> = emptyList(),
     val brandStamp: Int = 0,

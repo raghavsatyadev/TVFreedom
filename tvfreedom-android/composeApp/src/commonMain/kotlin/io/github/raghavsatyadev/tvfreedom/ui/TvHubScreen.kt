@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /** Thin stateful shell for the connected TV hub. */
@@ -266,5 +267,17 @@ fun TvHubContent(
                 Text("Help add this TV to debloat lists")
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun TvHubPreview() {
+    TvFreedomTheme {
+        TvHubContent(
+            title = "Living Room TV",
+            subtitle = "Android 11 · 192.168.1.108:5555",
+            state = UiState(info = PREVIEW_INFO, monitor = MonitorUi(vitals = PREVIEW_VITALS)),
+        )
     }
 }

@@ -20,6 +20,15 @@ class ExtraOps(private val tv: Tv) {
 
     suspend fun forceStop(pkg: String) = tv.sh("am force-stop ${Parse.safePackage(pkg)}")
 
+    /** Restrict [pkg] from running in the background and stop it now; returns (previousMode, appopsOutput). */
+    suspend fun restrictBackground(pkg: String, sdk: Int): Pair<String, String> {
+        val op = backgroundOp(sdk)
+        val old = appop(pkg, op)
+        val out = if (old == "ignore") "already ignore" else setAppop(pkg, op, "ignore").ifEmpty { "ok" }
+        forceStop(pkg)
+        return old to out
+    }
+
     /** A setting's value now; "null" when it isn't set (what settings get prints). */
     suspend fun setting(ns: String, key: String): String = tv.sh("settings get ${safeNs(ns)} ${safeKey(key)}").trim()
 
@@ -66,6 +75,9 @@ class ExtraOps(private val tv: Tv) {
         const val SMARTTUBE_MB = 35
         const val SMARTTUBE_BYTES = 34_922_752
         const val DNS_HOST = "dns.adguard-dns.com"
+        const val MI_TV_PLUS = "com.mitv.tvhome.mitvplus"
+        /** Kept OEM streaming apps that stay active in the background after pressing Home. */
+        val STICKY_SYSTEM_BG_APPS = listOf(MI_TV_PLUS)
     }
 }
 

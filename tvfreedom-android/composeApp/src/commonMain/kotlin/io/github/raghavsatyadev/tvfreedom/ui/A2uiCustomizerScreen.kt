@@ -41,11 +41,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.design.A2uiDocument
 import io.github.raghavsatyadev.tvfreedom.design.A2uiEditor
 import io.github.raghavsatyadev.tvfreedom.design.A2uiTemplates
 import io.github.raghavsatyadev.tvfreedom.design.Design
+import io.github.raghavsatyadev.tvfreedom.design.Looks
 
 /** Full-screen interactive A2UI Studio for customizing any template or AI-generated TV launcher. */
 @Composable
@@ -260,3 +262,22 @@ private val PREVIEW_SAMPLE_APPS = listOf(
     "com.plexapp.android",
     "com.spotify.tv.android",
 )
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiCustomizerPreview() {
+    val split = Looks.ALL[1]
+    TvFreedomTheme {
+        A2uiCustomizerContent(
+            design = split,
+            apps = PREVIEW_APPS,
+            columns = 5,
+            busy = false,
+            headline = "",
+            notice = "",
+            aiReady = true,
+            onBack = {}, onUpdateDoc = {}, onSavePreset = {},
+            onAskAiTweak = {}, onOpenSettings = {}, onSend = {},
+        )
+    }
+}

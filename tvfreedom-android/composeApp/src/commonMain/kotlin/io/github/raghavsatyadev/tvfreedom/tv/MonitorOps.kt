@@ -116,14 +116,15 @@ class MonitorOps(private val tv: Tv) {
     suspend fun readPerApp(): List<AppMonitorRow> {
         val raw = tv.sh(
             "echo ===UIDS===; pm list packages -U; " +
-                "echo ===TOP===; top -b -n 1 -o PID,UID,%CPU,RES,ARGS 2>/dev/null | head -n 80; " +
+                "echo ===TOP===; top -b -n 1 -s 3 -o PID,UID,%CPU,RES,ARGS 2>/dev/null | head -n 80; " +
+                "echo ===CPUINFO===; dumpsys cpuinfo 2>/dev/null | head -n 60; " +
                 "echo ===PS===; ps -A -o PID,UID,RSS,NAME 2>/dev/null | head -n 220; " +
                 "echo ===TCP===; cat /proc/net/tcp 2>/dev/null; " +
                 "echo ===TCP6===; cat /proc/net/tcp6 2>/dev/null; " +
                 "echo ===UDP===; cat /proc/net/udp 2>/dev/null; " +
                 "echo ===UDP6===; cat /proc/net/udp6 2>/dev/null; " +
                 "echo ===QTAG===; cat /proc/net/xt_qtaguid/stats 2>/dev/null | head -n 300; " +
-                "echo ===NSTATS===; dumpsys netstats 2>/dev/null | grep -E 'uid=|rb=' | head -n 260"
+                "echo ===NSTATS===; dumpsys netstats detail 2>/dev/null | sed -n '/UID stats:/,/UID tag stats:/p' | grep -E 'uid=|rb=' | head -n 3000"
         )
         val s = MonitorParse.sections(raw)
         val pkgToUid = Parse.uids(s["UIDS"].orEmpty())
@@ -132,7 +133,8 @@ class MonitorOps(private val tv: Tv) {
 
         val topProcs = MonitorParse.topProcesses(s["TOP"].orEmpty())
         val psProcs = MonitorParse.psProcesses(s["PS"].orEmpty())
-        val procs = if (topProcs.isNotEmpty()) mergeCpuAndPs(topProcs, psProcs) else psProcs
+        val cpuInfo = MonitorParse.cpuInfo(s["CPUINFO"].orEmpty())
+        val procs = mergeCpuAndPs(topProcs, psProcs, cpuInfo)
 
         val conns = MonitorParse.procNet(s["TCP"].orEmpty(), "TCP", ipv6 = false) +
             MonitorParse.procNet(s["TCP6"].orEmpty(), "TCP6", ipv6 = true) +
@@ -168,11 +170,19 @@ class MonitorOps(private val tv: Tv) {
             .sortedByDescending { it.rssMb }
     }
 
-    private fun mergeCpuAndPs(top: List<AppProc>, ps: List<AppProc>): List<AppProc> {
+    private fun mergeCpuAndPs(top: List<AppProc>, ps: List<AppProc>, cpuInfo: Map<Int, Float>): List<AppProc> {
         val cpuByPid = top.associate { it.pid to it.cpuPct }
         val byPid = linkedMapOf<Int, AppProc>()
-        ps.forEach { p -> byPid[p.pid] = p.copy(cpuPct = cpuByPid[p.pid] ?: p.cpuPct) }
-        top.forEach { t -> if (t.pid !in byPid) byPid[t.pid] = t }
+        ps.forEach { p ->
+            val cpu = cpuByPid[p.pid]?.takeIf { it > 0f } ?: cpuInfo[p.pid] ?: p.cpuPct
+            byPid[p.pid] = p.copy(cpuPct = cpu)
+        }
+        top.forEach { t ->
+            if (t.pid !in byPid) {
+                val cpu = t.cpuPct.takeIf { it > 0f } ?: cpuInfo[t.pid] ?: 0f
+                byPid[t.pid] = t.copy(cpuPct = cpu)
+            }
+        }
         return byPid.values.toList()
     }
 }
@@ -377,6 +387,18 @@ object MonitorParse {
         return map
     }
 
+    fun cpuInfo(raw: String): Map<Int, Float> {
+        val out = mutableMapOf<Int, Float>()
+        val rx = Regex("""^\s*(\d+(?:\.\d+)?)%\s+(\d+)/""")
+        raw.lines().forEach { line ->
+            val m = rx.find(line) ?: return@forEach
+            val pct = m.groupValues[1].toFloatOrNull() ?: return@forEach
+            val pid = m.groupValues[2].toIntOrNull() ?: return@forEach
+            if (pct > 0f) out[pid] = pct
+        }
+        return out
+    }
+
     fun dumpsysNetstats(raw: String): Map<Int, Pair<Long, Long>> {
         val map = mutableMapOf<Int, Pair<Long, Long>>()
         var curUid: Int? = null
@@ -384,7 +406,11 @@ object MonitorParse {
         val rbRx = Regex("""rb=(\d+)""")
         val tbRx = Regex("""tb=(\d+)""")
         raw.lines().forEach { line ->
-            uidRx.find(line)?.groupValues?.get(1)?.toIntOrNull()?.let { curUid = it }
+            if ("uid=" in line) {
+                val tagged = "tag=" in line && "tag=0x0" !in line
+                curUid = if (tagged) null else uidRx.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                return@forEach
+            }
             val uid = curUid ?: return@forEach
             val rb = rbRx.find(line)?.groupValues?.get(1)?.toLongOrNull()
             val tb = tbRx.find(line)?.groupValues?.get(1)?.toLongOrNull()

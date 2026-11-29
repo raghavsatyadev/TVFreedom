@@ -70,8 +70,13 @@ class Extras(private val storage: Storage, private val net: Net, private val run
         val op = ops.backgroundOp(sdk)
         val removed = plan.remove.map { it.pkg }.toSet()
         // Guarded apps (keyboards, VPNs, cast, voice, home) keep their background; the keep list only stops removal.
-        val stay = plan.userApps.filter { it !in removed && it !in plan.alreadyOff && it != HomeOps.LAUNCHER &&
-            Guard.keepReason(it, home = homes, ime = info.ime).isEmpty() }
+        val stickySystem = ExtraOps.STICKY_SYSTEM_BG_APPS.filter {
+            it !in removed && it !in plan.alreadyOff && ops.enabled(it)
+        }
+        val stay = (plan.userApps + stickySystem).distinct().filter {
+            it !in removed && it !in plan.alreadyOff && it != HomeOps.LAUNCHER &&
+                Guard.keepReason(it, home = homes, ime = info.ime).isEmpty()
+        }
         val lock = stay.associateWith { ops.appop(it, op) }
         val settings = ExtraOps.SETTINGS.associate { (ns, k, _) -> k to ops.setting(ns, k) }
         val d = ExtrasDraft(sdk, lock, settings, ops.setting("global", "private_dns_mode"), ops.setting("global", "private_dns_specifier"),

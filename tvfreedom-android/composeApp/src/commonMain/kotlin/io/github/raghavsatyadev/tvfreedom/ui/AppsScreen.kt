@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
@@ -364,4 +365,17 @@ private fun InstallInspectDialog(
             TextButton(onClick = onDismiss, enabled = !busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
         },
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun AppsPreview() {
+    val list = listOf(
+        TvApp("org.smarttube.stable", "SmartTube", isUser = true, isDisabled = false, isRunning = true, guardReason = "", breakageWarning = null),
+        TvApp("com.netflix.ninja", "Netflix", isUser = false, isDisabled = false, isRunning = false, guardReason = "", breakageWarning = null),
+        TvApp("com.google.android.katniss", "Google Assistant", isUser = false, isDisabled = false, isRunning = true, guardReason = "voice", breakageWarning = "Stops voice search from the remote."),
+    )
+    TvFreedomTheme {
+        AppsContent(state = UiState(info = PREVIEW_INFO, apps = AppsUi(apps = list)))
+    }
 }

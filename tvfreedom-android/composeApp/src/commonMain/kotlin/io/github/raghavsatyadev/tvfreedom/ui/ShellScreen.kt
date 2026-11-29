@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.tvfreedom.tv.ShellSafety
@@ -242,5 +243,17 @@ fun ShellContent(
                 TextButton(onClick = { pendingConfirm = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
             },
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ShellPreview() {
+    val entries = listOf(
+        ShellEntry(1L, "getprop ro.product.model", "MiTV-MOOR0"),
+        ShellEntry(2L, "df -h /data", "/dev/block/dm-3  11G  2.4G  8.8G  21% /data"),
+    )
+    TvFreedomTheme {
+        ShellContent(state = UiState(info = PREVIEW_INFO, shell = ShellUi(entries = entries)))
     }
 }

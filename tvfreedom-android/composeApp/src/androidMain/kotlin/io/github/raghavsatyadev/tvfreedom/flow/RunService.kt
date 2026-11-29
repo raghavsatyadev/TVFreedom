@@ -87,10 +87,14 @@ class RunService : Service() {
             if (channel == CHANNEL && p.total > 0) {
                 if (Build.VERSION.SDK_INT >= 36) {
                     // One segment per step, filled as each one checks out (Android 16's live progress style).
-                    b.setStyle(Notification.ProgressStyle()
-                        .setProgressSegments(List(p.total) { Notification.ProgressStyle.Segment(1) })
-                        .setProgress(p.done))
-                    b.setRequestPromotedOngoing(true) // a Live Update: shown on the lock screen and status bar chip
+                    try {
+                        b.setStyle(Notification.ProgressStyle()
+                            .setProgressSegments(List(p.total) { Notification.ProgressStyle.Segment(1) })
+                            .setProgress(p.done))
+                        try { b.setRequestPromotedOngoing(true) } catch (_: LinkageError) {}
+                    } catch (_: LinkageError) {
+                        b.setProgress(p.total, p.done, false)
+                    }
                 } else b.setProgress(p.total, p.done, false)
             } else if (channel == CHANNEL) b.setProgress(0, 0, true)
             return b.build()

@@ -249,8 +249,8 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     }
 
     /** The settings from the home-screen form, used if phase 4 or 5 runs. */
-    fun saveHome(config: LauncherConfig, keepTvFavourites: Boolean) =
-        update { copy(homeConfig = config, keepTvFavourites = keepTvFavourites, screen = Screen.PLAN) }
+    fun saveHome(config: LauncherConfig, keepTvFavourites: Boolean, stopMiTvPlusBg: Boolean = false) =
+        update { copy(homeConfig = config, keepTvFavourites = keepTvFavourites, stopMiTvPlusBg = stopMiTvPlusBg, screen = Screen.PLAN) }
 
     fun togglePhase(p: Int) = update { copy(phases = if (p in phases) phases - p else phases + p) }
 
@@ -279,7 +279,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         if (phases.isEmpty()) return@job tell("Nothing chosen.")
         val choice = if (phases.any { it in 4..5 }) HomeSetup.Choice(
             (state.homeConfig ?: draft!!.config).copy(brandColor = brand.color), state.keepTvFavourites,
-            launcher().first, withContext(Dispatchers.IO) { brand.logo }) else null
+            launcher().first, withContext(Dispatchers.IO) { brand.logo }, state.stopMiTvPlusBg) else null
         update {
             copy(screen = Screen.RUN, log = emptyList(), outcome = null, runPhase = null, runDone = emptyList(),
                 runSteps = plainSteps(plan, draft, phases, brand.hasLogo, state.extrasDraft?.let { it to state.extras }))
