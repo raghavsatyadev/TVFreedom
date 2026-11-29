@@ -21,7 +21,7 @@ val bundleLists by tasks.registering(Sync::class) {
 
 android {
     namespace = "io.github.raghavsatyadev.tvfreedom"
-    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 } }
+    compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "io.github.raghavsatyadev.tvfreedom"

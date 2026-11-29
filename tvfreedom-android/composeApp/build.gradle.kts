@@ -12,7 +12,7 @@ val repoRoot = rootProject.projectDir.parentFile
 kotlin {
     android {
         namespace = "io.github.raghavsatyadev.tvfreedom.shared"
-        compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 } }
+        compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 2 } }
         minSdk = libs.versions.minSdk.get().toInt()
         withHostTest {}
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
