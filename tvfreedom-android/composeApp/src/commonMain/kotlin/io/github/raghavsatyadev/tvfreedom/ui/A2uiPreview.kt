@@ -198,7 +198,7 @@ private fun RenderNode(
         "StatusBar" -> PreviewStatusBar(doc, node, tint, k, fs, modifier)
         "ClockHero" -> PreviewClockHero(doc, node, tint, k, fs, modifier)
         "FocusSpotlight" -> PreviewSpotlight(node, focusedPkg, tint, k, fs, modifier)
-        "ContinueWatching" -> PreviewContinueWatching(k, fs, modifier)
+        "ContinueWatching" -> Unit // Collapses on TV unless Watch Next has shows; keep preview clean
         "AppGrid" -> PreviewAppGrid(doc, node, apps, focusedPkg, tint, fallbackCols, k, fs, modifier)
         "Text" -> {
             val txt = node.str("text").ifEmpty { doc.dataStr("customLabel") }
@@ -249,7 +249,7 @@ private fun PreviewStatusBar(doc: A2uiDocument, node: A2uiComponent, tint: Color
 @Composable
 private fun PreviewPills(node: A2uiComponent, tint: Color, k: Float, fs: Float) {
     val pillStyle = node.str("pillStyle", "glass")
-    val pills = node.strList("pills").ifEmpty { listOf("inputs", "wifi", "bluetooth", "settings") }
+    val pills = node.strList("pills").filterNot { it == "bluetooth" }.ifEmpty { listOf("inputs", "wifi", "settings") }
     val fill = when (pillStyle) {
         "minimal" -> Color.Transparent
         "tonal" -> lerp(Color(0xFF232531), tint, 0.3f)
@@ -337,24 +337,6 @@ private fun PreviewSpotlight(node: A2uiComponent, focusedPkg: String?, tint: Col
 }
 
 @Composable
-private fun PreviewContinueWatching(k: Float, fs: Float, modifier: Modifier) {
-    Row(
-        modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp * k),
-    ) {
-        Text("CONTINUE WATCHING", color = Color.White.copy(alpha = 0.50f), fontSize = (9.5f * k * fs).sp, letterSpacing = (1.6 * k).sp)
-        repeat(3) { i ->
-            Box(
-                Modifier.size(48.dp * k, 18.dp * k).clip(RoundedCornerShape(5.dp * k))
-                    .background(Color.White.copy(alpha = 0.08f + i * 0.02f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(5.dp * k)),
-            )
-        }
-    }
-}
-
-@Composable
 private fun PreviewAppGrid(
     doc: A2uiDocument,
     node: A2uiComponent,
@@ -425,22 +407,23 @@ private fun PreviewTile(
         else -> RoundedCornerShape(cornerRadius)
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        val ratio = if (tileStyle == "banner") 16f / 9f else 1f
         val fill = when (tileStyle) {
             "banner" -> Brush.linearGradient(listOf(lerp(Color(0xFF1A1D28), appCol, 0.65f), lerp(Color(0xFF0E1017), appCol, 0.25f)))
             "tinted" -> Brush.linearGradient(listOf(if (focused) tint else tint.copy(alpha = 0.55f), if (focused) tint else tint.copy(alpha = 0.45f)))
             "minimal" -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-            "color" -> Brush.linearGradient(listOf(lerp(Color(0xFF1A1D28), appCol, if (focused) 0.42f else 0.22f), Color(0xFF141620)))
-            else -> Brush.linearGradient(listOf(Color(0xC21C1F2B), Color(0xB4141620)))
+            "color" -> Brush.verticalGradient(listOf(lerp(Color(0xFF222534), appCol, if (focused) 0.50f else 0.30f), lerp(Color(0xFF12141D), appCol, 0.16f)))
+            else -> Brush.verticalGradient(listOf(lerp(Color(0xFF2A2D3C), appCol, if (focused) 0.42f else 0.24f).copy(alpha = 0.86f), lerp(Color(0xFF13151E), appCol, 0.14f).copy(alpha = 0.78f)))
         }
         Box(
             Modifier
-                .fillMaxWidth()
-                .aspectRatio(ratio)
+                .then(
+                    if (tileStyle == "banner") Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    else Modifier.size((88f * k).dp),
+                )
                 .then(if (focused) Modifier.border(2.dp * k, tint, tileShape).padding(3.dp * k) else Modifier)
                 .clip(tileShape)
                 .background(fill)
-                .border(0.75.dp, Color.White.copy(alpha = if (tileStyle == "minimal") 0f else if (focused) 0.5f else 0.14f), tileShape),
+                .border(0.75.dp, Color.White.copy(alpha = if (tileStyle == "minimal") 0f else if (focused) 0.55f else 0.22f), tileShape),
             contentAlignment = Alignment.Center,
         ) {
             if (tileStyle == "banner") {
@@ -449,10 +432,10 @@ private fun PreviewTile(
                 val badgeBg = if (tileStyle == "tinted") Color.Transparent else appCol
                 val badgeInk = if (tileStyle == "tinted") Color(0xFF101014) else Color.White
                 Box(
-                    Modifier.fillMaxSize(0.56f).clip(RoundedCornerShape(10.dp * k)).background(badgeBg),
+                    Modifier.fillMaxSize(0.66f).clip(RoundedCornerShape(14.dp * k)).background(badgeBg),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(appName(pkg).take(1), color = badgeInk, fontSize = (22 * k * fs).sp, fontWeight = FontWeight.SemiBold)
+                    Text(appName(pkg).take(1), color = badgeInk, fontSize = (24 * k * fs).sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

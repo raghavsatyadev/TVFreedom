@@ -116,7 +116,7 @@ internal fun HeaderTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
     val bar = doc.firstOf("StatusBar")
     val clock = doc.firstOf("ClockHero")
     val spot = doc.firstOf("FocusSpotlight")
-    val pills = bar?.strList("pills").orEmpty().ifEmpty { listOf("inputs", "wifi", "bluetooth", "settings") }
+    val pills = bar?.strList("pills").orEmpty().filterNot { it == "bluetooth" }.ifEmpty { listOf("inputs", "wifi", "settings") }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         OutlinedTextField(
             value = doc.dataStr("customLabel"),

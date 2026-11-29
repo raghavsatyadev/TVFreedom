@@ -159,8 +159,10 @@ class A2uiStatusBarView(
 
         addView(left, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
 
-        // Action pills on the right
-        val pills = node.strList("pills").ifEmpty { listOf("inputs", "wifi", "bluetooth", "settings") }
+        // Action pills on the right (Inputs, Wi-Fi, Settings; Bluetooth shortcut removed per user feedback)
+        val pills = node.strList("pills")
+            .filterNot { it.equals("bluetooth", ignoreCase = true) }
+            .ifEmpty { listOf("inputs", "wifi", "settings") }
         val pillRow = LinearLayout(act).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

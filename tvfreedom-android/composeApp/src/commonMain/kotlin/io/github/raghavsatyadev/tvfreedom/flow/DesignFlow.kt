@@ -138,8 +138,8 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         /** Launcher versionCode supporting legacy looks (2.19). */
         const val LOOKS = 21L
 
-        /** Launcher versionCode supporting full A2UI v1.0 surfaces (2.30). */
-        const val A2UI = 23L
+        /** Launcher versionCode supporting full A2UI v1.0 surfaces (2.31: Liquid Glass + no BT pill). */
+        const val A2UI = 24L
 
         const val NO_HOME = "the TVFreedom home screen isn't on this TV yet. Set up the TV first; it puts the home screen on"
         private const val NO_ANSWER = "the home screen on the TV did not answer"

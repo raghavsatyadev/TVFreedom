@@ -106,13 +106,16 @@ class A2uiAppGridView(
         recycler.adapter = adapter
     }
 
+    private var dockSlotWidthPx: Int = 0
+
     private fun computeTileConfig(): A2uiTileConfig {
         val screenWdp = resources.displayMetrics.widthPixels / density
         val horizontal = mode == "dock" || mode == "rail"
         val cols = if (tileStyle == "banner") columns.coerceIn(3, 5) else columns
-        // Estimate available width (handles both full width and ~62% split-screen width gracefully)
         val estWidthDp = if (spec.components.values.any { it.component == "Row" }) screenWdp * 0.58f else screenWdp - 96f
-        val cellDp = ((estWidthDp - 24f) / cols).coerceIn(88f, 240f)
+        val innerDockDp = estWidthDp - 40f
+        val cellDp = (innerDockDp / cols).coerceIn(88f, 240f)
+        dockSlotWidthPx = if (horizontal) dp(cellDp) else 0
         val cardW: Int
         val cardH: Int
         if (tileStyle == "banner") {
@@ -120,7 +123,7 @@ class A2uiAppGridView(
             cardH = (cardW * 9f / 16f).roundToInt()
         } else {
             val base = when {
-                horizontal -> (cellDp * 0.72f).roundToInt().coerceIn(82, 118)
+                horizontal -> (cellDp * 0.68f).roundToInt().coerceIn(82, 114)
                 else -> (cellDp * 0.68f).roundToInt().coerceIn(76, 114)
             }
             cardW = base
@@ -261,10 +264,8 @@ class A2uiAppGridView(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileHolder {
             val tile = A2uiTileView(parent.context, tileCfg, apps)
             val lp = if (mode == "dock" || mode == "rail") {
-                RecyclerView.LayoutParams(RecyclerView.LayoutParams.WRAP_CONTENT, RecyclerView.LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = dp(4f)
-                    marginEnd = dp(4f)
-                }
+                val w = if (dockSlotWidthPx > 0) dockSlotWidthPx else RecyclerView.LayoutParams.WRAP_CONTENT
+                RecyclerView.LayoutParams(w, RecyclerView.LayoutParams.WRAP_CONTENT)
             } else {
                 RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(6f)

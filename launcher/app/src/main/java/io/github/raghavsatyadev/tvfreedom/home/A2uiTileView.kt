@@ -90,11 +90,11 @@ class A2uiTileView(
         val plateLp = FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER)
         card.addView(plate, plateLp)
 
-        val iconSize = if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.56f)
+        val iconSize = if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.68f)
         val iconLp = FrameLayout.LayoutParams(iconSize, if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else iconSize, Gravity.CENTER)
         iconView.scaleType = if (cfg.tileStyle == "banner") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         if (cfg.tileStyle != "banner" && cfg.tileStyle != "tinted") {
-            val iconRadius = dp(14f).toFloat()
+            val iconRadius = dp(18f).toFloat()
             iconView.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) {
                     val r = if (cfg.shape == "circle") minOf(v.width, v.height) / 2f else iconRadius
@@ -102,6 +102,7 @@ class A2uiTileView(
                 }
             }
             iconView.clipToOutline = true
+            iconView.elevation = dp(3f).toFloat()
         }
         plate.addView(iconView, iconLp)
 
@@ -231,7 +232,7 @@ class A2uiTileView(
     }
 
     private fun showFullColorIcon(item: A2uiApps.AppItem) {
-        val sz = dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * if (cfg.tileStyle == "minimal") 0.68f else 0.56f)
+        val sz = dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * if (cfg.tileStyle == "minimal") 0.74f else 0.68f)
         setIconSize(sz, sz, ImageView.ScaleType.FIT_CENTER)
         iconView.clearColorFilter()
         val cached = apps.iconSync(item.pkg)
@@ -308,12 +309,21 @@ class A2uiTileView(
             val tintBase = A2uiBackdropView.blend(0xFF171922.toInt(), appColor, if (focused) 0.28f else 0.16f)
             when (cfg.tileStyle) {
                 "glass" -> {
-                    plateBg.setColor(if (focused) A2uiBackdropView.withAlpha(tintBase, 0xEE) else A2uiBackdropView.withAlpha(0xFF1B1D27.toInt(), 0xB8))
-                    plateBg.setStroke(dp(1f), if (focused) A2uiBackdropView.withAlpha(accent, 0xCC) else 0x2AFFFFFF)
+                    val topGlass = A2uiBackdropView.blend(0xFF2A2D3C.toInt(), appColor, if (focused) 0.42f else 0.24f)
+                    val botGlass = A2uiBackdropView.blend(0xFF13151E.toInt(), appColor, if (focused) 0.28f else 0.14f)
+                    plateBg.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                    plateBg.colors = intArrayOf(
+                        A2uiBackdropView.withAlpha(topGlass, if (focused) 0xF0 else 0xC8),
+                        A2uiBackdropView.withAlpha(botGlass, if (focused) 0xEB else 0xB8),
+                    )
+                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xE6) else 0x38FFFFFF)
                 }
                 "color" -> {
-                    plateBg.setColor(if (focused) A2uiBackdropView.blend(0xFF1D202B.toInt(), appColor, 0.36f) else tintBase)
-                    plateBg.setStroke(dp(1f), if (focused) A2uiBackdropView.withAlpha(accent, 0xB0) else 0x1EFFFFFF)
+                    val topCol = A2uiBackdropView.blend(0xFF222534.toInt(), appColor, if (focused) 0.50f else 0.30f)
+                    val botCol = A2uiBackdropView.blend(0xFF12141D.toInt(), appColor, if (focused) 0.30f else 0.16f)
+                    plateBg.orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                    plateBg.colors = intArrayOf(topCol, botCol)
+                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xD8) else 0x2AFFFFFF)
                 }
                 "banner" -> {
                     if (!hasBannerBitmap) {

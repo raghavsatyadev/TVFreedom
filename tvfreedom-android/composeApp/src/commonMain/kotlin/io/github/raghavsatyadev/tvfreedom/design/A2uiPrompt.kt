@@ -9,10 +9,10 @@ object A2uiPrompt {
 
     /** Quick one-tap inspiration prompts shown in the phone UI. */
     val SUGGESTIONS = listOf(
-        "Split screen OLED with big clock left and glass apps right",
-        "Cozy cinema banners with warm amber glow",
-        "Minimalist analog watch face on pure black with bottom rail",
-        "Ultra-clean glowing dock with Living Room header",
+        "Split OLED + glass",
+        "Warm cinema banners",
+        "Minimal watch rail",
+        "Living Room dock",
     )
 
     fun build(request: String, current: A2uiDocument, bad: String?, why: String?) = buildString {
@@ -53,7 +53,7 @@ object A2uiPrompt {
         appendLine("- Row: { children: [ids], gap: 16..32, weight?: float }  (great for asymmetric split-screen TV layouts!)")
         appendLine("- Card: { child: id, style?: glass|elevated|outline|flat, padding?: 12..24, radius?: 12..28 }")
         appendLine("- Spacer: { weight: float } or { height: dp }")
-        appendLine("- StatusBar: { showClock: bool, showGreeting: bool, showDate: bool, pillStyle: glass|tonal|minimal|icon, pills: [\"inputs\",\"wifi\",\"bluetooth\",\"settings\",\"apps\"] }")
+        appendLine("- StatusBar: { showClock: bool, showGreeting: bool, showDate: bool, pillStyle: glass|tonal|minimal|icon, pills: [\"inputs\",\"wifi\",\"settings\",\"apps\"] }")
         appendLine("- ClockHero: { variant: editorial|stacked|analog|compact, size: sm|md|lg|xl, align: start|center|end, showDate: bool, showGreeting: bool, showAmPm: bool }")
         appendLine("- FocusSpotlight: { variant: cinematic|minimal|ticker, align?: start|center|end, showHint: bool }")
         appendLine("- ContinueWatching: { variant: wide }")
@@ -61,7 +61,7 @@ object A2uiPrompt {
         appendLine("- Text: { text: string or {\"path\": \"/customLabel\"}, variant: display|title|body|overline|caption, align?: start|center|end }")
         appendLine("- Badge: { text: string or {\"path\": \"/badge\"} }")
         appendLine("- Divider: { orientation: horizontal|vertical }")
-        appendLine("- QuickActions: { pillStyle: glass|tonal|minimal|icon, pills: [\"inputs\",\"wifi\",\"bluetooth\",\"settings\",\"apps\"] }")
+        appendLine("- QuickActions: { pillStyle: glass|tonal|minimal|icon, pills: [\"inputs\",\"wifi\",\"settings\",\"apps\"] }")
         appendLine()
         appendLine("Rules:")
         appendLine("1. root must reach an AppGrid (use weight: 1.0 on wall/banner AppGrid or on a Spacer above dock/rail AppGrid).")

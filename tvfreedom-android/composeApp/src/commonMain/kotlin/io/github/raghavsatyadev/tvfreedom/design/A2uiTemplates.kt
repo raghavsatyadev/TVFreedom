@@ -31,7 +31,7 @@ object A2uiTemplates {
         theme = A2uiTheme(backdrop = "aurora", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 22),
         components = listOf(
             A2uiComponent("root", "Column", mapOf("padding" to j(42), "gap" to j(14), "children" to list("top", "spacerTop", "spotlight", "watch", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
             A2uiComponent("spacerTop", "Spacer", mapOf("weight" to j(1f))),
             A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("cinematic"), "showHint" to j(true))),
             A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
@@ -45,7 +45,7 @@ object A2uiTemplates {
         theme = A2uiTheme(backdrop = "spotlight", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 20),
         components = listOf(
             A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(16), "children" to list("top", "split"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
             A2uiComponent("split", "Row", mapOf("weight" to j(1f), "gap" to j(28), "children" to list("leftPane", "rightPane"))),
             A2uiComponent("leftPane", "Column", mapOf("weight" to j(0.38f), "gap" to j(16), "children" to list("heroClock", "spacerLeft", "spotlightCard"))),
             A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("stacked"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
@@ -63,7 +63,7 @@ object A2uiTemplates {
         theme = A2uiTheme(backdrop = "cinema", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 16),
         components = listOf(
             A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(16), "children" to list("top", "spotlight", "watch", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
             A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("ticker"), "showHint" to j(false))),
             A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
             A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("banner"), "columns" to j(4), "tileStyle" to j("banner"), "shape" to j("rounded"), "labels" to j("focus"), "focusStyle" to j("elevate"))),
@@ -90,7 +90,7 @@ object A2uiTemplates {
         theme = A2uiTheme(backdrop = "horizon", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 26),
         components = listOf(
             A2uiComponent("root", "Column", mapOf("padding" to j(34), "gap" to j(10), "children" to list("top", "spacer1", "heroClock", "spacer2", "spotlight", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
             A2uiComponent("spacer1", "Spacer", mapOf("weight" to j(0.35f))),
             A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("lg"), "align" to j("center"), "showDate" to j(true), "showAmPm" to j(true))),
             A2uiComponent("spacer2", "Spacer", mapOf("weight" to j(1f))),
@@ -105,7 +105,7 @@ object A2uiTemplates {
         theme = A2uiTheme(backdrop = "mesh", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 20),
         components = listOf(
             A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(14), "children" to list("top", "watch", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
             A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
             A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(6), "tileStyle" to j("color"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("glow"))),
         ),
@@ -116,9 +116,9 @@ object A2uiTemplates {
     val STUDIO_WARM = A2uiDocument(
         theme = A2uiTheme(backdrop = "horizon", accent = "#E8A45C", trueBlack = false, surfaceStyle = "elevated", density = "balanced", fontScale = 1f, cornerRadius = 24),
         components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(42), "gap" to j(14), "children" to list("top", "heroClock", "spacer", "spotlight", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("tonal"), "pills" to list("inputs", "wifi", "bluetooth", "settings"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("root", "Column", mapOf("padding" to j(34), "gap" to j(10), "children" to list("top", "heroClock", "spacer", "spotlight", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("tonal"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
             A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
             A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(true))),
             A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("tinted"), "shape" to j("flower"), "labels" to j("always"), "focusStyle" to j("ring"), "dockStyle" to j("floating"))),

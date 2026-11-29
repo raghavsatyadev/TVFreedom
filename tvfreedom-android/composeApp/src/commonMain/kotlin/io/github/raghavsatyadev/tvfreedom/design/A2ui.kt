@@ -132,7 +132,7 @@ object A2uiCatalog {
     val CLOCK_SIZES = listOf("sm", "md", "lg", "xl")
     val PILL_STYLES = listOf("glass", "tonal", "minimal", "icon")
     val SPOTLIGHT_VARIANTS = listOf("cinematic", "minimal", "ticker")
-    val PILLS = listOf("inputs", "wifi", "bluetooth", "settings", "apps")
+    val PILLS = listOf("inputs", "wifi", "settings", "apps")
     val ACCENT_SWATCHES = listOf(
         "" to "Dynamic",
         "#7CA8F0" to "Cobalt",
