@@ -2,12 +2,16 @@
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,24 +29,60 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.tvfreedom.store.SavedTv
+import io.github.raghavsatyadev.tvfreedom.store.formatAge
+import kotlinx.coroutines.delay
 
-/** Finds TVs by itself on open; the user taps one. Typing an address and pairing stay out of the way until needed. */
+/**
+ * Multi-TV home: saved TVs on top with auto-reconnect, live Wi-Fi discovery refreshing every 10 s,
+ * manual IP:port, Android 11+ wireless pairing, RSA fingerprint, and brand-specific setup steps.
+ */
 @Composable
 fun ConnectScreen(vm: TvFreedomViewModel) {
     val s = vm.state
-    LaunchedEffect(Unit) { if (!s.searched && !s.busy) vm.discover() }
-    Page("Find your TV", s, actions = {
+    var renaming by remember { mutableStateOf<SavedTv?>(null) }
+    var forgetting by remember { mutableStateOf<SavedTv?>(null) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!s.searched && !s.busy) vm.discover()
+        while (true) {
+            delay(10_000)
+            vm.quietDiscover()
+        }
+    }
+
+    Page("Your TVs", s, actions = {
+        IconButton(onClick = vm::discover, enabled = !s.busy) { Icon(Icons.Refresh, "Rescan") }
         IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
     }) {
+        if (s.savedTvs.isNotEmpty()) {
+            item(key = "saved:label") { GroupLabel("Saved TVs") }
+            s.savedTvs.forEachIndexed { i, saved ->
+                item(key = "saved:${saved.id}") {
+                    SavedTvRow(
+                        saved = saved,
+                        index = i,
+                        total = s.savedTvs.size,
+                        enabled = !s.busy,
+                        onConnect = { vm.connectSaved(saved) },
+                        onRename = { renaming = saved },
+                        onForget = { forgetting = saved },
+                    )
+                }
+            }
+        }
         if (s.candidates.isNotEmpty()) {
-            item { GroupLabel("On this Wi-Fi") }
+            item(key = "wifi:label") { GroupLabel("On this Wi-Fi") }
             s.candidates.forEachIndexed { i, c ->
-                item(key = c.address) {
+                item(key = "cand:${c.address}") {
                     SegmentedListItem(
                         onClick = { if (c.pairing) vm.showPair(c.address) else vm.connect(c.address) },
                         shapes = seg(i, s.candidates.size), colors = segColors(),
@@ -60,23 +100,161 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
                 }
             }
         }
-        if (s.searched && s.candidates.isEmpty() && !s.busy) item { NothingFound() }
-        if (s.searched && !s.busy) item {
-            TextButton(onClick = vm::discover) {
+        if (s.searched && s.candidates.isEmpty() && s.savedTvs.isEmpty() && !s.busy) item(key = "empty") { NothingFound() }
+        if (s.searched && !s.busy) item(key = "rescan") {
+            TextButton(onClick = vm::discover, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Refresh, null, Modifier.padding(end = 8.dp))
-                Text("Search again")
+                Text("Rescan now")
             }
         }
-        item { GroupLabel("Or enter its address") }
-        item { AddressField(vm) }
-        if (s.showPair) item { PairCard(vm) }
-        else item {
-            TextButton(onClick = { vm.showPair() }, enabled = !s.busy) {
+        item(key = "addr:label") { GroupLabel("Add by address") }
+        item(key = "addr:field") { AddressField(vm) }
+        if (s.showPair) item(key = "pair:card") { PairCard(vm) }
+        else item(key = "pair:btn") {
+            TextButton(onClick = { vm.showPair() }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Link, null, Modifier.padding(end = 8.dp))
                 Text("Pair with a code (Android 11+)")
             }
         }
+        if (s.keyFingerprint.isNotEmpty()) item(key = "key:fp") { FingerprintCard(s.keyFingerprint) }
+        item(key = "guide:toggle") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { showGuide = !showGuide }, shapes = ButtonDefaults.shapes()) {
+                    Icon(Icons.Info, null, Modifier.padding(end = 8.dp))
+                    Text(if (showGuide) "Hide TV setup guide" else "How to turn on debugging by brand")
+                }
+                AnimatedVisibility(showGuide) { BrandSetupGuide(s.keyFingerprint) }
+            }
+        }
     }
+
+    renaming?.let { target ->
+        RenameTvDialog(
+            current = target.displayName,
+            onSave = { name -> vm.renameSavedTv(target.id, name); renaming = null },
+            onDismiss = { renaming = null },
+        )
+    }
+    forgetting?.let { target ->
+        ForgetTvDialog(
+            name = target.displayName,
+            onForget = { vm.forgetSavedTv(target.id); forgetting = null },
+            onDismiss = { forgetting = null },
+        )
+    }
+}
+
+@Composable
+private fun SavedTvRow(
+    saved: SavedTv,
+    index: Int,
+    total: Int,
+    enabled: Boolean,
+    onConnect: () -> Unit,
+    onRename: () -> Unit,
+    onForget: () -> Unit,
+) {
+    val age = formatAge(saved.lastSeenMs)
+    val cacheNote = buildList {
+        saved.cachedRamUsedMb?.let { u ->
+            saved.cachedRamTotalMb?.let { t -> add("RAM $u/$t MB") } ?: add("RAM $u MB")
+        }
+        saved.cachedStorageTotalMb?.let { tot ->
+            val used = saved.cachedStorageUsedMb ?: 0L
+            val freeGb = ((tot - used).coerceAtLeast(0L) / 102.4).toInt() / 10.0
+            add("$freeGb GB free")
+        }
+        if (age.isNotEmpty()) add("seen $age")
+    }.joinToString(" · ")
+    SegmentedListItem(
+        onClick = onConnect,
+        shapes = seg(index, total),
+        colors = segColors(),
+        enabled = enabled,
+        leadingContent = { Icon(Icons.Tv, null) },
+        supportingContent = {
+            Column {
+                Text(listOfNotNull(saved.address, saved.android.takeIf { it.isNotEmpty() }?.let { "Android $it" }).joinToString(" · "))
+                if (cacheNote.isNotEmpty()) {
+                    Text(cacheNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onRename, enabled = enabled) { Icon(Icons.Edit, "Rename TV") }
+                IconButton(onClick = onForget, enabled = enabled) { Icon(Icons.Delete, "Forget TV") }
+            }
+        },
+    ) { Text(saved.displayName) }
+}
+
+@Composable
+private fun FingerprintCard(fingerprint: String) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Key, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("This phone's ADB key fingerprint", style = MaterialTheme.typography.labelLarge)
+            }
+            Text(fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Match this when the TV asks \"Allow debugging?\".", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun RenameTvDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember(current) { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Edit, null) },
+        title = { Text("Rename TV") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("TV name") },
+                placeholder = { Text("Living Room TV") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onSave(name) }, shapes = ButtonDefaults.shapes()) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+fun ForgetTvDialog(name: String, onForget: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text("Forget $name?") },
+        text = { Text("Removes it from this phone's saved TVs. Nothing on the TV changes.") },
+        confirmButton = {
+            Button(
+                onClick = onForget,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                shapes = ButtonDefaults.shapes(),
+            ) { Text("Forget") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable
@@ -85,10 +263,10 @@ private fun NothingFound() {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Tv, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("No TVs found", style = MaterialTheme.typography.titleLarge)
+            ShapeBadge(Icons.Tv, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, size = 76)
+            Text("No TVs found", style = MaterialTheme.typography.headlineSmall)
             Text("Turn on network debugging on the TV. Keep both on the same Wi-Fi.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -127,45 +305,6 @@ private fun PairCard(vm: TvFreedomViewModel) {
                 vm.pair(address, code)
             }
             TextButton(onClick = vm::hidePair, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-        }
-    }
-}
-
-/** The connected TV and what to do with it. */
-@Composable
-fun TvScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val info = s.info ?: return ConnectScreen(vm)
-    Page("${info.brand} ${info.model}".trim(), s, subtitle = "Android ${info.android} · ${info.host}", onBack = vm::disconnect, actions = {
-        IconButton(onClick = vm::disconnect, enabled = !s.busy) { Icon(Icons.Swap, "Other TV") }
-        IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
-    }) {
-        item {
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Tv, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item { MainAction("Check this TV", Icons.Clean, enabled = !s.busy, onClick = vm::makePlan) }
-        item {
-            Text("Nothing changes until you say so.",
-                Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item { GroupLabel("More") }
-        item {
-            SegmentedListItem(onClick = vm::openDesigns, shapes = seg(0, 3), colors = segColors(), enabled = !s.busy,
-                leadingContent = { Icon(Icons.Home, null) },
-                supportingContent = { Text("Pick a look") }) { Text("Designs") }
-        }
-        item {
-            SegmentedListItem(onClick = vm::openRestore, shapes = seg(1, 3), colors = segColors(), enabled = !s.busy,
-                leadingContent = { Icon(Icons.History, null) },
-                supportingContent = { Text("Undo changes") }) { Text("Restore") }
-        }
-        item {
-            SegmentedListItem(onClick = vm::rebootAndCheck, shapes = seg(2, 3), colors = segColors(), enabled = !s.busy,
-                leadingContent = { Icon(Icons.Power, null) },
-                supportingContent = { Text("Restart the TV") }) { Text("Restart and check") }
         }
     }
 }

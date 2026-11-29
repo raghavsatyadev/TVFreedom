@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
@@ -15,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.tvfreedom.core.Breakage
 import io.github.raghavsatyadev.tvfreedom.core.PHASES
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
@@ -69,8 +72,25 @@ private fun LazyListScope.phase(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
     }
     rows.forEachIndexed { i, r ->
         item(key = "row:$phase:${r.pkg}") {
-            SegmentedListItem(onClick = {}, shapes = seg(i + 1, n), colors = segColors(), enabled = on,
-                supportingContent = { Text("${if (r.action == UNINSTALL) "Uninstall" else "Turn off"} · ${r.reason}\n${r.pkg}") },
+            val checked = r.pkg !in vm.state.skippedPkgs
+            val warn = Breakage.warning(r.pkg)
+            SegmentedListItem(
+                onClick = { if (on && !vm.state.busy) vm.togglePlanApp(r.pkg) },
+                shapes = seg(i + 1, n),
+                colors = segColors(),
+                enabled = on,
+                leadingContent = { Checkbox(checked = checked && on, onCheckedChange = { vm.togglePlanApp(r.pkg) }, enabled = on && !vm.state.busy) },
+                trailingContent = {
+                    IconButton(onClick = { vm.ignorePlanApp(r.pkg) }, enabled = !vm.state.busy) {
+                        Icon(Icons.Block, "Stop suggesting")
+                    }
+                },
+                supportingContent = {
+                    Column {
+                        Text("${if (r.action == UNINSTALL) "Uninstall" else "Turn off"} · ${r.reason}\n${r.pkg}")
+                        if (warn != null) Text(warn, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                },
             ) { Text(appName(r.pkg), style = MaterialTheme.typography.bodyMedium) }
         }
     }

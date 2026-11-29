@@ -13,6 +13,7 @@ import androidx.navigation3.ui.NavDisplay
 internal fun backTarget(screen: Screen, hasTv: Boolean, onboarded: Boolean): Screen? = when (screen) {
     Screen.CONNECT -> null
     Screen.SETUP -> Screen.SETTINGS.takeIf { onboarded }
+    Screen.CHANGELOG -> Screen.SETTINGS
     Screen.TV -> Screen.CONNECT
     Screen.HOME -> Screen.PLAN
     else -> if (hasTv) Screen.TV else Screen.CONNECT
@@ -51,6 +52,14 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     Screen.SETTINGS -> SettingsScreen(vm)
                     Screen.HOME -> HomeScreen(vm)
                     Screen.DESIGNS -> DesignsScreen(vm)
+                    Screen.MONITOR -> MonitorScreen(vm)
+                    Screen.APPS -> AppsScreen(vm)
+                    Screen.REMOTE -> RemoteScreen(vm)
+                    Screen.FILES -> FilesScreen(vm)
+                    Screen.TWEAKS -> TweaksScreen(vm)
+                    Screen.SHELL -> ShellScreen(vm)
+                    Screen.ACCESS -> AccessScreen(vm)
+                    Screen.CHANGELOG -> ChangelogScreen(vm)
                 }
             }
         },

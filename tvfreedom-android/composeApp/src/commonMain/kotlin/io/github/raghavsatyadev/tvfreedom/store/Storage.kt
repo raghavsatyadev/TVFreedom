@@ -46,6 +46,9 @@ class Storage(
     private val runs = root / "runs"
     val settings = Settings(prefs)
     val designs = DesignStore(fs, root / "designs")
+    val savedTvs = SavedTvStore(fs, root / "saved_tvs.json")
+    val ignoredApps = IgnoredAppsStore(fs, root / "ignored_apps.json")
+    val customLists = CustomListStore(fs, root / "custom_community.lst")
 
     private fun asset(path: String) = assets.read(path).decodeToString()
 
@@ -64,6 +67,19 @@ class Storage(
 
     /** The Clean Your TV community lists, read once. */
     val community: Community? by lazy { runCatching { Community(asset("lists/community.lst")) }.getOrNull() }
+
+    /** Active community lists: user's custom list if installed, else the built-in community list. */
+    fun activeCommunity(): Community? = customLists.load() ?: community
+
+    /** Transient on-TV helper DEX bundled in assets (labels/icons + remote /dev/uhid). */
+    fun helperDex(): ByteArray? = runCatching { assets.read("helper/tvfreedom-helper.dex") }.getOrNull()
+
+    /** Temp directory inside app cache for staged transfers and APK installs. */
+    fun tempDir(name: String): Path = (cache / name).also { fs.createDirectories(it) }
+
+    fun deletePath(p: Path) {
+        fs.deleteRecursively(p, mustExist = false)
+    }
 
     fun keep(): Set<String> = runCatching { Guard.parseKeep(asset("lists/keep.txt")) }.getOrDefault(emptySet())
 

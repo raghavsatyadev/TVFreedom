@@ -13,4 +13,6 @@ class AndroidTvLink(ctx: Context, keysDir: File) : TvLink {
     override fun localIp() = discovery.localIp()
     override suspend fun find() = discovery.find()
     override suspend fun mdns() = discovery.mdns()
+    override fun keyFingerprint() = keys.fingerprint
+    override fun keyBase64() = keys.publicKeyBase64
 }

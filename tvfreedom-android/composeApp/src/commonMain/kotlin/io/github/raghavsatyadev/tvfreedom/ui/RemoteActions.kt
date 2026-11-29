@@ -1,0 +1,150 @@
+package io.github.raghavsatyadev.tvfreedom.ui
+
+import androidx.lifecycle.viewModelScope
+import io.github.raghavsatyadev.tvfreedom.tv.AppOps
+import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
+import io.github.raghavsatyadev.tvfreedom.tv.RemoteMode
+import io.github.raghavsatyadev.tvfreedom.tv.RemoteSession
+import io.github.raghavsatyadev.tvfreedom.tv.STREAMING_CATALOG
+import io.github.raghavsatyadev.tvfreedom.tv.StreamingService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class RemoteUi(
+    val mode: RemoteMode = RemoteMode.DPAD,
+    val fixedVolume: Boolean = false,
+    val haptics: Boolean = true,
+    val uhidError: String = "",
+    val shortcuts: List<StreamingService> = emptyList(),
+    val installedApps: List<Pair<String, String>> = emptyList(),
+    val ready: Boolean = false,
+)
+
+private var activeRemote: RemoteSession? = null
+
+internal fun TvFreedomViewModel.setRemote(f: RemoteUi.() -> RemoteUi) = update { copy(remote = remote.f()) }
+
+fun TvFreedomViewModel.openRemote() {
+    update { copy(screen = Screen.REMOTE, notice = "", remote = RemoteUi(haptics = settings.remoteHaptics)) }
+    viewModelScope.launch {
+        val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
+        val session = RemoteSession(t)
+        activeRemote?.close()
+        activeRemote = session
+        val dex = withContext(Dispatchers.IO) { storage.helperDex() }
+        withContext(Dispatchers.IO) { session.start(dex) }
+        val fixedVol = withContext(Dispatchers.IO) { RemoteSession.isFixedVolume(t) }
+        val tvPkgs = runCatching { withContext(Dispatchers.IO) { HomeOps(t).tvApps() } }.getOrDefault(emptyList())
+        val appLabels = state.apps.apps.associate { it.pkg to it.label }
+        val installedList = tvPkgs.map { pkg ->
+            val name = STREAMING_CATALOG.firstOrNull { it.pkg == pkg }?.name ?: appLabels[pkg] ?: appName(pkg)
+            pkg to name
+        }.sortedBy { it.second.lowercase() }
+
+        val savedShort = settings.remoteShortcuts.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val shortcuts = if (savedShort.isNotEmpty()) {
+            savedShort.take(3).map { pkg ->
+                val name = STREAMING_CATALOG.firstOrNull { it.pkg == pkg }?.name ?: appLabels[pkg] ?: appName(pkg)
+                StreamingService(name, pkg)
+            }
+        } else {
+            val onTv = STREAMING_CATALOG.filter { it.pkg in tvPkgs }.take(3)
+            onTv.ifEmpty { STREAMING_CATALOG.take(3) }
+        }
+        setRemote {
+            copy(
+                fixedVolume = fixedVol,
+                shortcuts = shortcuts,
+                installedApps = installedList,
+                ready = true,
+            )
+        }
+    }
+}
+
+fun TvFreedomViewModel.closeRemote() {
+    val session = activeRemote ?: return
+    activeRemote = null
+    viewModelScope.launch(Dispatchers.IO) { session.close() }
+}
+
+fun TvFreedomViewModel.setRemoteMode(mode: RemoteMode) {
+    setRemote { copy(mode = mode, uhidError = "") }
+    viewModelScope.launch(Dispatchers.IO) {
+        val session = activeRemote ?: return@launch
+        when (mode) {
+            RemoteMode.DPAD, RemoteMode.TOUCHPAD -> session.closeHid()
+            RemoteMode.POINTER -> {
+                val err = session.initMouse()
+                if (err != null) setRemote { copy(uhidError = err) }
+            }
+            RemoteMode.GAMEPAD -> {
+                val err = session.initGamepad()
+                if (err != null) setRemote { copy(uhidError = err) }
+            }
+        }
+    }
+}
+
+fun TvFreedomViewModel.remoteKey(code: Int) {
+    viewModelScope.launch(Dispatchers.IO) {
+        val session = activeRemote
+        if (session != null) session.key(code)
+        else tv?.let { runCatching { it.sh("input keyevent $code") } }
+    }
+}
+
+fun TvFreedomViewModel.remoteText(text: String) {
+    if (text.isEmpty()) return
+    viewModelScope.launch(Dispatchers.IO) {
+        activeRemote?.text(text)
+    }
+}
+
+fun TvFreedomViewModel.remoteMouse(buttons: Int, dx: Int, dy: Int, wheel: Int = 0) {
+    viewModelScope.launch(Dispatchers.IO) {
+        activeRemote?.sendMouse(buttons, dx, dy, wheel)
+    }
+}
+
+fun TvFreedomViewModel.remoteGamepad(buttonMask: Int, hat: Int, lx: Int, ly: Int) {
+    viewModelScope.launch(Dispatchers.IO) {
+        activeRemote?.sendGamepad(buttonMask, hat, lx, ly)
+    }
+}
+
+fun TvFreedomViewModel.toggleRemoteHaptics() {
+    val next = !state.remote.haptics
+    settings.remoteHaptics = next
+    setRemote { copy(haptics = next) }
+}
+
+fun TvFreedomViewModel.setRemoteShortcuts(pkgs: List<String>) {
+    val limited = pkgs.distinct().take(3)
+    settings.remoteShortcuts = limited.joinToString(",")
+    val appLabels = state.remote.installedApps.toMap()
+    val services = limited.map { pkg ->
+        val name = STREAMING_CATALOG.firstOrNull { it.pkg == pkg }?.name ?: appLabels[pkg] ?: appName(pkg)
+        StreamingService(name, pkg)
+    }
+    setRemote { copy(shortcuts = services) }
+}
+
+fun TvFreedomViewModel.remoteLaunchApp(pkg: String) {
+    viewModelScope.launch {
+        val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
+        runCatching { withContext(Dispatchers.IO) { AppOps(t).openApp(pkg) } }
+            .onFailure { tell("Could not open ${appName(pkg)}: ${it.message}") }
+    }
+}
+
+fun TvFreedomViewModel.remoteScreenOff() {
+    viewModelScope.launch {
+        val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
+        val sdk = state.info?.sdk?.toIntOrNull() ?: withContext(Dispatchers.IO) { HomeOps(t).sdk() }
+        val msg = withContext(Dispatchers.IO) { RemoteSession.screenOffKeepAudio(t, sdk) }
+        update { copy(notice = msg) }
+    }
+}

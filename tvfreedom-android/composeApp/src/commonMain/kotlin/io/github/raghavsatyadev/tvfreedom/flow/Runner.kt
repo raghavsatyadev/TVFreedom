@@ -65,17 +65,21 @@ class Runner(
     }
 
     /** Read the TV, then guard, lists, community lists and AI. Changes nothing on the TV. */
-    suspend fun plan(tv: Tv, info: TvInfo, classifier: Classifier?): Pair<Plan, Path> {
+    suspend fun plan(tv: Tv, info: TvInfo, classifier: Classifier?): Pair<Plan, Path> =
+        planWithFacts(tv, info, classifier).let { (p, d, _) -> p to d }
+
+    /** Same as [plan], also returning the TV's [io.github.raghavsatyadev.tvfreedom.core.Facts] for manual picking. */
+    suspend fun planWithFacts(tv: Tv, info: TvInfo, classifier: Classifier?): Triple<Plan, Path, io.github.raghavsatyadev.tvfreedom.core.Facts> {
         begin(tv, "Reading the TV's apps")
         log("reading packages")
         val facts = TvOps(tv, tv.address).facts()
         log("${facts.paths.size} packages, ${facts.disabled.size} already off")
-        val planner = Planner(Known(storage.knownFiles()), storage.keep(), storage.community)
+        val planner = Planner(Known(storage.knownFiles()), storage.keep(), storage.activeCommunity())
         val plan = planner.build(info, facts, classifier, storage.settings.uninstallUserApps, log,
-            stopUpdates = storage.settings.stopUpdates)
+            stopUpdates = storage.settings.stopUpdates, ignored = storage.ignoredApps.all())
         val dir = storage.savePlan(plan)
         log("plan: ${plan.remove.size} to remove, ${plan.kept.size} kept, ${plan.alreadyOff.size} already off")
-        return plan to dir
+        return Triple(plan, dir, facts)
     }
 
     /**

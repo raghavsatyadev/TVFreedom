@@ -11,6 +11,8 @@ import io.github.raghavsatyadev.tvfreedom.ai.NanoClassifier
 import io.github.raghavsatyadev.tvfreedom.ai.TermuxClaude
 import io.github.raghavsatyadev.tvfreedom.core.Classifier
 import io.github.raghavsatyadev.tvfreedom.flow.RunService
+import io.github.raghavsatyadev.tvfreedom.store.ApkInspector
+import io.github.raghavsatyadev.tvfreedom.store.ApkSigCheck
 import io.github.raghavsatyadev.tvfreedom.store.Assets
 import io.github.raghavsatyadev.tvfreedom.store.Brand
 import io.github.raghavsatyadev.tvfreedom.store.Images
@@ -70,6 +72,15 @@ class AndroidPlatform(private val ctx: Context, override val open: StateFlow<Int
     private val launcher = LauncherDownload(ctx)
 
     override suspend fun launcherApk(log: (String) -> Unit) = launcher.get(log)
+
+    override suspend fun saveToPhone(localFile: okio.Path, fileName: String, mimeType: String, pictures: Boolean): String =
+        ApkInspector.saveToPhone(ctx, localFile, fileName, mimeType, pictures)
+
+    override fun verifyApkSignature(apkBytes: ByteArray, expectedPkg: String, allowedSha256: Set<String>): ApkSigCheck =
+        ApkInspector.verifyApkSignature(ctx, apkBytes, expectedPkg, allowedSha256)
+
+    override val appVersionName: String
+        get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("0.5.1")
 }
 
 private class SharedPrefs(private val p: SharedPreferences) : Prefs {

@@ -1,0 +1,174 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package io.github.raghavsatyadev.tvfreedom.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+
+/** "Who has access" — active ADB connections, authorized ADB keys (fingerprints + last seen), revoke others, and answer debugging prompt. */
+@Composable
+fun AccessScreen(vm: TvFreedomViewModel) {
+    val s = vm.state
+    val a = s.access
+    val report = a.report
+    var confirmRevoke by remember { mutableStateOf(false) }
+
+    Page(
+        title = "Who has access",
+        state = s,
+        subtitle = s.savedTv?.displayName ?: s.info?.model,
+        onBack = { vm.go(Screen.TV) },
+        actions = {
+            IconButton(onClick = vm::refreshAccess, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
+        },
+    ) {
+        if (report.allowPromptVisible) {
+            item(key = "prompt") {
+                Card(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("\"Allow debugging?\" is open on the TV", style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Text("You can answer the TV's dialog right from this phone.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.answerDebugPrompt(allow = true, alwaysAllow = true) }, shapes = ButtonDefaults.shapes()) {
+                                Text("Always allow")
+                            }
+                            TextButton(onClick = { vm.answerDebugPrompt(allow = false, alwaysAllow = false) }, shapes = ButtonDefaults.shapes()) {
+                                Text("Dismiss")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "conn:label") { GroupLabel("Connected now (${report.connected.size})") }
+        if (report.connected.isEmpty()) {
+            item(key = "conn:none") {
+                SegmentedListItem(onClick = {}, shapes = seg(0, 1), colors = segColors(),
+                    leadingContent = { Icon(Icons.Shield, null) }) {
+                    Text("Only this phone's session")
+                }
+            }
+        } else {
+            report.connected.forEachIndexed { i, client ->
+                item(key = "conn:${client.ip}:${client.remotePort}") {
+                    SegmentedListItem(
+                        onClick = {},
+                        shapes = seg(i, report.connected.size),
+                        colors = segColors(),
+                        leadingContent = {
+                            Icon(
+                                if (client.isThisPhone || client.markedMine) Icons.Shield else Icons.Warning,
+                                null,
+                                tint = if (client.isThisPhone || client.markedMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        trailingContent = if (!client.isThisPhone) ({
+                            TextButton(onClick = { vm.toggleKnownClient(client.ip) }, shapes = ButtonDefaults.shapes()) {
+                                Text(if (client.markedMine) "Marked mine" else "It's mine")
+                            }
+                        }) else null,
+                        supportingContent = {
+                            Text(
+                                when {
+                                    client.isThisPhone -> "This phone · port ${client.localPort}"
+                                    client.markedMine -> "Another device you marked as yours · port ${client.localPort}"
+                                    else -> "Another computer on your network · port ${client.localPort}"
+                                }
+                            )
+                        },
+                    ) { Text(client.ip) }
+                }
+            }
+        }
+
+        item(key = "keys:label") { GroupLabel("Computers this TV allows (${report.keys.size})") }
+        report.keys.forEachIndexed { i, key ->
+            item(key = "key:${key.fingerprint}") {
+                SegmentedListItem(
+                    onClick = {},
+                    shapes = seg(i, report.keys.size),
+                    colors = segColors(),
+                    leadingContent = {
+                        Icon(Icons.Key, null, tint = if (key.isThisPhone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                    supportingContent = {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(key.fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                            if (key.lastSeen.isNotEmpty()) {
+                                Text("Last seen: ${key.lastSeen}", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
+                ) { Text(key.label) }
+            }
+        }
+
+        item(key = "revoke") {
+            Button(
+                onClick = { confirmRevoke = true },
+                enabled = !s.busy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Delete, null, Modifier.padding(end = 8.dp))
+                Text("Remove all computers except this phone")
+            }
+        }
+    }
+
+    if (confirmRevoke) {
+        AlertDialog(
+            onDismissRequest = { confirmRevoke = false },
+            icon = { Icon(Icons.Shield, null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Revoke other ADB keys?") },
+            text = { Text("Removes every other computer authorized to reach this TV over ADB, keeping only this phone (or opens Developer options if the TV locks the key file).") },
+            confirmButton = {
+                Button(
+                    onClick = { confirmRevoke = false; vm.revokeOtherAdbKeys() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text("Remove others") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRevoke = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+        )
+    }
+}

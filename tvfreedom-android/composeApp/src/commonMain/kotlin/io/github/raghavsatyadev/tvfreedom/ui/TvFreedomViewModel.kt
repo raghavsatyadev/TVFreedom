@@ -36,11 +36,17 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     internal val storage = platform.storage
     val settings: Settings = storage.settings
     val brand = platform.brand
-    private val link: TvLink = platform.link
+    internal val link: TvLink = platform.link
     internal var tv: Tv? = null
 
     var state by mutableStateOf(UiState(screen = if (settings.onboarded) Screen.CONNECT else Screen.SETUP))
         private set
+
+    init {
+        loadSavedTvs()
+        loadDebloatPrefs()
+        checkUpdates()
+    }
 
     /** The Connect screen's address box. Kept here, so a failed connect or a list redraw keeps what was typed. */
     var typedAddress by mutableStateOf(settings.lastAddress)
@@ -164,7 +170,8 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         val (host, port) = TvLink.parseAddress(address) ?: return tell("\"$address\" is not an address. Use ip:port, e.g. 192.168.1.20:5555.")
         tv?.close()
         val t = link.tv(host, port)
-        log("If the TV asks \"Allow debugging?\", tick Always allow and press OK")
+        val fp = state.keyFingerprint.takeIf { it.isNotEmpty() }?.let { " (key $it)" }.orEmpty()
+        log("If the TV asks \"Allow debugging?\"$fp, tick Always allow and press OK")
         when (val r = t.connect()) {
             ConnectResult.Ok -> Unit
             ConnectResult.PairingRequired -> {
@@ -176,18 +183,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
                 return tell("Could not reach ${t.address}. Check the TV is on, on the same Wi-Fi, with debugging on.")
             }
         }
-        val ops = TvOps(t, t.address)
-        if (!ops.isTv()) {
-            t.close()
-            return tell("${t.address} is not a TV.")
-        }
-        ops.key("KEYCODE_WAKEUP")
-        val info = ops.identify()
-        tv = t
-        settings.lastAddress = t.address
-        typedAddress = t.address
-        log("TV: ${info.brand} ${info.model} (${info.device}), Android ${info.android}")
-        update { copy(info = info, plan = null, showPair = false, screen = Screen.TV) }
+        finishConnect(t)
     }
 
     /** Pair, then find the TV's own debugging port and connect to it, so the user doesn't have to. */
@@ -208,13 +204,13 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     fun disconnect() {
         tv?.close()
         tv = null
-        update { copy(info = null, plan = null, notice = "", screen = Screen.CONNECT) }
+        update { copy(info = null, savedTv = null, plan = null, notice = "", screen = Screen.CONNECT) }
     }
 
     internal fun classifier(): Classifier? = platform.classifier(settings.ai, settings, ::waitOpen, ::log)
 
     /** Backup, then plan. Changes nothing on the TV. */
-    fun makePlan() = job("Making a plan") {
+    fun makePlan(preserveSkipped: Set<String> = emptySet(), preserveManual: Set<String> = emptySet()) = job("Making a plan") {
         val t = tv ?: return@job
         val info = state.info ?: return@job
         forgetScroll()
@@ -222,8 +218,8 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         runner.backup(t, info)
         val ai = classifier()
         update { copy(headline = if (ai == null) "Making a plan" else "Asking the AI about the rest") }
-        val (plan, dir) = try {
-            runner.plan(t, info, ai)
+        val (plan, dir, facts) = try {
+            runner.planWithFacts(t, info, ai)
         } finally {
             ai?.close()
         }
@@ -240,8 +236,12 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
             if (c.latitude.isNotEmpty() || !platform.locationGranted()) c
             else platform.phonePlace()?.let { p -> c.copy(place = p.name, latitude = p.latitude, longitude = p.longitude) } ?: c
         }
+        val validSkipped = preserveSkipped.filterTo(mutableSetOf()) { p -> plan.remove.any { it.pkg == p } }
+        val validManual = preserveManual.filterTo(mutableSetOf()) { p -> p in facts.paths && p !in facts.disabled }
         update {
-            copy(plan = plan, runDir = dir, phases = plan.phases.toSet() + home, homeDraft = draft, homeConfig = config,
+            copy(plan = plan, planFacts = facts, skippedPkgs = validSkipped, extraPickedPkgs = validManual,
+                runDir = dir, phases = plan.phases.toSet() + home + (if (validManual.isNotEmpty()) setOf(3) else emptySet()),
+                homeDraft = draft, homeConfig = config,
                 extrasDraft = extra, extras = ExtrasChoice(),
                 keepTvFavourites = draft?.olderLauncher == true)
         }
@@ -260,7 +260,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
 
     /** The switched-on phases that have something to do, in order. */
     fun chosenPhases(): List<Int> {
-        val plan = state.plan ?: return emptyList()
+        val plan = effectivePlan() ?: return emptyList()
         val extra = state.extrasDraft
         return state.phases.filter {
             it < 4 && plan.remove.any { r -> r.phase == it } || it in 4..5 && state.homeDraft != null ||
@@ -271,7 +271,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     /** Only called after the user typed GO: the chosen phases, then one restart and check at the end. */
     fun apply() = job("Changing the TV") {
         val t = tv ?: return@job
-        val plan = state.plan ?: return@job
+        val plan = effectivePlan() ?: return@job
         val dir = state.runDir ?: return@job
         val draft = state.homeDraft
         val phases = chosenPhases()

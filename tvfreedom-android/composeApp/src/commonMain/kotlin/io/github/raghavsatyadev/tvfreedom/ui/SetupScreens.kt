@@ -32,34 +32,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 
-private val TV_STEPS = listOf(
-    "Turn on Developer options" to "Settings > About: select the build number 7 times.",
-    "Turn on network debugging" to "In Developer options: Wireless, Network or ADB debugging ON.",
-    "Same Wi-Fi" to "Keep this phone and the TV on the same Wi-Fi.",
-    "Allow debugging" to "When the TV asks, tick \"Always allow\" and press OK.",
-)
-
-/** First run: the TV settings and the phone permission if it is still missing. The AI is optional and lives in Settings. */
+/** First run: the TV settings by brand and the phone permission if it is still missing. The AI is optional and lives in Settings. */
 @Composable
 fun SetupScreen(vm: TvFreedomViewModel) {
     val firstRun = !vm.settings.onboarded
     Page("Set up your TV", vm.state, onBack = if (firstRun) null else ({ vm.go(Screen.SETTINGS) }),
         fab = if (firstRun) Fab("Find my TV", Icons.Search, vm::finishSetup) else Fab("Done", Icons.Done, vm::finishSetup)) {
-        item { LocalNetworkPermission() }
-        item { GroupLabel("On the TV") }
-        TV_STEPS.forEachIndexed { i, (title, body) ->
-            item(key = "step:$i") {
-                SegmentedListItem(onClick = {}, shapes = seg(i, TV_STEPS.size), colors = segColors(),
-                    leadingContent = { StepNumber(i + 1) }, supportingContent = { Text(body) }) { Text(title) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepNumber(n: Int) {
-    Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-        Text("$n", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        item(key = "perm") { LocalNetworkPermission() }
+        item(key = "brand_label") { GroupLabel("Pick your TV brand") }
+        item(key = "brand_guide") { BrandSetupGuide(vm.state.keyFingerprint) }
     }
 }
 
@@ -164,15 +145,70 @@ private fun UninstallSwitch(s: Settings) {
 
 @Composable
 fun SettingsScreen(vm: TvFreedomViewModel) {
+    val ignored = vm.state.ignoredApps.sorted()
     Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
         aiSettings(vm)
-        item { GroupLabel("Company branding") }
-        item { BrandCard(vm) }
-        item { GroupLabel("Help") }
-        item {
-            SegmentedListItem(onClick = { vm.go(Screen.SETUP) }, shapes = seg(0, 1), colors = segColors(),
-                leadingContent = { Icon(Icons.Tv, null) }, trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("Developer options and network debugging") }) { Text("TV setup steps") }
+        item(key = "lists:label") { GroupLabel("Debloat lists") }
+        item(key = "lists:custom") { CustomListCard(vm) }
+        if (ignored.isNotEmpty()) {
+            item(key = "ignored:label") { GroupLabel("Stopped suggesting (${ignored.size})") }
+            ignored.forEachIndexed { i, pkg ->
+                item(key = "ignored:$pkg") {
+                    SegmentedListItem(
+                        onClick = { vm.unignorePlanApp(pkg) },
+                        shapes = seg(i, ignored.size),
+                        colors = segColors(),
+                        supportingContent = { Text("$pkg · tap to suggest again") },
+                        trailingContent = { Icon(Icons.Close, "Suggest again") },
+                    ) { Text(appName(pkg)) }
+                }
+            }
+        }
+        item(key = "brand:label") { GroupLabel("Company branding") }
+        item(key = "brand:card") { BrandCard(vm) }
+        item(key = "updates:label") { GroupLabel("Updates & feedback") }
+        item(key = "updates:auto") {
+            var autoUp by remember { mutableStateOf(vm.settings.checkUpdates) }
+            SegmentedListItem(
+                onClick = { autoUp = !autoUp; vm.settings.checkUpdates = autoUp },
+                shapes = seg(0, 4),
+                colors = segColors(),
+                leadingContent = { Icon(Icons.Update, null) },
+                supportingContent = { Text("Checks GitHub Releases every 30 min") },
+                trailingContent = { Switch(autoUp, null) },
+            ) { Text("Check for updates") }
+        }
+        item(key = "updates:changelog") {
+            val newer = vm.state.updates.latestNew
+            SegmentedListItem(
+                onClick = vm::openChangelog,
+                shapes = seg(1, 4),
+                colors = segColors(),
+                leadingContent = { Icon(Icons.Info, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = { Text(if (newer != null) "Update available: ${newer.tag}" else "Version ${vm.platform.appVersionName} · see release notes") },
+            ) { Text("What's new") }
+        }
+        item(key = "help:setup") {
+            SegmentedListItem(
+                onClick = { vm.go(Screen.SETUP) },
+                shapes = seg(2, 4),
+                colors = segColors(),
+                leadingContent = { Icon(Icons.Tv, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = { Text("Developer options and network debugging by brand") },
+            ) { Text("TV setup steps") }
+        }
+        item(key = "help:report") {
+            val openUrl = rememberOpenUrl()
+            SegmentedListItem(
+                onClick = { openUrl(vm.githubIssueUrl(deviceReport = false)) },
+                shapes = seg(3, 4),
+                colors = segColors(),
+                leadingContent = { Icon(Icons.Bug, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = { Text("Pre-fills a GitHub issue with your TV model (no personal info)") },
+            ) { Text("Report a problem") }
         }
     }
 }

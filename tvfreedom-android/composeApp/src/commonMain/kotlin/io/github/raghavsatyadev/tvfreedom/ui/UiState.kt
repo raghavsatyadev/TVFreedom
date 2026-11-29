@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import io.github.raghavsatyadev.tvfreedom.core.Facts
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.design.Design
@@ -9,12 +10,13 @@ import io.github.raghavsatyadev.tvfreedom.flow.ExtrasChoice
 import io.github.raghavsatyadev.tvfreedom.flow.ExtrasDraft
 import io.github.raghavsatyadev.tvfreedom.flow.HomeDraft
 import io.github.raghavsatyadev.tvfreedom.store.RestoreOption
+import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.store.Take
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import okio.Path
 
-enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS }
+enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
 
 /** How a run ended, for the result screen: free RAM in MB before and after, and the TV's screen after the restart. */
 data class Outcome(
@@ -38,10 +40,18 @@ data class UiState(
     val log: List<String> = emptyList(),
     val searched: Boolean = false,
     val candidates: List<Candidate> = emptyList(),
+    val savedTvs: List<SavedTv> = emptyList(),
+    val savedTv: SavedTv? = null,
+    val keyFingerprint: String = "",
     val showPair: Boolean = false,
     val pairAddress: String = "",
     val info: TvInfo? = null,
     val plan: Plan? = null,
+    val planFacts: Facts? = null,
+    val skippedPkgs: Set<String> = emptySet(),
+    val extraPickedPkgs: Set<String> = emptySet(),
+    val ignoredApps: Set<String> = emptySet(),
+    val customListModels: Int? = null,
     val runDir: Path? = null,
     val phases: Set<Int> = emptySet(),
     val outcome: Outcome? = null,
@@ -74,6 +84,14 @@ data class UiState(
     val extrasDraft: ExtrasDraft? = null,
     val extras: ExtrasChoice = ExtrasChoice(),
     val designs: DesignsUi = DesignsUi(),
+    val monitor: MonitorUi = MonitorUi(),
+    val apps: AppsUi = AppsUi(),
+    val remote: RemoteUi = RemoteUi(),
+    val files: FilesUi = FilesUi(),
+    val tweaks: TweaksUi = TweaksUi(),
+    val shell: ShellUi = ShellUi(),
+    val access: AccessUi = AccessUi(),
+    val updates: UpdatesUi = UpdatesUi(),
 )
 
 /**

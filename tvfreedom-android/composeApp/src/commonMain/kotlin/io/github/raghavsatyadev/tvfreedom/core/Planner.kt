@@ -17,6 +17,8 @@ class Planner(private val known: Known, private val keep: Set<String>, private v
         log: (String) -> Unit = {},
         /** Let this model's own list turn off what the guard keeps as OTA (firmware updates), and nothing else. */
         stopUpdates: Boolean = false,
+        /** Packages the user asked TVFreedom to stop suggesting. */
+        ignored: Set<String> = emptySet(),
     ): Plan {
         val ownAll = known.forModel(info.model)
         val allExamples = known.examples()
@@ -38,6 +40,10 @@ class Planner(private val known: Known, private val keep: Set<String>, private v
 
         for ((pkg, apk) in f.paths.sortedByKey()) {
             if (pkg in f.disabled) continue
+            if (pkg in ignored) {
+                kept[pkg] = "kept: you asked not to suggest this app"
+                continue
+            }
             val why = Guard.keepReason(pkg, apk, f.home, info.ime, keepAll, f.uids[pkg])
             if (why.isNotEmpty() && !(why == Guard.OTA && stopUpdates && pkg in own)) {
                 kept[pkg] = why

@@ -13,17 +13,25 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import okio.Path
+import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InputStreamReader
 import java.math.BigInteger
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
+import java.util.Base64
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
@@ -33,11 +41,18 @@ class AdbKeys(dir: File) {
     private val certFile = File(dir, "adbkey.crt")
     val privateKey: PrivateKey
     val certificate: Certificate
+    /** Exact 524-byte Android ADB RSAPublicKey blob, base64-encoded (matches /data/misc/adb/adb_keys). */
+    val publicKeyBase64: String
+    /** Colon-separated uppercase MD5 fingerprint shown on the TV's "Allow debugging?" prompt. */
+    val fingerprint: String
 
     init {
         if (!keyFile.exists() || !certFile.exists()) generate()
         privateKey = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
         certificate = certFile.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
+        val adbPub = encodeAndroidRsaPublicKey(certificate.publicKey as RSAPublicKey)
+        publicKeyBase64 = Base64.getEncoder().encodeToString(adbPub)
+        fingerprint = MessageDigest.getInstance("MD5").digest(adbPub).joinToString(":") { "%02X".format(it) }
     }
 
     private fun generate() {
@@ -51,6 +66,32 @@ class AdbKeys(dir: File) {
         keyFile.parentFile?.mkdirs()
         keyFile.writeBytes(kp.private.encoded)
         certFile.writeBytes(cert.encoded)
+    }
+
+    /** Encode an RSA-2048 public key into AOSP's 524-byte RSAPublicKey binary struct (little-endian). */
+    private fun encodeAndroidRsaPublicKey(pub: RSAPublicKey): ByteArray {
+        val words = 64 // 2048 / 32
+        val r32 = BigInteger.ZERO.setBit(32)
+        var n = pub.modulus
+        val n0inv = r32.subtract(n.modInverse(r32)).toInt()
+        var rr = BigInteger.ONE.shiftLeft(2048 * 2).mod(n)
+        val nWords = IntArray(words)
+        val rrWords = IntArray(words)
+        for (i in 0 until words) {
+            val nd = n.divideAndRemainder(r32)
+            n = nd[0]
+            nWords[i] = nd[1].toInt()
+            val rd = rr.divideAndRemainder(r32)
+            rr = rd[0]
+            rrWords[i] = rd[1].toInt()
+        }
+        val buf = ByteBuffer.allocate(524).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putInt(words)
+        buf.putInt(n0inv)
+        nWords.forEach { buf.putInt(it) }
+        rrWords.forEach { buf.putInt(it) }
+        buf.putInt(pub.publicExponent.toInt())
+        return buf.array()
     }
 }
 
@@ -179,6 +220,42 @@ class AdbTv(override val host: String, override val port: Int, private val keys:
         return s.isClosed || (pending && s.available() == 0)
     }
 
+    /** Open a persistent exec stream for bidirectional line-based commands (Remote helper). */
+    override suspend fun openInteractive(cmd: String): InteractiveStream = retry("interactive $cmd") {
+        withContext(Dispatchers.IO) {
+            val m = mgr ?: throw IllegalStateException("not connected to $address")
+            val stream = m.openStream("exec:$cmd")
+            AdbInteractiveStream(stream)
+        }
+    }
+
+    override suspend fun pushBytes(remotePath: String, bytes: ByteArray, onProgress: (Long, Long) -> Unit) =
+        retry("push $remotePath") {
+            withContext(Dispatchers.IO) {
+                val m = mgr ?: throw IllegalStateException("not connected to $address")
+                runCatching { AdbSync.pushBytes(m, remotePath, bytes, onProgress) }.getOrElse {
+                    exec("head -c ${bytes.size} > ${HomeOps.quote(remotePath)}", bytes, 180_000)
+                    onProgress(bytes.size.toLong(), bytes.size.toLong())
+                }
+            }
+        }
+
+    override suspend fun pushFile(localPath: Path, remotePath: String, onProgress: (Long, Long) -> Unit) =
+        retry("pushFile $remotePath") {
+            withContext(Dispatchers.IO) {
+                val m = mgr ?: throw IllegalStateException("not connected to $address")
+                AdbSync.pushFile(m, localPath.toFile(), remotePath, onProgress)
+            }
+        }
+
+    override suspend fun pullFile(remotePath: String, localPath: Path, onProgress: (Long) -> Unit) =
+        retry("pullFile $remotePath") {
+            withContext(Dispatchers.IO) {
+                val m = mgr ?: throw IllegalStateException("not connected to $address")
+                AdbSync.pullFile(m, remotePath, localPath.toFile(), onProgress)
+            }
+        }
+
     /** Reboot the TV and drop this connection (the daemon goes away with it). */
     override suspend fun reboot(): Unit = withContext(Dispatchers.IO) {
         runCatching { mgr?.openStream("reboot:")?.close() }
@@ -209,5 +286,29 @@ class AdbTv(override val host: String, override val port: Int, private val keys:
                 runCatching { m.close() }
             }
         }
+    }
+}
+
+private class AdbInteractiveStream(private val s: AdbStream) : InteractiveStream {
+    private val reader = BufferedReader(InputStreamReader(s.openInputStream(), Charsets.UTF_8))
+    private val writeLock = Any()
+
+    override val isOpen: Boolean get() = !s.isClosed
+
+    override suspend fun writeLine(line: String) = withContext(Dispatchers.IO) {
+        synchronized(writeLock) {
+            if (s.isClosed) return@withContext
+            val bytes = (line + "\n").toByteArray(Charsets.UTF_8)
+            s.write(bytes, 0, bytes.size)
+            s.flush()
+        }
+    }
+
+    override suspend fun readLine(): String? = withContext(Dispatchers.IO) {
+        runCatching { reader.readLine() }.getOrNull()
+    }
+
+    override fun close() {
+        runCatching { s.close() }
     }
 }

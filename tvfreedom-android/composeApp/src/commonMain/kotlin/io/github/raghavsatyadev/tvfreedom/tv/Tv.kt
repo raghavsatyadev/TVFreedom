@@ -1,5 +1,15 @@
 package io.github.raghavsatyadev.tvfreedom.tv
 
+import okio.Path
+
+/** A persistent interactive stream to the TV (used by the low-latency Remote helper). */
+interface InteractiveStream {
+    val isOpen: Boolean
+    suspend fun writeLine(line: String)
+    suspend fun readLine(): String?
+    fun close()
+}
+
 /** One TV over adb. The Android app talks to it with libadb ([io.github.raghavsatyadev.tvfreedom.tv.AdbTv]). */
 interface Tv : Shell {
     val host: String
@@ -15,6 +25,23 @@ interface Tv : Shell {
      * writing [input] to its stdin first. Returns every byte of stdout.
      */
     suspend fun exec(cmd: String, input: ByteArray? = null, timeoutMs: Long = 120_000): ByteArray
+
+    /** Open a persistent exec stream for bidirectional line-based commands (e.g. Remote helper). */
+    suspend fun openInteractive(cmd: String): InteractiveStream = error("interactive stream not supported")
+
+    /** Stream [bytes] to [remotePath] on the TV (ADB sync SEND with exec fallback). */
+    suspend fun pushBytes(remotePath: String, bytes: ByteArray, onProgress: (Long, Long) -> Unit = { _, _ -> }) {
+        exec("head -c ${bytes.size} > ${HomeOps.quote(remotePath)}", bytes, 180_000)
+        onProgress(bytes.size.toLong(), bytes.size.toLong())
+    }
+
+    /** Stream a local file [localPath] to [remotePath] on the TV without loading it all into RAM. */
+    suspend fun pushFile(localPath: Path, remotePath: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Unit =
+        error("file push not supported")
+
+    /** Stream [remotePath] from the TV to a local file [localPath] without loading it all into RAM. */
+    suspend fun pullFile(remotePath: String, localPath: Path, onProgress: (Long) -> Unit = {}): Unit =
+        error("file pull not supported")
 
     suspend fun reboot()
 
@@ -45,6 +72,12 @@ interface TvLink {
 
     /** mDNS only (quick): used to find a TV again after its wireless debugging port moved. */
     suspend fun mdns(): List<Candidate>
+
+    /** Uppercase colon-separated MD5 fingerprint matching the TV's "Allow debugging?" dialog. */
+    fun keyFingerprint(): String = ""
+
+    /** Base64 ADB public key (without comment), used to recognize this phone in adb_keys. */
+    fun keyBase64(): String = ""
 
     companion object {
         /** "192.168.1.20:5555" or "192.168.1.20" (port 5555) to host and port, or null if it isn't an address. */

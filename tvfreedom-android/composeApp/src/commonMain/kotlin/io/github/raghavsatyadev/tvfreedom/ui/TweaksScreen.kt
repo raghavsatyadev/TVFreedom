@@ -1,0 +1,346 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package io.github.raghavsatyadev.tvfreedom.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.tvfreedom.tv.AltLauncher
+import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
+import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
+import io.github.raghavsatyadev.tvfreedom.tv.Parse
+import io.github.raghavsatyadev.tvfreedom.tv.TweaksOps
+import io.github.raghavsatyadev.tvfreedom.tv.hostname
+
+/** Standalone Tweaks: Home screen switcher (TVFreedom + Projectivy/FLauncher/AT4K/Monet), Private DNS, animations, cache trim, screenshot. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TweaksScreen(vm: TvFreedomViewModel) {
+    val s = vm.state
+    val tw = s.tweaks
+    val st = tw.state
+    var dnsHost by remember(st.dnsHost) { mutableStateOf(st.dnsHost) }
+    var showLaunchers by rememberSaveable { mutableStateOf(false) }
+    var confirmSwitch by remember { mutableStateOf<AltLauncher?>(null) }
+    var disableStock by remember { mutableStateOf(true) }
+    var warnDownload by remember { mutableStateOf<AltLauncher?>(null) }
+
+    val dnsBad = dnsHost.isNotBlank() && runCatching { Parse.hostname(dnsHost) }.isFailure
+    val currentHomeLabel = TweaksOps.ALT_LAUNCHERS.firstOrNull { it.pkg == st.currentHomePkg }?.name
+        ?: st.currentHomePkg.ifEmpty { "Unknown" }
+
+    Page(
+        title = "Tweaks",
+        state = s,
+        subtitle = s.savedTv?.displayName ?: s.info?.model,
+        onBack = { vm.go(Screen.TV) },
+        actions = {
+            IconButton(onClick = vm::refreshTweaks, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
+        },
+    ) {
+        item(key = "home:label") { GroupLabel("Home screen") }
+        item(key = "home:card") {
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Current: $currentHomeLabel", style = MaterialTheme.typography.titleMedium)
+                    if (st.currentHomePkg.isNotEmpty()) {
+                        Text(st.currentHomePkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondAction(
+                            if (showLaunchers) "Hide launchers" else "Change home screen",
+                            Icons.Home,
+                            enabled = !s.busy,
+                        ) { showLaunchers = !showLaunchers }
+                        if (st.stockHomePkg.isNotEmpty() && st.currentHomePkg != st.stockHomePkg) {
+                            TextButton(onClick = vm::restoreStockHomeScreen, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                Text("Back to TV's own home")
+                            }
+                        }
+                        if (st.currentHomePkg == HomeOps.LAUNCHER) {
+                            TextButton(onClick = vm::openDesigns, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                Text("Designs")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showLaunchers) {
+            TweaksOps.ALT_LAUNCHERS.forEachIndexed { i, launcher ->
+                val installed = launcher.pkg in st.installedLaunchers
+                val active = st.currentHomePkg == launcher.pkg
+                item(key = "launcher:${launcher.id}") {
+                    SegmentedListItem(
+                        onClick = {
+                            if (installed && !active) {
+                                disableStock = st.stockHomePkg.isNotEmpty()
+                                confirmSwitch = launcher
+                            } else if (!installed) {
+                                warnDownload = launcher
+                            }
+                        },
+                        shapes = seg(i, TweaksOps.ALT_LAUNCHERS.size),
+                        colors = segColors(),
+                        enabled = !s.busy,
+                        leadingContent = { Icon(Icons.Home, null) },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(launcher.summary)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (active) {
+                                        Text("Active home screen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                                    } else if (installed) {
+                                        TextButton(
+                                            onClick = { disableStock = st.stockHomePkg.isNotEmpty(); confirmSwitch = launcher },
+                                            enabled = !s.busy,
+                                            shapes = ButtonDefaults.shapes(),
+                                        ) { Text("Make home screen") }
+                                    } else {
+                                        if (launcher.playStoreAvailable) {
+                                            TextButton(onClick = { vm.openTvStore(launcher.pkg) }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                                Text("TV store")
+                                            }
+                                        }
+                                        TextButton(onClick = { warnDownload = launcher }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                            Text("Get from GitHub")
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    ) { Text(launcher.name) }
+                }
+            }
+        }
+
+        item(key = "dns:label") { GroupLabel("Ad-blocking Private DNS") }
+        item(key = "dns:card") {
+            val dnsSupported = st.sdk == 0 || st.sdk >= 28
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Private DNS", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (!dnsSupported) "Needs Android 9 or newer."
+                                else if (st.dnsEnabled) "Active: ${st.dnsHost}"
+                                else "Blocks ad & tracker domains across the whole TV.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = st.dnsEnabled,
+                            onCheckedChange = { on -> vm.applyLivePrivateDns(on, dnsHost) },
+                            enabled = !s.busy && dnsSupported && (!dnsBad || st.dnsEnabled),
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TweaksOps.DNS_PRESETS.forEach { (label, host) ->
+                            FilterChip(selected = dnsHost == host, onClick = { dnsHost = host }, label = { Text(label) })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = dnsHost,
+                        onValueChange = { dnsHost = it.trim() },
+                        label = { Text("DNS hostname") },
+                        singleLine = true,
+                        isError = dnsBad,
+                        supportingText = { Text(if (dnsBad) "Not a valid hostname" else "TVFreedom checks DNS resolution and reverts if unreachable.") },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (dnsHost != st.dnsHost && !dnsBad && dnsSupported) {
+                        SecondAction("Apply DNS", Icons.Done, enabled = !s.busy) { vm.applyLivePrivateDns(true, dnsHost) }
+                    }
+                }
+            }
+        }
+
+        item(key = "perf:label") { GroupLabel("Speed & cleanup") }
+        item(key = "perf:anim") {
+            SegmentedListItem(
+                checked = st.fastAnimations,
+                onCheckedChange = { fast -> vm.applyLiveAnimations(if (fast) "0.5" else "1.0") },
+                shapes = seg(0, 2),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Speed, null) },
+                supportingContent = { Text("Current scale: ${st.animScale}x (0.5x makes menus feel snappier)") },
+                trailingContent = { Switch(st.fastAnimations, null) },
+            ) { Text("Faster animations") }
+        }
+        item(key = "perf:cache") {
+            SegmentedListItem(
+                onClick = vm::clearTvCaches,
+                shapes = seg(1, 2),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Clean, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = {
+                    val free = if (st.freeStorageMb > 0L) " · ${MonitorParse.oneDecimal(st.freeStorageMb / 1024.0)} GB free" else ""
+                    Text("Safely trims app caches without removing sign-ins$free")
+                },
+            ) { Text("Clear app caches") }
+        }
+
+        item(key = "shot:label") { GroupLabel("TV screenshot") }
+        item(key = "shot:card") {
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val bmp = remember(tw.screenshotPng) { tw.screenshotPng?.let { decodeImage(it, 1280) } }
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = "TV screenshot",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp)),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SecondAction(if (bmp == null) "Take screenshot" else "Retake", Icons.Camera, enabled = !s.busy, onClick = vm::captureTvScreenshot)
+                        if (bmp != null) {
+                            SecondAction("Save to phone", Icons.Download, enabled = !s.busy, onClick = vm::saveCapturedScreenshot)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    warnDownload?.let { launcher ->
+        AlertDialog(
+            onDismissRequest = { warnDownload = null },
+            icon = { Icon(Icons.Download, null) },
+            title = { Text("Download ${launcher.name}?") },
+            text = {
+                Text("TVFreedom will fetch the latest release APK from github.com/${launcher.githubRepo} and show its package and signing fingerprint before installing.")
+            },
+            confirmButton = {
+                Button(onClick = { warnDownload = null; vm.downloadAltLauncher(launcher) }, shapes = ButtonDefaults.shapes()) {
+                    Text("Download")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { warnDownload = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+        )
+    }
+
+    tw.pendingDownload?.let { dl ->
+        AlertDialog(
+            onDismissRequest = vm::cancelLauncherDownload,
+            icon = { Icon(Icons.Shield, null) },
+            title = { Text("Install ${dl.launcher.name}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Release ${dl.tag} (${dl.sig.versionName.ifEmpty { "v${dl.sig.versionCode}" }})")
+                    Text(dl.sig.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Text("Signer SHA-256:", style = MaterialTheme.typography.labelMedium)
+                    Text(dl.sig.certSha256, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                Button(onClick = vm::confirmLauncherDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Install on TV") }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::cancelLauncherDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+        )
+    }
+
+    confirmSwitch?.let { launcher ->
+        AlertDialog(
+            onDismissRequest = { confirmSwitch = null },
+            icon = { Icon(Icons.Home, null) },
+            title = { Text("Make ${launcher.name} the home screen?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Only the TV's built-in launcher (${st.stockHomePkg.ifEmpty { "stock" }}) is ever turned off, and only after verifying Home opens ${launcher.name}. You can switch back anytime.")
+                    if (st.stockHomePkg.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = disableStock, onCheckedChange = { disableStock = it })
+                            Text("Turn off TV's built-in launcher (recommended on Google TV / Fire TV)", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { confirmSwitch = null; vm.activateAltLauncher(launcher, disableStock) }, shapes = ButtonDefaults.shapes()) {
+                    Text("Switch home")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSwitch = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            },
+        )
+    }
+
+    tw.askAccessibility?.let { launcher ->
+        AlertDialog(
+            onDismissRequest = vm::dismissAccessibilityAsk,
+            icon = { Icon(Icons.Shield, null) },
+            title = { Text("Enable ${launcher.name}'s Home button helper?") },
+            text = {
+                Text("${launcher.name} includes an optional accessibility service so pressing Home always opens it even when the stock launcher stays enabled. Turn it on?")
+            },
+            confirmButton = {
+                Button(onClick = vm::confirmLauncherAccessibility, shapes = ButtonDefaults.shapes()) { Text("Yes, turn on") }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissAccessibilityAsk, shapes = ButtonDefaults.shapes()) { Text("No thanks") }
+            },
+        )
+    }
+}

@@ -1,12 +1,14 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import io.github.raghavsatyadev.tvfreedom.core.Classifier
+import io.github.raghavsatyadev.tvfreedom.store.ApkSigCheck
 import io.github.raghavsatyadev.tvfreedom.store.Brand
 import io.github.raghavsatyadev.tvfreedom.store.Net
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.tv.TvLink
 import kotlinx.coroutines.flow.StateFlow
+import okio.Path
 
 /** What a long job shows in the notification while TVFreedom is in the background. */
 data class Progress(val title: String, val text: String, val done: Int = 0, val total: Int = 0, val attention: Boolean = false)
@@ -49,4 +51,13 @@ interface AppPlatform {
 
     /** The TVFreedom home screen APK for the TV (from the newest GitHub release) and its versionCode. */
     suspend fun launcherApk(log: (String) -> Unit): Pair<ByteArray, Long>
+
+    /** Save a file or screenshot into the phone's Downloads or Pictures/TVFreedom folder; returns saved path label. */
+    suspend fun saveToPhone(localFile: Path, fileName: String, mimeType: String, pictures: Boolean = false): String
+
+    /** Verify a downloaded APK's package name and signing certificate SHA-256. */
+    fun verifyApkSignature(apkBytes: ByteArray, expectedPkg: String, allowedSha256: Set<String>): ApkSigCheck
+
+    /** Installed phone app versionName (for GitHub update checks and bug reports). */
+    val appVersionName: String
 }

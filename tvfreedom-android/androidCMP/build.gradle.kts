@@ -61,7 +61,61 @@ val bundleTermuxSetup by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/tvfreedomAssets/termux"))
 }
 
-tasks.named("preBuild") { dependsOn(bundleLists, bundleTermuxSetup) }
+// Transient on-TV helper DEX (labels/icons + remote /dev/uhid pointer & gamepad), deleted from /data/local/tmp after use.
+abstract class BuildTvHelperDexTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.InputDirectory
+    abstract val srcDir: org.gradle.api.file.DirectoryProperty
+    @get:org.gradle.api.tasks.Internal
+    abstract val classesDir: org.gradle.api.file.DirectoryProperty
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outDir: org.gradle.api.file.DirectoryProperty
+    @get:org.gradle.api.tasks.Input
+    abstract val sdkDirPath: org.gradle.api.provider.Property<String>
+    @get:org.gradle.api.tasks.Input
+    abstract val compileApi: org.gradle.api.provider.Property<String>
+
+    @org.gradle.api.tasks.TaskAction
+    fun buildDex() {
+        val sdkDir = File(sdkDirPath.get())
+        val platformsDir = File(sdkDir, "platforms")
+        val api = compileApi.get()
+        val androidJar = platformsDir.listFiles()
+            ?.filter { it.isDirectory && File(it, "android.jar").isFile }
+            ?.sortedWith(compareByDescending<File> { it.name.startsWith("android-$api") }.thenByDescending { it.name })
+            ?.firstOrNull()?.let { File(it, "android.jar") }
+            ?: error("No android.jar found under ${platformsDir.path}")
+        val buildTools = File(sdkDir, "build-tools").listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.lastOrNull()
+            ?: error("No Android build-tools found under ${sdkDir.path}/build-tools")
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        val d8 = File(buildTools, if (isWin) "d8.bat" else "d8")
+        val javac = File(System.getProperty("java.home"), if (isWin) "bin/javac.exe" else "bin/javac")
+        val cDir = classesDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val oDir = outDir.get().asFile.apply { mkdirs() }
+        val sources = srcDir.get().asFile.walkTopDown().filter { it.extension == "java" }.map { it.absolutePath }.toList()
+        fun runExec(cmd: List<String>) {
+            val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            val text = proc.inputStream.bufferedReader().readText()
+            if (proc.waitFor() != 0) error("Helper build failed (${cmd.first()}):\n$text")
+        }
+        runExec(listOf(javac.absolutePath, "-source", "8", "-target", "8", "-Xlint:-options", "-classpath", androidJar.absolutePath, "-d", cDir.absolutePath) + sources)
+        val classFiles = cDir.walkTopDown().filter { it.extension == "class" }.map { it.absolutePath }.toList()
+        runExec(listOf(d8.absolutePath, "--min-api", "26", "--output", oDir.absolutePath) + classFiles)
+        val classesDex = File(oDir, "classes.dex")
+        val targetDex = File(oDir, "tvfreedom-helper.dex")
+        if (targetDex.exists()) targetDex.delete()
+        check(classesDex.renameTo(targetDex)) { "d8 did not produce ${classesDex.path}" }
+    }
+}
+
+val buildTvHelperDex by tasks.registering(BuildTvHelperDexTask::class) {
+    srcDir.set(rootProject.layout.projectDirectory.dir("tv-helper/src"))
+    classesDir.set(layout.buildDirectory.dir("intermediates/tvHelperClasses"))
+    outDir.set(layout.buildDirectory.dir("generated/tvfreedomAssets/helper"))
+    sdkDirPath.set(androidComponents.sdkComponents.sdkDirectory.map { it.asFile.absolutePath })
+    compileApi.set(libs.versions.compileSdk)
+}
+
+tasks.named("preBuild") { dependsOn(bundleLists, bundleTermuxSetup, buildTvHelperDex) }
 
 dependencies {
     implementation(projects.composeApp)

@@ -1,0 +1,163 @@
+package io.github.raghavsatyadev.tvfreedom.ui
+
+import androidx.lifecycle.viewModelScope
+import io.github.raghavsatyadev.tvfreedom.core.DISABLE
+import io.github.raghavsatyadev.tvfreedom.core.ListEntry
+import io.github.raghavsatyadev.tvfreedom.core.Removal
+import io.github.raghavsatyadev.tvfreedom.store.ApkInspectResult
+import io.github.raghavsatyadev.tvfreedom.store.ApkMeta
+import io.github.raghavsatyadev.tvfreedom.tv.AppOps
+import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
+import io.github.raghavsatyadev.tvfreedom.tv.InstalledVersion
+import io.github.raghavsatyadev.tvfreedom.tv.TvApp
+import io.github.raghavsatyadev.tvfreedom.tv.TvOps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class AppFilter(val label: String) { ALL("All"), USER("Your apps"), RUNNING("Running"), DISABLED("Off"), SYSTEM("System") }
+
+data class PendingInstall(
+    val meta: ApkMeta,
+    val installed: InstalledVersion?,
+) {
+    val isUpdate: Boolean get() = installed != null && meta.versionCode >= installed.versionCode
+    val isDowngrade: Boolean get() = installed != null && meta.versionCode < installed.versionCode
+}
+
+data class AppsUi(
+    val apps: List<TvApp> = emptyList(),
+    val filter: AppFilter = AppFilter.ALL,
+    val loading: Boolean = false,
+    val pendingInstall: PendingInstall? = null,
+    val installProgress: Float? = null,
+)
+
+internal fun TvFreedomViewModel.setApps(f: AppsUi.() -> AppsUi) = update { copy(apps = apps.f()) }
+
+fun TvFreedomViewModel.openApps() {
+    update { copy(screen = Screen.APPS, notice = "") }
+    if (state.apps.apps.isEmpty()) refreshApps()
+}
+
+fun TvFreedomViewModel.setAppFilter(filter: AppFilter) = setApps { copy(filter = filter) }
+
+fun TvFreedomViewModel.refreshApps() {
+    if (state.apps.loading) return
+    setApps { copy(loading = true) }
+    viewModelScope.launch {
+        try {
+            val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
+            val keep = withContext(Dispatchers.IO) { storage.keep() }
+            val dex = withContext(Dispatchers.IO) { storage.helperDex() }
+            val list = withContext(Dispatchers.IO) { AppOps(t).loadApps(keep, dex) }
+            setApps { copy(apps = list) }
+            state.savedTv?.let { saved ->
+                val updated = withContext(Dispatchers.IO) {
+                    storage.savedTvs.updateCache(
+                        id = saved.id,
+                        appsCount = list.size,
+                        disabledCount = list.count { it.isDisabled },
+                    )
+                }
+                update { copy(savedTvs = updated, savedTv = updated.firstOrNull { it.id == saved.id } ?: savedTv) }
+            }
+        } catch (e: Exception) {
+            tell("Could not load apps: ${e.message}")
+        } finally {
+            setApps { copy(loading = false) }
+        }
+    }
+}
+
+fun TvFreedomViewModel.openTvApp(app: TvApp) = job("Opening ${app.label}") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    withContext(Dispatchers.IO) { AppOps(t).openApp(app.pkg) }
+}
+
+fun TvFreedomViewModel.openTvStore(pkg: String? = null) = job("Opening TV store") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    withContext(Dispatchers.IO) { AppOps(t).openStore(pkg) }
+}
+
+fun TvFreedomViewModel.stopTvApp(app: TvApp) = job("Stopping ${app.label}") {
+    if (app.isProtected) return@job tell("${app.label} is protected (${app.guardReason}) and cannot be stopped.")
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    withContext(Dispatchers.IO) { ExtraOps(t).forceStop(app.pkg) }
+    setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isRunning = false) else it }) }
+}
+
+fun TvFreedomViewModel.toggleTvAppEnabled(app: TvApp) = job(if (app.isDisabled) "Turning on ${app.label}" else "Turning off ${app.label}") {
+    if (!app.isDisabled && app.isProtected) return@job tell("${app.label} is protected (${app.guardReason}) and cannot be turned off.")
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val info = state.info ?: return@job
+    val ops = TvOps(t, t.address)
+    if (app.isDisabled) {
+        withContext(Dispatchers.IO) { ops.enable(app.pkg) }
+        setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = false) else it }) }
+    } else {
+        // Record in TVFreedom run history so Restore can undo it.
+        withContext(Dispatchers.IO) {
+            val dir = storage.writeHomeRun(info, 3, listOf(Removal(app.pkg, DISABLE, 3, "Turned off in Apps", "apps")), emptyMap())
+            ops.apply(ListEntry(DISABLE, app.pkg, "Turned off in Apps"))
+            storage.markVerified(dir, true)
+        }
+        setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = true, isRunning = false) else it }) }
+    }
+}
+
+fun TvFreedomViewModel.uninstallTvApp(app: TvApp) = job("Uninstalling ${app.label}") {
+    if (!app.isUser) return@job tell("Only apps you installed can be uninstalled. Built-in apps can only be turned off.")
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val out = withContext(Dispatchers.IO) { ExtraOps(t).uninstall(app.pkg) }
+    if ("Success" !in out) return@job tell("Could not uninstall ${app.label}: $out")
+    setApps { copy(apps = apps.filterNot { it.pkg == app.pkg }) }
+    update { copy(notice = "Uninstalled ${app.label}.") }
+}
+
+/** Called when user picks an APK, split APKs, or .apks/.xapk/.apkm bundle from the phone. */
+fun TvFreedomViewModel.onApkPicked(result: ApkInspectResult) {
+    when (result) {
+        is ApkInspectResult.Failed -> tell(result.why)
+        is ApkInspectResult.Ok -> {
+            viewModelScope.launch {
+                val t = ensureConnected()
+                val existing = if (t != null) {
+                    runCatching { withContext(Dispatchers.IO) { AppOps(t).installedVersion(result.meta.pkg) } }.getOrNull()
+                } else null
+                setApps { copy(pendingInstall = PendingInstall(result.meta, existing)) }
+            }
+        }
+    }
+}
+
+fun TvFreedomViewModel.cancelPendingInstall() {
+    val pending = state.apps.pendingInstall ?: return
+    setApps { copy(pendingInstall = null, installProgress = null) }
+    viewModelScope.launch(Dispatchers.IO) { storage.deletePath(pending.meta.stagingDir) }
+}
+
+fun TvFreedomViewModel.confirmPendingInstall() = job("Installing on TV") {
+    val pending = state.apps.pendingInstall ?: return@job
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    setApps { copy(installProgress = 0f) }
+    try {
+        val out = withContext(Dispatchers.IO) {
+            AppOps(t).installSplits(pending.meta.splits, allowDowngrade = pending.isDowngrade) { sent, total ->
+                val frac = (sent.toFloat() / total.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                setApps { copy(installProgress = frac) }
+            }
+        }
+        if ("Success" !in out) {
+            tell("Install failed: $out")
+        } else {
+            setApps { copy(pendingInstall = null, installProgress = null) }
+            update { copy(notice = "Installed ${pending.meta.label} (${pending.meta.versionName.ifEmpty { "ok" }}).") }
+            refreshApps()
+        }
+    } finally {
+        setApps { copy(installProgress = null) }
+        withContext(Dispatchers.IO) { storage.deletePath(pending.meta.stagingDir) }
+    }
+}

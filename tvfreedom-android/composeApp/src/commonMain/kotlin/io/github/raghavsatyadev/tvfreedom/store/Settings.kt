@@ -54,6 +54,29 @@ class Settings(private val prefs: Prefs) {
         get() = prefs.string("last_address", "")
         set(v) = prefs.putString("last_address", v)
 
+    var customListUrl: String
+        get() = prefs.string("custom_list_url", "")
+        set(v) = prefs.putString("custom_list_url", v.trim())
+
+    var remoteHaptics: Boolean
+        get() = prefs.bool("remote_haptics", true)
+        set(v) = prefs.putBool("remote_haptics", v)
+
+    /** Up to 3 package names for the Remote's bottom streaming shortcuts (comma-separated). */
+    var remoteShortcuts: String
+        get() = prefs.string("remote_shortcuts", "")
+        set(v) = prefs.putString("remote_shortcuts", v)
+
+    /** Check GitHub for a newer TVFreedom release every 30 min. */
+    var checkUpdates: Boolean
+        get() = prefs.bool("check_updates", true)
+        set(v) = prefs.putBool("check_updates", v)
+
+    /** Known LAN IPs the user marked "It's mine" on the Who Has Access screen (comma-separated). */
+    var knownClients: String
+        get() = prefs.string("known_clients", "")
+        set(v) = prefs.putString("known_clients", v)
+
     companion object {
         const val DEFAULT_CLAUDE_MODEL = "claude-opus-5-5"
     }

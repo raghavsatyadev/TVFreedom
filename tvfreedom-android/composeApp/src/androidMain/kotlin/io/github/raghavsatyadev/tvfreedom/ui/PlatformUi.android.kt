@@ -1,8 +1,12 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -11,11 +15,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import io.github.raghavsatyadev.tvfreedom.store.ApkInspectResult
+import io.github.raghavsatyadev.tvfreedom.store.ApkInspector
+import io.github.raghavsatyadev.tvfreedom.store.PickedLocalFile
+import kotlinx.coroutines.launch
 
 actual fun decodeImage(bytes: ByteArray, maxWidth: Int): ImageBitmap? {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -33,6 +42,50 @@ actual fun rememberImagePicker(onPicked: (ByteArray) -> Unit): () -> Unit {
         uri?.let { u -> ctx.contentResolver.openInputStream(u)?.use { it.readBytes() } }?.let(onPicked)
     }
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+}
+
+@Composable
+actual fun rememberApkPicker(onPicked: (ApkInspectResult) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch { onPicked(ApkInspector.inspect(ctx, uris)) }
+    }
+    return { launcher.launch(arrayOf("*/*")) }
+}
+
+@Composable
+actual fun rememberFilesPicker(onPicked: (List<PickedLocalFile>) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch { onPicked(ApkInspector.stageLocalFiles(ctx, uris)) }
+    }
+    return { launcher.launch(arrayOf("*/*")) }
+}
+
+@Composable
+actual fun rememberOpenUrl(): (String) -> Unit {
+    val ctx = LocalContext.current
+    return { url ->
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+        }
+    }
+}
+
+@Composable
+actual fun rememberCopyText(): (String) -> Unit {
+    val ctx = LocalContext.current
+    return { text ->
+        runCatching {
+            val cm = ctx.getSystemService(ClipboardManager::class.java)
+            cm?.setPrimaryClip(ClipData.newPlainText("TVFreedom", text))
+        }
+    }
 }
 
 @Composable
