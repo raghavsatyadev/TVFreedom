@@ -9,43 +9,48 @@ import android.os.ParcelFileDescriptor
 import java.io.File
 
 /**
- * The company logo, sent by the TVFreedom phone app over adb:
- * ```
- * content write --uri content://io.github.raghavsatyadev.tvfreedom.home.logo/logo < logo.png
- * content delete --uri content://io.github.raghavsatyadev.tvfreedom.home.logo/logo
- * ```
- * The manifest guards it with android.permission.DUMP, like [ConfigReceiver]. Home shows it the next time it
- * starts ([Branding]).
+ * Transfers files from the TVFreedom phone app over adb (`android.permission.DUMP`):
+ * - `content://io.github.raghavsatyadev.tvfreedom.home.logo/logo` -> company logo PNG
+ * - `content://io.github.raghavsatyadev.tvfreedom.home.logo/a2ui` -> A2UI v1.0 surface JSON
  */
 class LogoProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val target = targetFile(requireContext(), uri)
         val flags = if (mode.contains("w")) {
             ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
         } else {
             ParcelFileDescriptor.MODE_READ_ONLY
         }
-        return ParcelFileDescriptor.open(file(requireContext()), flags)
+        return ParcelFileDescriptor.open(target, flags)
     }
 
     override fun delete(uri: Uri, selection: String?, args: Array<String>?): Int =
-        if (file(requireContext()).delete()) 1 else 0
+        if (targetFile(requireContext(), uri).delete()) 1 else 0
 
     override fun query(
         uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?,
     ): Cursor? = null
 
-    override fun getType(uri: Uri): String = "image/png"
+    override fun getType(uri: Uri): String =
+        if (uri.lastPathSegment == PATH_A2UI) "application/json" else "image/png"
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?): Int = 0
 
+    private fun targetFile(ctx: Context, uri: Uri): File =
+        if (uri.lastPathSegment == PATH_A2UI) a2uiFile(ctx) else file(ctx)
+
     companion object {
         const val FILE = "logo.png"
+        const val A2UI_FILE = "a2ui.json"
+        const val PATH_A2UI = "a2ui"
 
         fun file(ctx: Context): File = File(ctx.filesDir, FILE)
+
+        fun a2uiFile(ctx: Context): File = File(ctx.filesDir, A2UI_FILE)
     }
 }

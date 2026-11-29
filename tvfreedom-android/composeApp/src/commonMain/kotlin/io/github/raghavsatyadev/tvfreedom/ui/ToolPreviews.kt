@@ -212,3 +212,44 @@ fun ChangelogPreview() {
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun DesignsPreview() {
+    val sampleApps = listOf(
+        "com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
+        "com.google.android.youtube.tv", "com.plexapp.android", "com.spotify.tv.android",
+    )
+    val picked = io.github.raghavsatyadev.tvfreedom.design.Looks.ALL.first()
+    TvFreedomTheme {
+        DesignsContent(
+            state = UiState(info = SAMPLE_INFO, designs = DesignsUi(apps = sampleApps, columns = 5, picked = picked)),
+            aiReady = true,
+            onBack = {}, onPick = {}, onCustomize = {}, onDeletePreset = {},
+            onAskAi = {}, onOpenSettings = {}, onSend = {}, onUndo = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiCustomizerPreview() {
+    val sampleApps = listOf(
+        "com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
+        "com.google.android.youtube.tv", "com.plexapp.android", "com.spotify.tv.android",
+    )
+    val split = io.github.raghavsatyadev.tvfreedom.design.Looks.ALL[1]
+    TvFreedomTheme {
+        A2uiCustomizerContent(
+            design = split,
+            apps = sampleApps,
+            columns = 5,
+            busy = false,
+            headline = "",
+            notice = "",
+            aiReady = true,
+            onBack = {}, onUpdateDoc = {}, onSavePreset = {},
+            onAskAiTweak = {}, onOpenSettings = {}, onSend = {},
+        )
+    }
+}

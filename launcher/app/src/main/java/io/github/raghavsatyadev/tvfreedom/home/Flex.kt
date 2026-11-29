@@ -1,81 +1,106 @@
 // Adapted from 0xRampey/material-tv-launcher (Apache-2.0); see launcher/NOTICE.
 package io.github.raghavsatyadev.tvfreedom.home
 
-import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
+import android.util.SparseArray
 import android.widget.TextView
 import java.util.Calendar
 import java.util.Date
-import kotlin.math.roundToInt
 
 /**
- * Material 3 Expressive type with Google Sans Flex (OFL, assets/fonts): a home clock whose weight follows the time of
- * day and swells as each new minute lands, and a tile name that settles into its weight on focus.
+ * Lightweight variable-font manager using Google Sans Flex (OFL, assets/fonts).
+ * Pre-builds at most 4 static weights once per process so Android's native Minikin/Skia cache
+ * never leaks SkTypeface copies during animations (fixes 100 MB native heap growth on low-RAM TVs).
  */
 object Flex {
 
     private const val FONT = "fonts/GoogleSansFlex.ttf"
     private const val TICK_MS = 15_000L
-    private var base: Typeface? = null
+    private val cache = SparseArray<Typeface>(4)
+    private var initialized = false
 
-    /** Clock weight keys: hour of day, weight. */
-    private val KEYS = arrayOf(
-        floatArrayOf(0f, 250f), floatArrayOf(5f, 250f), floatArrayOf(9f, 430f),
-        floatArrayOf(17f, 430f), floatArrayOf(21f, 300f), floatArrayOf(24f, 250f),
-    )
+    const val LIGHT = 300
+    const val REGULAR = 400
+    const val MEDIUM = 500
+    const val SEMIBOLD = 650
 
-    /**
-     * Put Google Sans Flex on a view, at a weight. The font is loaded once: each weight is a variation of it set on the
-     * view, and those share the one copy of the font data (a Typeface per weight would load the 4 MB font again).
-     */
+    /** Snap any requested CSS weight to one of our 4 pre-built static weights. */
+    private fun bucket(weight: Int): Int = when {
+        weight <= 340 -> LIGHT
+        weight <= 450 -> REGULAR
+        weight <= 580 -> MEDIUM
+        else -> SEMIBOLD
+    }
+
+    /** Load and return a cached static Typeface for [weight]. Never calls fontVariationSettings per-frame. */
+    fun typeface(ctx: Context, weight: Int): Typeface {
+        val w = bucket(weight)
+        cache.get(w)?.let { return it }
+        if (!initialized) {
+            initialized = true
+            val app = ctx.applicationContext
+            for (target in intArrayOf(LIGHT, REGULAR, MEDIUM, SEMIBOLD)) {
+                val tf = try {
+                    Typeface.Builder(app.assets, FONT)
+                        .setFontVariationSettings("'wght' $target, 'opsz' 36")
+                        .build()
+                } catch (_: RuntimeException) {
+                    Typeface.create("sans-serif", if (target >= SEMIBOLD) Typeface.BOLD else Typeface.NORMAL)
+                }
+                cache.put(target, tf)
+            }
+        }
+        return cache.get(w) ?: Typeface.SANS_SERIF
+    }
+
+    /** Apply cached Google Sans Flex weight to [view] with safe padding so glyphs never clip. */
     fun use(view: TextView, weight: Int) {
-        val font = base ?: try {
-            Typeface.createFromAsset(view.context.assets, FONT)
-        } catch (e: RuntimeException) {
-            Typeface.create("sans-serif-light", Typeface.NORMAL)
-        }.also { base = it }
-        view.typeface = font
-        weight(view, weight)
+        view.typeface = typeface(view.context, weight)
+        view.includeFontPadding = true
     }
 
-    /** Change the weight of a view already set up with [use]. */
+    /** Switch [view] to the nearest cached static weight (no native font cloning). */
     fun weight(view: TextView, weight: Int) {
-        val w = weight.coerceIn(100, 1000)
-        view.fontVariationSettings = "'wght' $w, 'opsz' 48, 'ROND' 0"
+        val tf = typeface(view.context, weight)
+        if (view.typeface !== tf) view.typeface = tf
     }
 
-    /** Clock weight through the day: 250 at night, rising to 430 by mid-morning, easing back after sunset. */
+    /** Time-of-day clock weight bucket: light at night, regular/medium in daytime. */
     fun clockWeight(): Int {
-        val cal = Calendar.getInstance()
-        val h = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f
-        for (i in 0 until KEYS.size - 1) {
-            val (h0, w0) = KEYS[i]
-            val (h1, w1) = KEYS[i + 1]
-            if (h in h0..h1) return (w0 + (w1 - w0) * (h - h0) / (h1 - h0)).roundToInt()
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return when {
+            h in 8..18 -> REGULAR
+            else -> LIGHT
         }
-        return 300
     }
 
-    /** Expressive type: a focused tile's name lands a little lighter and settles into its full weight. */
+    /** Lightweight GPU-only focus settle (zero font allocations). */
     fun settle(name: TextView) {
-        ValueAnimator.ofInt(420, 560).setDuration(Motion.DEFAULT_SPATIAL_MS).apply {
-            interpolator = Motion.DEFAULT_EFFECTS
-            addUpdateListener { weight(name, it.animatedValue as Int) }
-            start()
-        }
+        name.animate().cancel()
+        name.scaleX = 0.96f
+        name.scaleY = 0.96f
+        name.animate().scaleX(1f).scaleY(1f)
+            .setInterpolator(Motion.DEFAULT_EFFECTS)
+            .setDuration(Motion.FAST_EFFECTS_MS)
+            .start()
     }
 
-    /** The home clock: a plain TextView that this ticks, so each change of minute can be animated. */
-    class Clock(private val view: TextView) {
+    /** Lightweight live clock view ticker: cross-fades cleanly on minute boundary with zero native allocations. */
+    class Clock(
+        private val view: TextView,
+        private val stacked: Boolean = false,
+        private val weightOverride: Int = 0,
+    ) {
         private val density = view.resources.displayMetrics.density
         private val handler = Handler(Looper.getMainLooper())
         private val tick = Runnable { tick() }
 
         init {
-            use(view, clockWeight())
+            use(view, if (weightOverride > 0) weightOverride else clockWeight())
         }
 
         fun start() {
@@ -87,33 +112,39 @@ object Flex {
             handler.removeCallbacks(tick)
         }
 
+        private fun formatTime(): String {
+            val is24 = DateFormat.is24HourFormat(view.context)
+            val pattern = when {
+                stacked && is24 -> "HH\nmm"
+                stacked -> "h\nmm"
+                is24 -> "HH:mm"
+                else -> "h:mm"
+            }
+            return DateFormat.format(pattern, Date()).toString()
+        }
+
         private fun tick() {
-            val pattern = if (DateFormat.is24HourFormat(view.context)) "HH:mm" else "h:mm"
-            val time = DateFormat.format(pattern, Date()).toString()
+            val time = formatTime()
             if (view.text.isEmpty()) {
                 view.text = time
-                weight(view, clockWeight())
+                if (weightOverride == 0) weight(view, clockWeight())
             } else if (!time.contentEquals(view.text)) {
                 change(time)
             }
             handler.postDelayed(tick, TICK_MS)
         }
 
-        /** A new minute: the old time lifts away, the new one settles in with a short weight swell. */
         private fun change(time: String) {
-            val base = clockWeight()
-            view.animate().alpha(0f).translationY(-6 * density)
+            view.animate().alpha(0f).translationY(-4 * density)
                 .setInterpolator(Motion.FAST_EFFECTS).setDuration(Motion.FAST_EFFECTS_MS)
                 .withEndAction {
                     view.text = time
-                    view.translationY = 8 * density
-                    view.animate().alpha(1f).translationY(0f).setInterpolator(Motion.DEFAULT_SPATIAL)
-                        .setDuration(Motion.DEFAULT_SPATIAL_MS).start()
-                    ValueAnimator.ofInt(base + 320, base).setDuration(700).apply {
-                        interpolator = Motion.DEFAULT_SPATIAL
-                        addUpdateListener { weight(view, it.animatedValue as Int) }
-                        start()
-                    }
+                    if (weightOverride == 0) weight(view, clockWeight())
+                    view.translationY = 6 * density
+                    view.animate().alpha(1f).translationY(0f)
+                        .setInterpolator(Motion.DEFAULT_SPATIAL)
+                        .setDuration(Motion.DEFAULT_SPATIAL_MS)
+                        .start()
                 }.start()
         }
     }

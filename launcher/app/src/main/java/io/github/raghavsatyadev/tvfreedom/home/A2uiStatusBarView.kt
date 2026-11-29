@@ -1,0 +1,315 @@
+﻿package io.github.raghavsatyadev.tvfreedom.home
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextClock
+import android.widget.TextView
+import java.util.Calendar
+import kotlin.math.roundToInt
+
+/**
+ * Interactive A2UI TV widgets: `StatusBar`, `ClockHero`, `FocusSpotlight`, `QuickActions`, `Text`, `Badge`, `Divider`.
+ * Every text view uses WRAP_CONTENT + includeFontPadding=true and safe screen-relative sizing so fonts NEVER clip.
+ */
+class A2uiStatusBarView(
+    private val act: Activity,
+    private val root: ViewGroup,
+    node: A2uiNode,
+    private val spec: A2uiSurfaceSpec,
+    private val liveTvPkg: String,
+    private val open: (Intent) -> Unit,
+    private val onAllApps: () -> Unit,
+) : LinearLayout(act) {
+
+    private val density = resources.displayMetrics.density
+    private val handler = Handler(Looper.getMainLooper())
+    private val greetingView = TextView(act)
+    private var clockView: TextView? = null
+    private var clockTicker: Flex.Clock? = null
+    private var wifiBtn: TextView? = null
+    private val pillViews = ArrayList<TextView>()
+    private val pillBgs = ArrayList<GradientDrawable>()
+    private val pillStyle = node.str("pillStyle", "glass").lowercase()
+    private val customLabel = spec.resolveString(node, "label", spec.dataModel.optString("customLabel", "")).trim()
+    private var palette = Palette.of(Palette.DEFAULT_SEED)
+
+    private val netCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { handler.post { updateWifi() } }
+        override fun onLost(network: Network) { handler.post { updateWifi() } }
+    }
+
+    val firstPillId: Int get() = pillViews.firstOrNull()?.id ?: View.NO_ID
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        clipChildren = false
+        clipToPadding = false
+        val fs = spec.theme.fontScale
+
+        val left = LinearLayout(act).apply {
+            orientation = VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        // Optional company brand logo from LogoProvider
+        val logoFile = LogoProvider.file(act)
+        if (logoFile.isFile && logoFile.length() > 0L) {
+            val img = ImageView(act).apply {
+                adjustViewBounds = true
+                maxHeight = dp(42f)
+                maxWidth = dp(200f)
+                scaleType = ImageView.ScaleType.FIT_START
+            }
+            val bmp = android.graphics.BitmapFactory.decodeFile(logoFile.path)
+            if (bmp != null) {
+                img.setImageBitmap(bmp)
+                left.addView(img, LayoutParams(LayoutParams.WRAP_CONTENT, dp(38f)).apply { bottomMargin = dp(4f) })
+            }
+        }
+
+        val showGreeting = node.bool("showGreeting", true)
+        if (showGreeting || customLabel.isNotEmpty()) {
+            greetingView.setTextColor(0x9EFFFFFF.toInt())
+            greetingView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * fs)
+            greetingView.letterSpacing = 0.18f
+            greetingView.isAllCaps = true
+            greetingView.includeFontPadding = true
+            Flex.use(greetingView, Flex.MEDIUM)
+            left.addView(greetingView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+
+        val showClock = node.bool("showClock", true)
+        val showDate = node.bool("showDate", true)
+        if (showClock || showDate) {
+            val metaRow = LinearLayout(act).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.BOTTOM
+                clipChildren = false
+            }
+            if (showClock) {
+                val clk = TextView(act).apply {
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f * fs)
+                    letterSpacing = -0.02f
+                    includeFontPadding = true
+                    maxLines = 1
+                }
+                clockView = clk
+                clockTicker = Flex.Clock(clk, stacked = false, weightOverride = Flex.LIGHT)
+                metaRow.addView(clk, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+
+                val ampm = TextClock(act).apply {
+                    format12Hour = "a"
+                    format24Hour = ""
+                    setTextColor(0xB3FFFFFF.toInt())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * fs)
+                    isAllCaps = true
+                    includeFontPadding = true
+                    Flex.use(this, Flex.MEDIUM)
+                }
+                metaRow.addView(ampm, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = dp(5f); bottomMargin = dp(6f)
+                })
+            }
+            if (showDate) {
+                if (showClock) {
+                    val div = View(act).apply { setBackgroundColor(0x33FFFFFF) }
+                    metaRow.addView(div, LayoutParams(dp(1f), dp(18f)).apply {
+                        marginStart = dp(12f); marginEnd = dp(12f); bottomMargin = dp(8f)
+                    })
+                }
+                val dt = TextClock(act).apply {
+                    val fmt = act.getString(R.string.date_format)
+                    format12Hour = fmt
+                    format24Hour = fmt
+                    setTextColor(0xA6FFFFFF.toInt())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f * fs)
+                    letterSpacing = 0.08f
+                    isAllCaps = true
+                    includeFontPadding = true
+                    Flex.use(this, Flex.REGULAR)
+                }
+                metaRow.addView(dt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(6f)
+                })
+            }
+            left.addView(metaRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+
+        addView(left, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+
+        // Action pills on the right
+        val pills = node.strList("pills").ifEmpty { listOf("inputs", "wifi", "bluetooth", "settings") }
+        val pillRow = LinearLayout(act).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
+        }
+        val iconsOnly = pillStyle == "icon"
+        for (p in pills) {
+            val btn = makePill(p, iconsOnly, fs) ?: continue
+            pillRow.addView(btn, LayoutParams(LayoutParams.WRAP_CONTENT, dp(42f)).apply {
+                marginStart = dp(8f)
+            })
+        }
+        addView(pillRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        try {
+            act.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(netCallback)
+        } catch (_: Exception) {}
+        update()
+    }
+
+    private fun makePill(kind: String, iconsOnly: Boolean, fs: Float): TextView? {
+        val (idRes, iconRes, labelRes) = when (kind.lowercase()) {
+            "inputs" -> Triple(R.id.btnInputs, R.drawable.ic_input, R.string.inputs)
+            "wifi" -> Triple(R.id.btnWifi, R.drawable.ic_wifi, R.string.wifi)
+            "bluetooth" -> Triple(R.id.btnBluetooth, R.drawable.ic_bluetooth, R.string.bluetooth)
+            "settings" -> Triple(R.id.btnSettings, R.drawable.ic_settings, R.string.settings)
+            "apps" -> Triple(View.generateViewId(), R.drawable.ic_add, R.string.add_app)
+            else -> return null
+        }
+        val bg = GradientDrawable().apply { cornerRadius = dp(21f).toFloat() }
+        val tv = TextView(act).apply {
+            id = idRes
+            text = if (iconsOnly) "" else act.getString(labelRes)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f * fs)
+            includeFontPadding = true
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = dp(180f)
+            background = bg
+            setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+            compoundDrawablePadding = if (iconsOnly) 0 else dp(7f)
+            val hp = if (iconsOnly) dp(12f) else dp(15f)
+            setPadding(hp, dp(4f), hp, dp(4f))
+            Flex.use(this, Flex.MEDIUM)
+        }
+        when (kind.lowercase()) {
+            "inputs" -> tv.setOnClickListener { InputsPopup.show(act, it, root, liveTvPkg, open) }
+            "wifi" -> {
+                wifiBtn = tv
+                tv.setOnClickListener { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            }
+            "bluetooth" -> tv.setOnClickListener {
+                val bt = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+                open(if (bt.resolveActivity(act.packageManager) != null) bt else Intent(Settings.ACTION_SETTINGS))
+            }
+            "settings" -> tv.setOnClickListener { open(Intent(Settings.ACTION_SETTINGS)) }
+            "apps" -> tv.setOnClickListener { onAllApps() }
+        }
+        val idx = pillViews.size
+        pillViews.add(tv)
+        pillBgs.add(bg)
+        tv.setOnFocusChangeListener { _, hasFocus -> stylePill(idx, hasFocus, animate = true) }
+        stylePill(idx, false, animate = false)
+        return tv
+    }
+
+    fun setPalette(p: Palette) {
+        palette = p
+        for (i in pillViews.indices) stylePill(i, pillViews[i].isFocused, animate = false)
+    }
+
+    private fun stylePill(idx: Int, focused: Boolean, animate: Boolean) {
+        val tv = pillViews[idx]
+        val bg = pillBgs[idx]
+        val fill = when {
+            focused -> palette.primary
+            pillStyle == "minimal" -> 0x00000000
+            pillStyle == "tonal" -> A2uiBackdropView.withAlpha(palette.containerHigh, 0xD8)
+            else -> 0x24FFFFFF // glass
+        }
+        val stroke = when {
+            focused -> 0
+            pillStyle == "minimal" -> 0x26FFFFFF
+            else -> 0x28FFFFFF
+        }
+        val ink = if (focused) palette.onPrimary else 0xEBFFFFFF.toInt()
+        bg.setColor(fill)
+        bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
+        bg.cornerRadius = dp(if (focused) 14f else 21f).toFloat()
+        tv.setTextColor(ink)
+        tv.compoundDrawableTintList = ColorStateList.valueOf(ink)
+        val sc = if (focused) 1.06f else 1f
+        if (animate) tv.animate().scaleX(sc).scaleY(sc).setDuration(Motion.FAST_EFFECTS_MS).start()
+        else { tv.scaleX = sc; tv.scaleY = sc }
+    }
+
+    fun start() {
+        clockTicker?.start()
+        update()
+    }
+
+    fun stop() {
+        clockTicker?.stop()
+    }
+
+    fun release() {
+        try {
+            act.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(netCallback)
+        } catch (_: Exception) {}
+    }
+
+    fun update() {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val tod = act.getString(
+            when {
+                hour < 5 -> R.string.good_night
+                hour < 12 -> R.string.good_morning
+                hour < 17 -> R.string.good_afternoon
+                hour < 22 -> R.string.good_evening
+                else -> R.string.good_night
+            },
+        )
+        greetingView.text = if (customLabel.isNotEmpty()) "$customLabel \u00B7 $tod" else tod
+        updateWifi()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun updateWifi() {
+        val btn = wifiBtn ?: return
+        if (pillStyle == "icon") return
+        var label = act.getString(R.string.wifi)
+        try {
+            val cm = act.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager?
+            val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            when {
+                caps == null -> label = act.getString(R.string.offline)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> label = act.getString(R.string.ethernet)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                    val wm = act.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager?
+                    val ssid = wm?.connectionInfo?.ssid?.replace("\"", "")?.trim()
+                    if (!ssid.isNullOrEmpty() && !ssid.contains("unknown") && ssid != "0x") label = ssid
+                }
+            }
+        } catch (_: Exception) {}
+        btn.text = label
+    }
+
+    private fun dp(v: Float): Int = (v * density).roundToInt()
+}

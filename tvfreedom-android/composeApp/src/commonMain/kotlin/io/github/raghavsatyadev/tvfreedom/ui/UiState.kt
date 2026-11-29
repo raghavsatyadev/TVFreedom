@@ -16,7 +16,7 @@ import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import okio.Path
 
-enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
+enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, CUSTOMIZE_DESIGN, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
 
 /** How a run ended, for the result screen: free RAM in MB before and after, and the TV's screen after the restart. */
 data class Outcome(
@@ -100,9 +100,11 @@ data class UiState(
  */
 data class DesignsUi(
     val apps: List<String> = emptyList(),
-    val columns: Int = 4,
+    val columns: Int = 5,
     val ai: Design? = null,
+    val presets: List<Design> = emptyList(),
     val picked: Design? = null,
+    val draft: Design? = null,
     val takes: List<Take> = emptyList(),
     val shot: ByteArray? = null,
 ) {

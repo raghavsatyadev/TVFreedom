@@ -9,8 +9,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
- * How the TVFreedom home screen looks: the launcher's look settings (launcher 2.17+). Every default is the stock look.
- * [columns] null keeps the number of columns the TV has now.
+ * Legacy 8-field look summary (launcher 2.17–2.22), kept 100% compatible alongside full A2UI v1.0 surfaces
+ * (launcher 2.30+ / versionCode 23+).
  */
 data class TvLook(
     val columns: Int? = null,
@@ -21,7 +21,7 @@ data class TvLook(
     val names: String = "",
     /** "" colours follow the chosen app, or one colour as #RRGGBB. */
     val accent: String = "",
-    /** "" favourites docked at the bottom, "wall" every app from the top, "banner" wide app pictures. Launcher 2.19+. */
+    /** "" favourites docked at the bottom, "wall" every app from the top, "banner" wide app pictures. */
     val layout: String = "",
     /** "" a small clock in the corner, "big" a huge one, "analog" a clock face. */
     val clock: String = "",
@@ -29,8 +29,15 @@ data class TvLook(
     val background: String = "",
 )
 
-/** A look with a name and one line about it. */
-data class Design(val name: String, val about: String, val look: TvLook)
+/** A ready-made, custom, or AI-generated TV home screen backed by an authentic A2UI v1.0 document. */
+data class Design(
+    val name: String,
+    val about: String,
+    val look: TvLook,
+    val a2ui: A2uiDocument = A2uiTemplates.fromLegacyLook(look),
+    val badge: String = a2ui.dataStr("badge"),
+    val custom: Boolean = false,
+)
 
 object Looks {
 
@@ -40,25 +47,19 @@ object Looks {
     val CLOCKS = listOf("", "big", "analog")
     val BACKGROUNDS = listOf("", "glow", "plain")
 
-    /** The home screen as TVFreedom puts it on the TV. */
-    val DEFAULT = Design("Default", "The TVFreedom home screen as it comes", TvLook())
-
-    /** The ready-made looks, the default first. */
-    val ALL = listOf(
-        DEFAULT,
-        Design("Big clock", "A huge clock, your apps below it",
-            TvLook(shape = "circle", names = "focus", clock = "big", background = "glow")),
-        Design("Banners", "Wide app pictures, like Google TV",
-            TvLook(columns = 4, layout = "banner", background = "plain")),
-        Design("App wall", "Every app at once, from the top",
-            TvLook(columns = 6, shape = "square", names = "focus", layout = "wall", background = "glow")),
-        Design("Watch", "A clock face on pure black",
-            TvLook(trueBlack = true, shape = "circle", names = "off", clock = "analog")),
-        Design("Calm", "One soft blue, flat and quiet",
-            TvLook(shape = "circle", names = "focus", accent = "#7FA7E0", background = "plain")),
-        Design("Warm", "Orange glow, flower tiles, big clock",
-            TvLook(shape = "flower", accent = "#F2A65A", clock = "big", background = "glow")),
+    private fun fromTemplate(doc: A2uiDocument): Design = Design(
+        name = doc.dataStr("title", "Aurora Glass"),
+        about = doc.dataStr("tagline", "Dynamic A2UI home screen"),
+        look = doc.toLegacyLook(),
+        a2ui = doc,
+        badge = doc.dataStr("badge"),
     )
+
+    /** The default A2UI home screen (Aurora Glass). */
+    val DEFAULT = fromTemplate(A2uiTemplates.AURORA_GLASS)
+
+    /** Eight cinema-grade, lightweight A2UI v1.0 home screen templates. */
+    val ALL: List<Design> = A2uiTemplates.ALL.map(::fromTemplate)
 
     fun toJson(l: TvLook): String = buildJsonObject {
         l.columns?.let { put("columns", it) }

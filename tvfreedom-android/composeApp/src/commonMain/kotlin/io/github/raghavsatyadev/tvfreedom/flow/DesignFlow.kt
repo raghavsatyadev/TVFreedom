@@ -2,10 +2,12 @@ package io.github.raghavsatyadev.tvfreedom.flow
 
 import io.github.raghavsatyadev.tvfreedom.core.Classifier
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
+import io.github.raghavsatyadev.tvfreedom.design.A2uiCodec
+import io.github.raghavsatyadev.tvfreedom.design.A2uiDocument
+import io.github.raghavsatyadev.tvfreedom.design.A2uiPrompt
+import io.github.raghavsatyadev.tvfreedom.design.A2uiTemplates
 import io.github.raghavsatyadev.tvfreedom.design.Design
-import io.github.raghavsatyadev.tvfreedom.design.DesignPrompt
 import io.github.raghavsatyadev.tvfreedom.design.Looks
-import io.github.raghavsatyadev.tvfreedom.design.TvLook
 import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.store.Take
 import io.github.raghavsatyadev.tvfreedom.store.stampNow
@@ -16,51 +18,74 @@ import io.github.raghavsatyadev.tvfreedom.tv.look
 import kotlinx.coroutines.delay
 
 /**
- * Looks for the TVFreedom home screen: update the launcher when it is too old for looks, send a look, keep each look
- * the TV took (so Undo can go back), show what the TV draws, and ask the AI for a look.
+ * A2UI v1.0 home screen flow: keeps the TV launcher updated, pushes A2UI surfaces over ADB ContentProvider,
+ * records history for Undo, captures TV screenshots, and generates/refines customizable A2UI launchers via AI.
  */
 class DesignFlow(private val storage: Storage, private val log: (String) -> Unit) {
 
     /**
-     * The home screen on [tv], updated from [apk] (bytes, versionCode) when it is older than looks. Fails, in words
-     * for the user, when the TVFreedom home screen isn't on the TV. Also removes the old designs app.
+     * Ensures the TVFreedom launcher is installed and updated to A2UI v23+ (or at least LOOKS v21+).
      */
     suspend fun ready(tv: Tv, apk: suspend () -> Pair<ByteArray, Long>): HomeOps {
         val home = HomeOps(tv)
         val have = home.launcherVersion() ?: error(NO_HOME)
-        if (have < LOOKS) {
-            val (bytes, version) = apk()
-            if (version < LOOKS) error("this TVFreedom is too old to change the home screen's look. Update TVFreedom")
-            log("updating the home screen on the TV")
-            val r = home.install(bytes)
-            if ("Success" !in r) error("the TV did not update the home screen ($r)")
+        if (have < A2UI) {
+            val loaded = runCatching { apk() }.getOrNull()
+            if (loaded != null && loaded.second > have) {
+                log("updating the home screen on the TV to v${loaded.second}")
+                val r = home.install(loaded.first)
+                if ("Success" !in r) error("the TV did not update the home screen ($r)")
+            } else if (have < LOOKS) {
+                error("this TVFreedom is too old to change the home screen's look. Update TVFreedom")
+            }
         }
-        // The designs app TVFreedom used to put on the TV: looks now go to the home screen itself.
-        if (SHELL in Parse.names(tv.sh("pm list packages $SHELL"))) log("removing the old designs app: ${tv.sh("pm uninstall $SHELL").trim()}")
+        if (SHELL in Parse.names(tv.sh("pm list packages $SHELL"))) {
+            log("removing the old designs app: ${tv.sh("pm uninstall $SHELL").trim()}")
+        }
         return home
     }
 
-    /** Send [take]'s look and keep it as the newest take once the TV shows it. The look before goes in first, for Undo. */
+    /** Send [take]'s A2UI surface to the TV and store it in history for Undo. */
     suspend fun send(home: HomeOps, info: TvInfo, take: Take): String {
-        val look = take.look ?: return "this is not a look"
+        val doc = take.a2ui ?: return "this is not a valid A2UI design"
         val now = home.config() ?: return NO_ANSWER
-        val before = now.look()
-        if (storage.designs.takes(info).lastOrNull()?.look != before) storage.designs.add(info, Take(BEFORE, stampNow(), Looks.toJson(before)))
-        val r = put(home, look, now.columns)
+        val beforeDoc = home.readA2ui()?.let { A2uiCodec.parse(it).getOrNull() }
+            ?: A2uiTemplates.fromLegacyLook(now.look())
+        val beforeJson = A2uiCodec.toJson(beforeDoc)
+        if (storage.designs.takes(info).lastOrNull()?.json != beforeJson) {
+            storage.designs.add(info, Take(BEFORE, stampNow(), beforeJson))
+        }
+        val r = put(home, doc, now.columns)
         if (r == OK) storage.designs.add(info, take)
         return r
     }
 
-    /** Drop the newest take and put back the look before it. */
+    /** Drop the newest take and restore the previous A2UI surface. */
     suspend fun undo(home: HomeOps, info: TvInfo): String {
-        val back = storage.designs.undo(info)?.look ?: return "there is no look to go back to"
+        val back = storage.designs.undo(info)?.a2ui ?: return "there is no look to go back to"
         val now = home.config() ?: return NO_ANSWER
         return put(home, back, now.columns)
     }
 
-    private suspend fun put(home: HomeOps, look: TvLook, columns: Int): String {
-        val got = home.look(look, columns) ?: return NO_ANSWER
-        val want = look.copy(columns = look.columns ?: columns)
+    private suspend fun put(home: HomeOps, doc: A2uiDocument, columns: Int): String {
+        val ver = home.launcherVersion() ?: 0L
+        val legacy = doc.toLegacyLook()
+        val got = home.look(legacy, columns) ?: return NO_ANSWER
+        if (ver >= A2UI) {
+            val json = A2uiCodec.toJson(doc)
+            val err = home.setA2ui(json)
+            if (err.isNotEmpty() && "error" in err.lowercase()) {
+                log("A2UI write error: $err")
+                return "the home screen could not save the A2UI layout ($err)"
+            }
+            val verify = home.config()
+            if (verify != null && verify.a2uiBytes <= 0L) {
+                log("A2UI write did not persist (0 bytes)")
+                return "the home screen did not keep the A2UI layout"
+            }
+            return OK
+        }
+        val want = legacy.copy(columns = legacy.columns ?: columns)
         if (got.look() != want) {
             log("sent $want, the TV has ${got.look()}")
             return "the home screen did not keep the look"
@@ -68,30 +93,38 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         return OK
     }
 
-    /** Restart the home screen so it reads the look, and take a picture of it. */
+    /** Restart the home screen so it mounts the new A2UI surface, then capture a screenshot. */
     suspend fun show(home: HomeOps): ByteArray? {
         home.stopLauncher()
         home.openLauncher()
-        delay(DRAW_MS) // the tiles load their icons just after the screen is up
+        delay(DRAW_MS)
         return home.screenshot()
     }
 
     /**
-     * Ask [ai] for a look for [request], starting from [current]. Up to [TRIES] tries: each answer the phone can't
-     * use goes back to the AI with the reason. Nothing goes to the TV: the user sees it first.
+     * Ask [ai] to design or iteratively tweak a full A2UI v1.0 TV home screen from [current].
+     * Retries up to [TRIES] times with exact A2UI validation errors if needed.
      */
-    suspend fun write(ai: Classifier, request: String, current: TvLook): Result<Design> {
+    suspend fun write(ai: Classifier, request: String, current: A2uiDocument): Result<Design> {
         var bad: String? = null
         var why = "no answer"
         for (i in 1..TRIES) {
-            log("asking ${ai.name} for a look (try $i of $TRIES)")
-            val answer = ai.ask(DesignPrompt.build(request, current, bad, why.takeIf { bad != null }), log)
-            Looks.extract(answer).onSuccess {
-                return Result.success(Design(DesignPrompt.title(request), "Made by the AI", it))
+            log("asking ${ai.name} for an A2UI home screen (try $i of $TRIES)")
+            val answer = ai.ask(A2uiPrompt.build(request, current, bad, why.takeIf { bad != null }), log)
+            val parsed = A2uiCodec.extract(answer)
+                .recoverCatching {
+                    // Graceful fallback if model replies with legacy 8-key JSON
+                    val legacy = Looks.extract(answer).getOrThrow()
+                    A2uiTemplates.fromLegacyLook(legacy)
+                }
+            parsed.onSuccess { doc ->
+                val title = A2uiPrompt.title(request, doc)
+                val about = doc.dataStr("tagline").ifEmpty { "AI-designed A2UI launcher" }
+                return Result.success(Design(title, about, doc.toLegacyLook(), doc, badge = "AI A2UI", custom = true))
             }.onFailure {
                 bad = answer.take(MAX_BAD)
-                why = it.message ?: "not a look"
-                log("the AI's answer was not a look: $why")
+                why = it.message ?: "invalid A2UI JSON"
+                log("the AI's A2UI answer failed validation: $why")
             }
         }
         return Result.failure(IllegalStateException(why))
@@ -102,12 +135,16 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         const val TRIES = 3
         const val BEFORE = "Before"
 
-        /** The launcher versionCode with every look working (2.19: layouts, clocks and backgrounds). */
+        /** Launcher versionCode supporting legacy looks (2.19). */
         const val LOOKS = 21L
+
+        /** Launcher versionCode supporting full A2UI v1.0 surfaces (2.30). */
+        const val A2UI = 23L
+
         const val NO_HOME = "the TVFreedom home screen isn't on this TV yet. Set up the TV first; it puts the home screen on"
         private const val NO_ANSWER = "the home screen on the TV did not answer"
         private const val SHELL = "io.github.raghavsatyadev.tvfreedom.shell"
-        private const val DRAW_MS = 2_500L
+        private const val DRAW_MS = 2_600L
         private const val MAX_BAD = 4_000
     }
 }

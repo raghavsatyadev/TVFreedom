@@ -115,7 +115,16 @@ val buildTvHelperDex by tasks.registering(BuildTvHelperDexTask::class) {
     compileApi.set(libs.versions.compileSdk)
 }
 
-tasks.named("preBuild") { dependsOn(bundleLists, bundleTermuxSetup, buildTvHelperDex) }
+// Bundle locally built v23+ A2UI TV launcher APK into assets/launcher/TVFreedomHome.apk when present.
+val bundleLauncherApk by tasks.registering(Sync::class) {
+    from(File(repoRoot, "launcher/app/build-tvfreedom/outputs/apk/release")) {
+        include("app-release.apk")
+        rename("app-release.apk", "TVFreedomHome.apk")
+    }
+    into(layout.buildDirectory.dir("generated/tvfreedomAssets/launcher"))
+}
+
+tasks.named("preBuild") { dependsOn(bundleLists, bundleTermuxSetup, buildTvHelperDex, bundleLauncherApk) }
 
 dependencies {
     implementation(projects.composeApp)

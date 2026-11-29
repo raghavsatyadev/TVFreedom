@@ -1,0 +1,216 @@
+package io.github.raghavsatyadev.tvfreedom.home
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.roundToInt
+
+/**
+ * Full-screen frosted All Apps drawer overlay (triggered by pressing Down from a Dock/Rail or clicking Apps),
+ * plus crisp GlassMenu actions for pinning/unpinning/reordering favourites and opening App Info.
+ */
+class A2uiAllAppsDrawer(
+    private val act: Activity,
+    private val root: FrameLayout,
+    private val apps: A2uiApps,
+    private val spec: A2uiSurfaceSpec,
+    private val onAppsChanged: (String?) -> Unit,
+    private val onDismissed: () -> Unit,
+) {
+    private val density = act.resources.displayMetrics.density
+    private var overlay: FrameLayout? = null
+    private var palette = Palette.of(Palette.DEFAULT_SEED)
+
+    val isOpen: Boolean get() = overlay != null
+
+    fun setPalette(p: Palette) {
+        palette = p
+        GlassMenu.palette = p
+    }
+
+    fun open(columns: Int = 5) {
+        if (overlay != null) return
+        val cols = columns.coerceIn(4, 6)
+        val sc = FrameLayout(act).apply {
+            setBackgroundColor(0xF6090A10.toInt())
+            alpha = 0f
+            isClickable = true
+            isFocusable = false
+        }
+
+        val box = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            val padH = dp(48f)
+            val padV = dp(32f)
+            setPadding(padH, padV, padH, padV)
+            clipChildren = false
+            clipToPadding = false
+        }
+
+        val header = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val title = TextView(act).apply {
+            text = "All apps (${apps.allApps.size})"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f * spec.theme.fontScale)
+            includeFontPadding = true
+            Flex.use(this, Flex.MEDIUM)
+        }
+        val hint = TextView(act).apply {
+            text = "Hold OK to pin · Back to return home"
+            setTextColor(0x88FFFFFF.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * spec.theme.fontScale)
+            includeFontPadding = true
+            Flex.use(this, Flex.REGULAR)
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(hint)
+        box.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(16f)
+        })
+
+        val cfg = A2uiTileConfig(
+            tileStyle = "glass",
+            shape = "squircle",
+            labels = "always",
+            focusStyle = "glow",
+            cardWidthDp = 96,
+            cardHeightDp = 96,
+            cornerRadiusDp = spec.theme.cornerRadius,
+            fontScale = spec.theme.fontScale,
+        )
+        val rv = RecyclerView(act).apply {
+            layoutManager = GridLayoutManager(act, cols)
+            clipChildren = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setPadding(dp(8f), dp(12f), dp(8f), dp(24f))
+        }
+        val items = apps.allApps
+        rv.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = items.size
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val tile = A2uiTileView(parent.context, cfg, apps)
+                tile.layoutParams = RecyclerView.LayoutParams(
+                    RecyclerView.LayoutParams.MATCH_PARENT,
+                    RecyclerView.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8f) }
+                return object : RecyclerView.ViewHolder(tile) {}
+            }
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val item = items[position]
+                val tile = holder.itemView as A2uiTileView
+                tile.bind(item, palette)
+                tile.card.setOnClickListener {
+                    close()
+                    apps.launch(item)
+                }
+                tile.card.setOnLongClickListener {
+                    showAppMenu(item, it)
+                    true
+                }
+                tile.card.setOnFocusChangeListener { _, f -> tile.setFocusedState(f) }
+                tile.card.setOnKeyListener { _, keyCode, event ->
+                    if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    when {
+                        keyCode == KeyEvent.KEYCODE_BACK -> { close(); true }
+                        keyCode == KeyEvent.KEYCODE_DPAD_UP && holder.bindingAdapterPosition < cols -> { close(); true }
+                        keyCode == KeyEvent.KEYCODE_MENU -> { showAppMenu(item, tile.card); true }
+                        else -> false
+                    }
+                }
+            }
+        }
+        box.addView(rv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        sc.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        root.addView(sc, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        overlay = sc
+        sc.animate().alpha(1f).setDuration(180L).start()
+        rv.post { (rv.findViewHolderForAdapterPosition(0)?.itemView as? A2uiTileView)?.card?.requestFocus() }
+    }
+
+    fun close(): Boolean {
+        val sc = overlay ?: return false
+        overlay = null
+        sc.animate().alpha(0f).setDuration(150L).withEndAction {
+            root.removeView(sc)
+            onDismissed()
+        }.start()
+        return true
+    }
+
+    /** Long-press menu for an app tile: Pin/Unpin, Move left/right, App info. */
+    fun showAppMenu(item: A2uiApps.AppItem, anchor: View) {
+        val favs = apps.favourites
+        val favIdx = favs.indexOf(item.pkg)
+        val installedFavs = apps.favouriteApps.map { it.pkg }
+        val menu = GlassMenu(act, root, dp(260f))
+        menu.addTitle(item.label)
+        menu.addRow(R.drawable.ic_livetv, "Open ${item.label}", -1) {
+            close()
+            apps.launch(item)
+        }
+        if (favIdx >= 0) {
+            if (favIdx > 0) {
+                menu.addRow(R.drawable.ic_arrow_left, act.getString(R.string.move_left), -1) {
+                    favs.move(item.pkg, -1, installedFavs)
+                    onAppsChanged(item.key)
+                }
+            }
+            if (favIdx < installedFavs.size - 1) {
+                menu.addRow(R.drawable.ic_arrow_right, act.getString(R.string.move_right), -1) {
+                    favs.move(item.pkg, 1, installedFavs)
+                    onAppsChanged(item.key)
+                }
+            }
+            menu.addRow(R.drawable.ic_star_off, act.getString(R.string.remove_favourite), -1) {
+                favs.remove(item.pkg)
+                onAppsChanged(null)
+            }
+        } else {
+            menu.addRow(R.drawable.ic_star, act.getString(R.string.add_favourite), -1) {
+                favs.add(item.pkg)
+                onAppsChanged(item.key)
+            }
+        }
+        menu.addRow(R.drawable.ic_settings, "App info", -1) {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.pkg}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { act.startActivity(intent) } catch (_: Exception) {}
+        }
+        menu.showAbove(anchor)
+    }
+
+    /** Picker to pin an unpinned app to the dock favourites. */
+    fun showAddFavourite(anchor: View) {
+        val candidates = apps.otherApps
+        if (candidates.isEmpty()) return
+        val menu = GlassMenu(act, root, dp(280f))
+        menu.addTitle(act.getString(R.string.add_favourite))
+        for (app in candidates) {
+            menu.addRow(R.drawable.ic_star, app.label, -1) {
+                apps.favourites.add(app.pkg)
+                onAppsChanged(app.key)
+            }
+        }
+        menu.showAbove(anchor)
+    }
+
+    private fun dp(v: Float): Int = (v * density).roundToInt()
+}

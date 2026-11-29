@@ -3,180 +3,86 @@ package io.github.raghavsatyadev.tvfreedom.home
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.KeyEvent
-import android.view.View
-import android.view.animation.AnimationUtils
-import android.view.animation.LayoutAnimationController
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.widget.Toast
-import androidx.dynamicanimation.animation.DynamicAnimation
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import kotlin.math.abs
 
 /**
- * tvOS style home: an app-tinted Material 3 Expressive backdrop (Tint), a pinned dock row, an app grid, and one glass
- * highlight that springs between tiles.
+ * TVFreedom Home — lightweight native-View A2UI v1.0 Android TV launcher.
+ * Loads any A2UI surface JSON sent from the TVFreedom phone app (or builds a refined default A2UI surface),
+ * keeps RAM low on 1.5–2 GB TVs, and avoids font clipping across every screen resolution.
  */
-class MainActivity : Activity(), AppAdapter.TileListener {
+class MainActivity : Activity() {
 
-    private lateinit var liveTvPkg: String
-    private lateinit var adapter: AppAdapter
-    private lateinit var grid: RecyclerView
     private lateinit var root: FrameLayout
-    private lateinit var glass: GlassView
-    private lateinit var tint: Tint
-    private lateinit var hero: Hero
-    private lateinit var greeting: TextView
-    private lateinit var topBar: TopBar
-    private lateinit var clock: Flex.Clock
-    private lateinit var nowPlaying: NowPlaying
-    private lateinit var watching: ContinueWatching
-    private lateinit var springX: SpringAnimation
-    private lateinit var springY: SpringAnimation
-    private var glassTargetX = 0f
-    private var glassTargetY = 0f
-    private var glassShown = false
-    private var density = 1f
-
-    private val handler = Handler(Looper.getMainLooper())
-    private val minuteTick: Runnable = object : Runnable {
-        override fun run() {
-            topBar.update()
-            handler.postDelayed(this, MINUTE_MS)
-        }
-    }
+    private lateinit var apps: A2uiApps
+    private lateinit var renderer: A2uiRenderer
+    private var loadedStamp: Long = -1L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        density = resources.displayMetrics.density
         COLUMNS = Config.columns(this)
         Look.load(this)
-        liveTvPkg = getString(R.string.live_tv_package).trim()
 
-        root = findViewById(R.id.root)
-        glass = findViewById(R.id.glass)
-        glass.visibility = View.GONE   // shaped tiles draw their own focus ring
-        tint = Tint(root, density)
-        greeting = findViewById(R.id.greeting)
-
-        grid = findViewById(R.id.grid)
-        // The home screen does all the scrolling itself (onTileFocused): the list's own scroll on focus fought it.
-        grid.layoutManager = object : GridLayoutManager(this, COLUMNS) {
-            override fun requestChildRectangleOnScreen(
-                parent: RecyclerView, child: View, rect: Rect, immediate: Boolean, focusedChildVisible: Boolean,
-            ) = false
+        root = FrameLayout(this).apply {
+            id = R.id.root
+            setBackgroundColor(0xFF000000.toInt())
         }
-        grid.setHasFixedSize(true)
-        grid.itemAnimator = null
-        grid.layoutAnimation = LayoutAnimationController(AnimationUtils.loadAnimation(this, R.anim.tile_enter), 0.06f)
-        adapter = AppAdapter(this, this, COLUMNS)
-        if (Look.docked) grid.addItemDecoration(DockDecoration(adapter, COLUMNS, density))
-        grid.adapter = adapter
-        hero = Hero(root, adapter, tint)
+        setContentView(root)
 
-        // tvOS layout: push the favourite rows to the bottom of the screen; the grid hides below until you press Down.
-        // The wall and banner layouts start at the top instead.
-        if (Look.docked) grid.addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
-            val h = b - t
-            val rows = maxOf(1, adapter.dockSize() / COLUMNS)
-            // label-less items plus DockDecoration offsets
-            val dockRow = (((104 * TILE_SCALE + 13) * rows + DockDecoration.ROW_GAP_DP * (rows - 1) + 6 + 12) * density).toInt()
-            // The band reaches 20dp lower when it holds the names (DockDecoration).
-            val below = if (Look.names == Look.NAMES_OFF) 30 else 50
-            val want = maxOf(0, h - dockRow - (below * density).toInt())
-            if (grid.paddingTop != want) grid.setPadding(grid.paddingLeft, want, grid.paddingRight, grid.paddingBottom)
+        apps = A2uiApps(this)
+        mountSurface()
+    }
+
+    private fun mountSurface() {
+        if (::renderer.isInitialized) {
+            renderer.onPause()
+            renderer.onDestroy()
         }
-
-        // Keep the glass glued to its tile while the grid scrolls.
-        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                if (!glassShown) return
-                glassTargetY -= dy
-                if (springY.isRunning) springY.animateToFinalPosition(glassTargetY) else glass.translationY = glassTargetY
-            }
-        })
-
-        // Liquid feel: soft springs on the highlight's position.
-        springX = SpringAnimation(glass, DynamicAnimation.TRANSLATION_X)
-        springY = SpringAnimation(glass, DynamicAnimation.TRANSLATION_Y)
-        for (s in arrayOf(springX, springY)) s.spring = SpringForce().setStiffness(260f).setDampingRatio(0.58f)
-
-        topBar = TopBar(this, root, liveTvPkg, ::open)
-        clock = Flex.Clock(findViewById(R.id.clock))
-        Face.clock(findViewById(R.id.clock), findViewById(R.id.ampm), tint)
-        nowPlaying = NowPlaying(root)
-        tint.onPalette(nowPlaying::setPalette)
-        val pills = Pills(
-            findViewById(R.id.btnInputs), findViewById(R.id.btnWifi), findViewById(R.id.btnBluetooth),
-            findViewById(R.id.btnSettings),
-        )
-        tint.onPalette(pills::setPalette)
-        tint.onPalette(ShapeTile::setPalette)
-        tint.onPalette { GlassMenu.palette = it }
-        watching = ContinueWatching(this, findViewById(R.id.watchRow), findViewById(R.id.watchList), ::open)
-        watching.onShown = ::pointTopBarDown
-
-        // Hide the glass when focus leaves the tiles.
-        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newF ->
-            if (newF == null || newF.id != R.id.card) {
-                hideGlass()
-                tint.blur()
-            }
-        }
+        Look.load(this)
+        COLUMNS = Config.columns(this)
+        val a2uiFile = LogoProvider.a2uiFile(this)
+        loadedStamp = if (a2uiFile.isFile) a2uiFile.lastModified() else 0L
+        val spec = A2uiSurfaceSpec.load(this)
+        val liveTvPkg = getString(R.string.live_tv_package).trim()
+        renderer = A2uiRenderer(this, root, spec, apps, liveTvPkg, ::open)
+        renderer.mount()
     }
 
     override fun onResume() {
         super.onResume()
         forceOpaque()
-        Branding.apply(this, root, findViewById(R.id.brandSquare), findViewById(R.id.brandWide), greeting)
-        tint.attach(Config.brandColor(this), Config.trueBlack(this))
-        Branding.fitTopBar(
-            findViewById(R.id.leftBlock), findViewById(R.id.topButtons),
-            findViewById(R.id.date), findViewById(R.id.dateDivider),
-        )
-        glassShown = false
-        glass.alpha = 0f
-        hero.reset()
-        // Read these before reload(): rebinding can move focus to the first tile and overwrite them.
-        val returnKey = lastFocusedKey
-        val returnSlot = lastFocused
-        adapter.reload()
-        tint.warm(adapter.apps())
-        grid.scheduleLayoutAnimation()
-        // A just-installed app: offer it as a favourite once the screen has settled.
-        handler.postDelayed({
-            if (!isFinishing && hasWindowFocus()) {
-                NewApps.offer(this, root, findViewById(R.id.btnInputs), adapter, ::refocus)
-            }
-        }, 900)
-        topBar.update()
-        clock.start()
-        nowPlaying.start()
-        watching.refresh()
-        handler.postDelayed(minuteTick, MINUTE_MS)
+        // If phone updated a2ui.json while launcher was paused, remount smoothly without requiring force-stop.
+        val a2uiFile = LogoProvider.a2uiFile(this)
+        val stamp = if (a2uiFile.isFile) a2uiFile.lastModified() else 0L
+        if (stamp != loadedStamp) mountSurface()
+        renderer.onResume()
+    }
 
-        // Return to the app we left from, or the same slot if that app is gone. Always refocus: after
-        // reload() the view that holds focus may no longer show the app it had.
-        grid.post {
-            val pos = adapter.positionOf(returnKey)
-            focusTile(if (pos >= 0) pos else returnSlot)
-        }
+    override fun onPause() {
+        super.onPause()
+        renderer.onPause()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        renderer.onDestroy()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) apps.trimMemory()
+    }
+
+    @Deprecated("Home screen: Back closes overlays, otherwise stays on Home.")
+    @Suppress("MissingSuperCall")
+    override fun onBackPressed() {
+        renderer.onBackPressed()
     }
 
     /**
-     * On the Mi TV the system sometimes leaves this long-lived home activity marked translucent
-     * (occludesParent=false). Home then resumes it with focus but keeps the last app drawn on top, so the
-     * invisible launcher swallows Home/Back. Clearing the flag on every resume makes the system redraw it.
+     * Mi TV workaround: clears accidental translucent window state on resume so Home redraws cleanly.
      */
     private fun forceOpaque() {
         try {
@@ -185,179 +91,21 @@ class MainActivity : Activity(), AppAdapter.TileListener {
             } else {
                 Activity::class.java.getMethod("convertFromTranslucent").invoke(this)
             }
-        } catch (ignored: Exception) {
-            // Hidden API blocked on this build: nothing else to try.
+        } catch (_: Exception) {
         }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        handler.removeCallbacks(minuteTick)
-        clock.stop()
-        nowPlaying.stop()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        topBar.release()
-    }
-
-    @Deprecated("Home screen: Back goes nowhere.")
-    @Suppress("MissingSuperCall")
-    override fun onBackPressed() {
-        // Home screen: Back goes nowhere.
-    }
-
-    override fun onTileMenu(position: Int, card: View) {
-        TileMenu.show(this, root, card, adapter, position, ::refocus)
-    }
-
-    override fun onAddTile(card: View) {
-        TileMenu.showAdd(this, root, card, adapter, ::refocus)
-    }
-
-    /** The app list changed: reload it and focus the tile of [pkg]. */
-    private fun refocus(pkg: String) {
-        adapter.reload()
-        grid.post { focusTile(adapter.positionOf(adapter.keyOfPackage(pkg))) }
-    }
-
-    // ---- glass highlight -------------------------------------------------------------------------
-
-    override fun onTileFocused(position: Int, card: View) {
-        lastFocused = position
-        lastFocusedKey = adapter.keyAt(position)
-        val entry = adapter.entryAt(position)
-        if (entry != null && !entry.add) tint.focus(entry.pkg, entry.art)
-        // Tile rect in root coordinates, using layout positions (ignores the scale animation).
-        val r = Rect(0, 0, card.width, card.height)
-        root.offsetDescendantRectToMyCoords(card, r)
-        val pad = 6f * density        // matches GlassView's glow inset
-        val w = card.width * AppAdapter.FOCUS_SCALE + 2 * pad
-        val h = card.height * AppAdapter.FOCUS_SCALE + 2 * pad
-        val x = r.exactCenterX() - w / 2f
-        val y = r.exactCenterY() - h / 2f
-
-        val lp = glass.layoutParams
-        if (lp.width != w.toInt() || lp.height != h.toInt()) {
-            lp.width = w.toInt()
-            lp.height = h.toInt()
-            glass.layoutParams = lp
-            glass.setRadius(minOf(w, h) / 2f)   // tiles are circles when focused
-        }
-        glassTargetX = x
-        glassTargetY = y
-        if (!glassShown) {
-            springX.cancel()
-            springY.cancel()
-            glass.translationX = x
-            glass.translationY = y
-            glass.animate().alpha(1f).setDuration(180).start()
-            glassShown = true
-        } else {
-            springX.animateToFinalPosition(x)
-            springY.animateToFinalPosition(y)
-        }
-        val item = card.parent as View
-        if (Look.docked && position < adapter.dockSize()) {
-            // Favourites: park their first row at the bottom of the screen and show the top shelf for this app.
-            val rowAbove = (position / COLUMNS) * (item.height + (DockDecoration.ROW_GAP_DP * density).toInt())
-            val decoratedTop = item.top - rowAbove - (6 * density).toInt()
-            val dy = decoratedTop - grid.paddingTop
-            if (abs(dy) > 1) grid.smoothScrollBy(0, dy)
-            hero.show(position, (r.top - rowAbove - dy).toFloat())
-        } else {
-            hero.hide()
-            // Scroll just enough that the whole glass and the name under it are on screen.
-            val top = item.top - 2 * pad.toInt()
-            val bottom = item.bottom + pad.toInt()
-            val end = grid.height - grid.paddingBottom
-            val dy = when {
-                bottom > end -> bottom - end
-                top < 0 -> top
-                else -> 0
-            }
-            if (dy != 0) grid.smoothScrollBy(0, dy)
-        }
-    }
-
-    /** Down from the top bar goes to the Continue watching row while it shows, else to the tiles. */
-    private fun pointTopBarDown(row: Boolean) {
-        val down = if (row) R.id.watchList else R.id.grid
-        for (id in intArrayOf(R.id.btnInputs, R.id.btnWifi, R.id.btnBluetooth, R.id.btnSettings)) {
-            findViewById<View>(id).nextFocusDownId = down
-        }
-    }
-
-    private fun hideGlass() {
-        if (!glassShown) return
-        glassShown = false
-        glass.animate().alpha(0f).setDuration(160).start()
-    }
-
-    // ---- navigation ------------------------------------------------------------------------------
-
-    override fun onTileVerticalKey(position: Int, keyCode: Int): Boolean {
-        val count = adapter.itemCount
-        val target = if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-            if (position < COLUMNS) return false          // dock row: let focus move to the top bar
-            adapter.nearestTile(position - COLUMNS, false)
-        } else {
-            val lastRowStart = ((count - 1) / COLUMNS) * COLUMNS
-            if (position >= lastRowStart) return true     // already on the last row: stay put
-            val below = minOf(position + COLUMNS, count - 1)
-            // A gap in the last favourite row: stay in the favourites (e.g. TV+ → Plex), don't skip a row.
-            adapter.nearestTile(below, below >= adapter.dockSize())
-        }
-        focusTile(target)
-        return true
-    }
-
-    private fun focusTile(position: Int) {
-        if (adapter.itemCount == 0) return
-        val pos = adapter.nearestTile(position.coerceIn(0, adapter.itemCount - 1), true)
-        val vh = grid.findViewHolderForAdapterPosition(pos)
-        if (vh != null) {
-            val card = vh.itemView.findViewById<View>(R.id.card)
-            // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
-            if (card.isFocused) onTileFocused(pos, card) else card.requestFocus()
-            return
-        }
-        // Not laid out yet: scroll there, then focus once the scroll settles.
-        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
-                if (newState != RecyclerView.SCROLL_STATE_IDLE) return
-                rv.removeOnScrollListener(this)
-                val h = rv.findViewHolderForAdapterPosition(pos)
-                val target = h?.itemView?.findViewById(R.id.card) ?: rv.getChildAt(0)
-                target?.requestFocus()
-            }
-        })
-        grid.smoothScrollToPosition(pos)
     }
 
     fun open(i: Intent) {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             startActivity(i)
-        } catch (e: ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show()
         }
     }
 
     companion object {
-        /** Tiles per row and dock slots (config.xml columns, or set by TVFreedom). Set in onCreate. */
         var COLUMNS = 4
-
-        /** Tiles grow when a row holds fewer than four: three a row are a third bigger. */
         val TILE_SCALE get() = (4f / COLUMNS).coerceIn(1f, 1.3f)
-        private const val MINUTE_MS = 60_000L
-
-        // Static so they survive the activity being destroyed while another app is open (low-memory TVs,
-        // or Developer options → "Don't keep activities"); they only reset when the process dies.
-        private var lastFocused = 0
-
-        /** App of the last focused tile, so focus follows it when the app list changes. */
-        private var lastFocusedKey: String? = null
     }
 }

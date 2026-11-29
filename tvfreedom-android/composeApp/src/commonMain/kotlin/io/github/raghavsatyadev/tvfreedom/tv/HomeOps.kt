@@ -29,6 +29,8 @@ data class LauncherConfig(
     val background: String = "",
     /** Size in bytes of the logo on the TV (0: none). Only reported; the logo goes through [HomeOps.setLogo]. */
     val logoBytes: Long = 0,
+    /** Size in bytes of the active A2UI v1.0 surface JSON on the TV (0: none). */
+    val a2uiBytes: Long = 0,
 )
 
 /**
@@ -103,6 +105,20 @@ class HomeOps(private val tv: Tv) {
         // exec: can't close the TV's stdin, so content would wait for more forever: head stops it after the logo's bytes.
         else tv.exec("head -c ${png.size} | content write --uri $LOGO_URI", png, 60_000).decodeToString().trim()
 
+    /** Write an A2UI v1.0 surface JSON to the launcher (v23+), or delete it with null. */
+    suspend fun setA2ui(json: String?): String =
+        if (json == null) tv.sh("content delete --uri $A2UI_URI").trim()
+        else {
+            val bytes = json.encodeToByteArray()
+            tv.exec("head -c ${bytes.size} | content write --uri $A2UI_URI", bytes, 60_000).decodeToString().trim()
+        }
+
+    /** Read back the active A2UI v1.0 surface JSON from the launcher, or null when none is saved. */
+    suspend fun readA2ui(): String? {
+        val raw = tv.sh("content read --uri $A2UI_URI 2>/dev/null").trim()
+        return raw.takeIf { it.startsWith("{") || it.startsWith("[") }
+    }
+
     /**
      * Let the launcher see which app plays media (its Now Playing card) by enabling its notification listener, which
      * reads no notifications. `cmd notification allow_listener` where the TV has it, else the secure setting.
@@ -159,6 +175,7 @@ class HomeOps(private val tv: Tv) {
         const val MEDIA_LISTENER = "$LAUNCHER/$LAUNCHER.MediaListener"
         const val LISTENERS = "enabled_notification_listeners"
         const val LOGO_URI = "content://$LAUNCHER.logo/logo"
+        const val A2UI_URI = "content://$LAUNCHER.logo/a2ui"
         /**
          * Wi-Fi name on the home screen (needs location; Android 12+ wants coarse with fine), holidays on the screensaver, and the
          * Watch Next list for Continue watching (only read while that is on).
@@ -207,6 +224,7 @@ fun Parse.launcherConfig(out: String): LauncherConfig? {
         clock = v["clock"].orEmpty(),
         background = v["background"].orEmpty(),
         logoBytes = v["logo"]?.toLongOrNull() ?: 0,
+        a2uiBytes = v["a2ui"]?.toLongOrNull() ?: 0,
     )
 }
 

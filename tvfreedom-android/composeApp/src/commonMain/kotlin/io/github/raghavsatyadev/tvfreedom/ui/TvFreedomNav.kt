@@ -52,6 +52,7 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     Screen.SETTINGS -> SettingsScreen(vm)
                     Screen.HOME -> HomeScreen(vm)
                     Screen.DESIGNS -> DesignsScreen(vm)
+                    Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
                     Screen.MONITOR -> MonitorScreen(vm)
                     Screen.APPS -> AppsScreen(vm)
                     Screen.REMOTE -> RemoteScreen(vm)
