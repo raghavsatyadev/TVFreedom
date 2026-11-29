@@ -37,14 +37,11 @@ PLAN.md
 DECISIONS.md
 HISTORY.md
 # >>> agent-workflow project kit (scripts/link-project.sh) >>>
-/.agents/rules/android-build.md
 /.agents/rules/artemis-mobile-testing.md
 /.agents/rules/branch-pr-policy.md
-/.agents/rules/compose-previews.md
-/.agents/rules/format.md
+/.agents/rules/build-and-format.md
 /.agents/rules/parallel-agents.md
 /.agents/skills/android-device-test
-/.agents/skills/artemis-key-rotation
 /.agents/skills/cmp-best-practices
 /.agents/skills/compose-screenshot-test
 /.agents/skills/fix-issue
@@ -52,7 +49,6 @@ HISTORY.md
 /.agents/skills/project-onboarding-setup
 /.agents/skills/workspace-cleanup
 /.claude/skills/android-device-test
-/.claude/skills/artemis-key-rotation
 /.claude/skills/cmp-best-practices
 /.claude/skills/compose-screenshot-test
 /.claude/skills/fix-issue
