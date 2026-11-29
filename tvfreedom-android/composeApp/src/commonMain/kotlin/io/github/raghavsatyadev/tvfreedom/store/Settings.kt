@@ -6,7 +6,7 @@ class Settings(private val prefs: Prefs) {
         TERMUX("Claude in Termux", "Uses your Claude subscription"),
         NANO("Gemini Nano", "Runs on this phone"),
         CLAUDE("Claude API", "Uses an API key"),
-        NONE("No AI", "Lists for 330+ TV models"),
+        NONE("No AI", "Lists for 520+ TV models"),
     }
 
     var ai: Ai

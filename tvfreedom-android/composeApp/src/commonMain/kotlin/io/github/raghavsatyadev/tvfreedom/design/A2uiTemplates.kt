@@ -8,7 +8,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Eight cinema-grade, lightweight A2UI v1.0 home screen templates for Android TV.
+ * Complete collection of lightweight A2UI v1.0 home screen templates for Android TV (12 core + 26 addon themes).
  * Every template is a valid A2UI v1.0 document rendered natively on the TV AND live-previewed/customized on the phone.
  */
 object A2uiTemplates {
@@ -139,7 +139,58 @@ object A2uiTemplates {
         dataModel = data("Midnight Focus", "Quiet cobalt minimalism with clean borderless app icons", "Calm"),
     )
 
-    val ALL: List<A2uiDocument> = listOf(
+    /** 9. Onyx Rim: Stealth obsidian theater with crisp silver focus rim and circular icon-only controls. */
+    val ONYX_RIM = A2uiDocument(
+        theme = A2uiTheme(backdrop = "cinema", accent = "#D6DAE5", trueBlack = false, surfaceStyle = "outline", density = "balanced", fontScale = 1f, cornerRadius = 18),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(14), "children" to list("top", "spacer", "spotlight", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(false))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("edge"))),
+        ),
+        dataModel = data("Onyx Rim", "Stealth obsidian canvas, silver focus rings and circular icon controls", "Onyx"),
+    )
+
+    /** 10. Midnight Glass: Deep violet-indigo spotlight, cinematic focus hero and wide frosted pill dock. */
+    val MIDNIGHT_GLASS = A2uiDocument(
+        theme = A2uiTheme(backdrop = "spotlight", accent = "#9D8DF5", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 24),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(38), "gap" to j(14), "children" to list("top", "spacer", "spotlight", "watch", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("cinematic"), "showHint" to j(true))),
+            A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(6), "tileStyle" to j("glass"), "shape" to j("rounded"), "labels" to j("always"), "focusStyle" to j("glow"), "dockStyle" to j("pill"))),
+        ),
+        dataModel = data("Midnight Glass", "Deep indigo spotlight with cinematic hero and wide frosted pill dock", "Glass"),
+    )
+
+    /** 11. Glass Gallery: Pure #000000 OLED canvas showcasing every app in luminous Liquid Glass tiles. */
+    val GLASS_GALLERY = A2uiDocument(
+        theme = A2uiTheme(backdrop = "oled", accent = "", trueBlack = true, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 22),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(14), "children" to list("top", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(6), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("glass"))),
+        ),
+        dataModel = data("Glass Gallery", "Pure OLED black gallery with luminous Liquid Glass tiles and zero clutter", "Gallery"),
+    )
+
+    /** 12. Nordic Fjord: Serene cobalt aurora, calm editorial clock and floating circular glass dock. */
+    val NORDIC_FJORD = A2uiDocument(
+        theme = A2uiTheme(backdrop = "aurora", accent = "#5B8CF5", trueBlack = false, surfaceStyle = "glass", density = "airy", fontScale = 1f, cornerRadius = 26),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(12), "children" to list("top", "heroClock", "spacer", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("glass"), "shape" to j("circle"), "labels" to j("focus"), "focusStyle" to j("glow"), "dockStyle" to j("floating"))),
+        ),
+        dataModel = data("Nordic Fjord", "Serene Nordic blue aurora, editorial clock and circular glass dock", "Nordic"),
+    )
+
+    val CORE: List<A2uiDocument> = listOf(
         AURORA_GLASS,
         EDITORIAL_SPLIT,
         CINEMA_BANNERS,
@@ -148,7 +199,13 @@ object A2uiTemplates {
         LIVING_GALLERY,
         STUDIO_WARM,
         MIDNIGHT_FOCUS,
+        ONYX_RIM,
+        MIDNIGHT_GLASS,
+        GLASS_GALLERY,
+        NORDIC_FJORD,
     )
+
+    val ALL: List<A2uiDocument> = CORE + A2uiAddonTemplates.ALL
 
     /** Composition presets offered in the interactive A2UI Studio customizer. */
     val COMPOSITIONS: List<Pair<String, A2uiDocument>> = listOf(

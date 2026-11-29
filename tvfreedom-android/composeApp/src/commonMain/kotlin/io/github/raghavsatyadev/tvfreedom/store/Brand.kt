@@ -8,7 +8,7 @@ import okio.Path
  * A company's logo and home-screen colour, kept on the phone so every TV it debloats gets the same look.
  * The logo is stored shrunk (at most [MAX_SIDE] px on its long side) as PNG, so transparency stays.
  */
-class Brand(private val fs: FileSystem, filesDir: Path, private val images: Images, private val settings: Settings) {
+class Brand(private val fs: FileSystem, filesDir: Path, val images: Images, private val settings: Settings) {
 
     val file = filesDir / "brand" / "logo.png"
 

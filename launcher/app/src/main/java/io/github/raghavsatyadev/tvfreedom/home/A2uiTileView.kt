@@ -52,7 +52,7 @@ class A2uiTileView(
     private var boundPkg: String = ""
     private var isAddTile = false
     private var appColor = Palette.DEFAULT_SEED
-    private var palette = Palette.of(Palette.DEFAULT_SEED)
+    private var colors = A2uiColors.resolve(A2uiThemeSpec(), Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
     private var focused = false
     private var hasBannerBitmap = false
     private var shapeDrawable: CookieDrawable? = null
@@ -160,15 +160,16 @@ class A2uiTileView(
         }
     }
 
-    fun bind(item: A2uiApps.AppItem, currentPalette: Palette) {
+    fun bind(item: A2uiApps.AppItem, currentColors: A2uiColors) {
         boundPkg = item.pkg
         isAddTile = item.isAdd
-        palette = currentPalette
+        colors = currentColors
         hasBannerBitmap = false
         focused = card.isFocused
         appColor = apps.seedSync(item.pkg) ?: hashTint(item.pkg)
 
         labelView.text = if (item.isAdd) "" else item.label
+        labelView.setTextColor(colors.onSurface)
         labelView.visibility = when {
             cfg.labels == "off" -> GONE
             item.isAdd -> INVISIBLE
@@ -176,10 +177,12 @@ class A2uiTileView(
         }
 
         if (item.isAdd) {
+            dashedBg.setColor(if (colors.isLight) 0x16000000 else 0x16FFFFFF)
+            dashedBg.setStroke(dp(1.5f), if (colors.isLight) 0x55000000 else 0x55FFFFFF, dp(6f).toFloat(), dp(5f).toFloat())
             plate.background = dashedBg
             iconView.clearColorFilter()
             iconView.setImageResource(R.drawable.ic_add)
-            iconView.setColorFilter(0xCCFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
+            iconView.setColorFilter(colors.onSurface, PorterDuff.Mode.SRC_IN)
             setIconSize(dp(36f), dp(36f), ImageView.ScaleType.FIT_CENTER)
             fallbackTitle.visibility = GONE
             renderState(animate = false)
@@ -206,7 +209,7 @@ class A2uiTileView(
                 if (glyph != 0) {
                     setIconSize(dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.48f), dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.48f), ImageView.ScaleType.FIT_CENTER)
                     iconView.setImageResource(glyph)
-                    iconView.setColorFilter(if (focused) palette.onPrimary else palette.onPrimaryContainer, PorterDuff.Mode.SRC_IN)
+                    iconView.setColorFilter(if (focused) colors.onAccent else colors.onAccentContainer, PorterDuff.Mode.SRC_IN)
                 } else {
                     showFullColorIcon(item)
                 }
@@ -219,8 +222,8 @@ class A2uiTileView(
     private fun setupPlateBackground(pkg: String) {
         val useCookie = cfg.tileStyle != "banner" && (cfg.shape == "flower" || cfg.shape == "mixed")
         if (useCookie) {
-            val idx = if (cfg.shape == "flower") 3 else abs(pkg.hashCode() % Tint.SQUARE)
-            val sd = CookieDrawable(palette.primaryContainer, Tint.LOBES[idx], Tint.DEPTHS[idx])
+            val idx = if (cfg.shape == "flower") 3 else abs(pkg.hashCode() % CookieDrawable.SQUARE)
+            val sd = CookieDrawable(colors.accentContainer, CookieDrawable.LOBES[idx], CookieDrawable.DEPTHS[idx])
             shapeDrawable = sd
             plate.background = sd
             plate.clipToOutline = false
@@ -283,8 +286,9 @@ class A2uiTileView(
         if (iconView.scaleType != scale) iconView.scaleType = scale
     }
 
-    fun setPalette(p: Palette) {
-        palette = p
+    fun setColors(c: A2uiColors) {
+        colors = c
+        labelView.setTextColor(c.onSurface)
         renderState(animate = false)
     }
 
@@ -300,30 +304,29 @@ class A2uiTileView(
         val targetLabelAlpha = when {
             isAddTile || cfg.labels == "off" -> 0f
             cfg.labels == "focus" -> if (focused) 1f else 0f
-            else -> if (focused) 1f else 0.72f
+            else -> if (focused) 1f else 0.78f
         }
 
         // Update plate fill & stroke cleanly (no allocations)
         if (!isAddTile) {
-            val accent = palette.primary
-            val tintBase = A2uiBackdropView.blend(0xFF171922.toInt(), appColor, if (focused) 0.28f else 0.16f)
+            val accent = colors.accent
+            val idleStroke = if (colors.isLight) 0x26000000 else 0x38FFFFFF
             when (cfg.tileStyle) {
                 "glass" -> {
-                    val topGlass = A2uiBackdropView.blend(0xFF2A2D3C.toInt(), appColor, if (focused) 0.42f else 0.24f)
-                    val botGlass = A2uiBackdropView.blend(0xFF13151E.toInt(), appColor, if (focused) 0.28f else 0.14f)
                     plateBg.orientation = GradientDrawable.Orientation.TOP_BOTTOM
                     plateBg.colors = intArrayOf(
-                        A2uiBackdropView.withAlpha(topGlass, if (focused) 0xF0 else 0xC8),
-                        A2uiBackdropView.withAlpha(botGlass, if (focused) 0xEB else 0xB8),
+                        colors.tileTop(appColor, focused, "glass"),
+                        colors.tileBottom(appColor, focused, "glass"),
                     )
-                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xE6) else 0x38FFFFFF)
+                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xE6) else idleStroke)
                 }
                 "color" -> {
-                    val topCol = A2uiBackdropView.blend(0xFF222534.toInt(), appColor, if (focused) 0.50f else 0.30f)
-                    val botCol = A2uiBackdropView.blend(0xFF12141D.toInt(), appColor, if (focused) 0.30f else 0.16f)
                     plateBg.orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                    plateBg.colors = intArrayOf(topCol, botCol)
-                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xD8) else 0x2AFFFFFF)
+                    plateBg.colors = intArrayOf(
+                        colors.tileTop(appColor, focused, "color"),
+                        colors.tileBottom(appColor, focused, "color"),
+                    )
+                    plateBg.setStroke(dp(1.2f), if (focused) A2uiBackdropView.withAlpha(accent, 0xD8) else idleStroke)
                 }
                 "banner" -> {
                     if (!hasBannerBitmap) {
@@ -335,15 +338,15 @@ class A2uiTileView(
                     } else {
                         plateBg.setColor(0xFF12141C.toInt())
                     }
-                    plateBg.setStroke(dp(1f), if (focused) 0xD8FFFFFF.toInt() else 0x22FFFFFF)
+                    plateBg.setStroke(dp(1f), if (focused) accent else idleStroke)
                 }
                 "tinted" -> {
-                    val fill = if (focused) palette.primary else palette.primaryContainer
+                    val fill = if (focused) colors.accent else colors.accentContainer
                     shapeDrawable?.setColor(fill)
                     plateBg.setColor(fill)
                     plateBg.setStroke(0, 0)
                     if (IconPack.glyph(boundPkg) != 0) {
-                        iconView.setColorFilter(if (focused) palette.onPrimary else palette.onPrimaryContainer, PorterDuff.Mode.SRC_IN)
+                        iconView.setColorFilter(if (focused) colors.onAccent else colors.onAccentContainer, PorterDuff.Mode.SRC_IN)
                     }
                 }
                 "minimal" -> {
@@ -358,12 +361,12 @@ class A2uiTileView(
                     rimBg.setStroke(dp(2.5f), accent)
                 }
                 "glass" -> {
-                    rimBg.setColor(0x22FFFFFF)
-                    rimBg.setStroke(dp(1.5f), 0xCCFFFFFF.toInt())
+                    rimBg.setColor(if (colors.isLight) 0x22000000 else 0x22FFFFFF)
+                    rimBg.setStroke(dp(1.5f), if (colors.isLight) 0xB812141C.toInt() else 0xCCFFFFFF.toInt())
                 }
                 "elevate" -> {
                     rimBg.setColor(A2uiBackdropView.withAlpha(accent, 0x2A))
-                    rimBg.setStroke(dp(2f), 0xE6FFFFFF.toInt())
+                    rimBg.setStroke(dp(2f), if (colors.isLight) accent else 0xE6FFFFFF.toInt())
                 }
                 else -> { // "glow"
                     rimBg.setColor(A2uiBackdropView.withAlpha(accent, 0x36))
@@ -371,8 +374,8 @@ class A2uiTileView(
                 }
             }
         } else {
-            rimBg.setColor(0x20FFFFFF)
-            rimBg.setStroke(dp(2f), palette.primary)
+            rimBg.setColor(if (colors.isLight) 0x18000000 else 0x20FFFFFF)
+            rimBg.setStroke(dp(2f), colors.accent)
         }
 
         if (animate) {

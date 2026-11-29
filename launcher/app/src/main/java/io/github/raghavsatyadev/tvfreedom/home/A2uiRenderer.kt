@@ -35,9 +35,12 @@ class A2uiRenderer(
     private val spotlights = ArrayList<A2uiFocusSpotlightView>()
     private val appGrids = ArrayList<A2uiAppGridView>()
     private val watchControllers = ArrayList<ContinueWatching>()
-    private val accentViews = ArrayList<(Palette) -> Unit>()
+    private val colorViews = ArrayList<(A2uiColors) -> Unit>()
     private var nowPlaying: NowPlaying? = null
+    private val wallpaperInfo: A2uiWallpaperInfo =
+        if (spec.theme.wallpaperMode == "custom") A2uiWallpaperInfo.load(act) else A2uiWallpaperInfo.EMPTY
     private var activePalette: Palette
+    private var activeColors: A2uiColors
     private val idleSeed: Int
 
     val drawer: A2uiAllAppsDrawer
@@ -45,10 +48,12 @@ class A2uiRenderer(
     init {
         idleSeed = when {
             spec.theme.accentColor != 0 -> spec.theme.accentColor
+            wallpaperInfo.hasBitmap && spec.theme.wallpaperPalette -> wallpaperInfo.seedColor
             Config.brandColor(act) and 0x00FFFFFF != 0 -> Config.brandColor(act)
             else -> Palette.DEFAULT_SEED
         }
         activePalette = apps.paletteOf(idleSeed)
+        activeColors = A2uiColors.resolve(spec.theme, activePalette, wallpaperInfo)
         drawer = A2uiAllAppsDrawer(
             act = act,
             root = root,
@@ -67,7 +72,7 @@ class A2uiRenderer(
         root.removeAllViews()
         root.clipChildren = false
         root.clipToPadding = false
-        backdrop.configure(spec.theme.backdrop, spec.theme.trueBlack, activePalette)
+        backdrop.configure(spec.theme.backdrop, spec.theme.trueBlack, activeColors, wallpaperInfo)
         root.addView(backdrop, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         val visited = HashSet<String>()
@@ -181,17 +186,19 @@ class A2uiRenderer(
             setPadding(pad, pad, pad, pad)
             background = bg
         }
-        accentViews.add { p ->
+        val nodeBg = parseNodeHex(node.str("bgColor", ""))
+        colorViews.add { c ->
             val fill = when {
+                nodeBg != 0 -> A2uiBackdropView.withAlpha(nodeBg, 0xCC)
                 spec.theme.trueBlack && style == "outline" -> 0x00000000
                 spec.theme.trueBlack -> 0xCC111218.toInt()
-                style == "tonal" || style == "elevated" -> A2uiBackdropView.withAlpha(p.container, 0xCC)
-                style == "outline" -> 0x16000000
-                style == "flat" -> A2uiBackdropView.withAlpha(p.surface, 0xB8)
-                else -> A2uiBackdropView.withAlpha(A2uiBackdropView.blend(0xFF14161F.toInt(), p.container, 0.38f), 0xB4)
+                style == "tonal" || style == "elevated" -> A2uiBackdropView.withAlpha(c.accentContainer, 0xCC)
+                style == "outline" -> if (c.isLight) 0x18FFFFFF else 0x16000000
+                style == "flat" -> A2uiBackdropView.withAlpha(c.surfaceFill, 0xC4)
+                else -> c.dockFill
             }
             bg.setColor(fill)
-            val stroke = if (style == "flat") 0 else if (style == "outline") 0x3AFFFFFF else 0x22FFFFFF
+            val stroke = if (style == "flat") 0 else c.border
             bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
         }
         val childId = node.str("child", "").ifEmpty { node.strList("children").firstOrNull().orEmpty() }
@@ -232,13 +239,14 @@ class A2uiRenderer(
         }
         val title = TextView(act).apply {
             setText(R.string.continue_watching)
-            setTextColor(0x96FFFFFF.toInt())
+            setTextColor(activeColors.onBgMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * spec.theme.fontScale)
             letterSpacing = 0.2f
             isAllCaps = true
             includeFontPadding = true
             Flex.use(this, Flex.MEDIUM)
         }
+        colorViews.add { c -> title.setTextColor(c.onBgMuted) }
         val list = RecyclerView(act).apply {
             id = R.id.watchList
             clipChildren = false
@@ -260,7 +268,8 @@ class A2uiRenderer(
             apps = apps,
             onAppFocused = { item ->
                 spotlights.forEach { it.showApp(item) }
-                if (!item.isAdd && spec.theme.accentColor == 0) {
+                val keepWallpaperSeed = wallpaperInfo.hasBitmap && spec.theme.wallpaperPalette
+                if (!item.isAdd && spec.theme.accentColor == 0 && !keepWallpaperSeed) {
                     apps.loadPalette(item, 0) { p -> applyPalette(p, immediate = false) }
                 }
             },
@@ -287,9 +296,9 @@ class A2uiRenderer(
             "overline" -> Flex.SEMIBOLD
             else -> Flex.REGULAR
         }
-        return TextView(act).apply {
+        val nodeColor = parseNodeHex(node.str("textColor", ""))
+        val tv = TextView(act).apply {
             this.text = text
-            setTextColor(if (variant == "overline" || variant == "caption") 0x99FFFFFF.toInt() else Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * spec.theme.fontScale)
             isAllCaps = variant == "overline"
             if (variant == "overline") letterSpacing = 0.2f
@@ -300,6 +309,14 @@ class A2uiRenderer(
             Flex.use(this, weight)
             if (text.isEmpty()) visibility = View.GONE
         }
+        colorViews.add { c ->
+            tv.setTextColor(when {
+                nodeColor != 0 -> nodeColor
+                variant == "overline" || variant == "caption" -> c.onBgMuted
+                else -> c.onBg
+            })
+        }
+        return tv
     }
 
     private fun buildBadge(node: A2uiNode): TextView {
@@ -314,22 +331,23 @@ class A2uiRenderer(
             Flex.use(this, Flex.MEDIUM)
             if (text.isEmpty()) visibility = View.GONE
         }
-        accentViews.add { p ->
-            bg.setColor(A2uiBackdropView.withAlpha(p.primaryContainer, 0xCC))
-            tv.setTextColor(p.onPrimaryContainer)
+        colorViews.add { c ->
+            bg.setColor(A2uiBackdropView.withAlpha(c.accentContainer, 0xD8))
+            tv.setTextColor(c.onAccentContainer)
         }
         return tv
     }
 
     private fun buildDivider(node: A2uiNode): View {
         val vertical = node.str("orientation", "horizontal") == "vertical"
-        return View(act).apply {
-            setBackgroundColor(0x26FFFFFF)
+        val v = View(act).apply {
             layoutParams = LinearLayout.LayoutParams(
                 if (vertical) dp(1f) else LinearLayout.LayoutParams.MATCH_PARENT,
                 if (vertical) LinearLayout.LayoutParams.MATCH_PARENT else dp(1f),
             )
         }
+        colorViews.add { c -> v.setBackgroundColor(c.divider) }
+        return v
     }
 
     private fun buildQuickActions(node: A2uiNode): A2uiStatusBarView {
@@ -345,14 +363,16 @@ class A2uiRenderer(
 
     private fun applyPalette(p: Palette, immediate: Boolean) {
         activePalette = p
-        if (immediate) backdrop.applyImmediate(p) else backdrop.transitionTo(p)
-        statusBars.forEach { it.setPalette(p) }
-        clockHeroes.forEach { it.setPalette(p) }
-        spotlights.forEach { it.setPalette(p) }
-        appGrids.forEach { it.setPalette(p) }
+        val c = A2uiColors.resolve(spec.theme, p, wallpaperInfo)
+        activeColors = c
+        if (immediate) backdrop.applyImmediate(c) else backdrop.transitionTo(c)
+        statusBars.forEach { it.setColors(c) }
+        clockHeroes.forEach { it.setColors(c) }
+        spotlights.forEach { it.setColors(c) }
+        appGrids.forEach { it.setColors(c) }
         nowPlaying?.setPalette(p)
-        drawer.setPalette(p)
-        accentViews.forEach { it(p) }
+        drawer.setColors(c)
+        colorViews.forEach { it(c) }
     }
 
     fun reloadApps() {
@@ -362,7 +382,8 @@ class A2uiRenderer(
         val first = apps.favouriteApps.firstOrNull() ?: apps.allApps.firstOrNull()
         if (first != null) {
             spotlights.forEach { it.showApp(first) }
-            if (spec.theme.accentColor == 0) {
+            val keepWallpaperSeed = wallpaperInfo.hasBitmap && spec.theme.wallpaperPalette
+            if (spec.theme.accentColor == 0 && !keepWallpaperSeed) {
                 apps.loadPalette(first, 0) { p -> applyPalette(p, immediate = false) }
             }
         }
@@ -386,9 +407,15 @@ class A2uiRenderer(
 
     fun onDestroy() {
         statusBars.forEach { it.release() }
+        wallpaperInfo.recycle()
     }
 
     fun onBackPressed(): Boolean = drawer.close()
+
+    private fun parseNodeHex(raw: String): Int {
+        val s = raw.trim()
+        return if (s.matches(Regex("^#[0-9A-Fa-f]{6}$"))) 0xFF000000.toInt() or Color.parseColor(s) else 0
+    }
 
     private fun parseGravity(name: String): Int = when (name.lowercase()) {
         "center" -> Gravity.CENTER

@@ -17,13 +17,21 @@ import kotlinx.serialization.json.put
 
 /** Theme settings inside A2UI v1.0 `createSurface.theme`. */
 data class A2uiTheme(
-    val backdrop: String = "aurora",      // aurora | spotlight | mesh | horizon | cinema | minimal | oled
-    val accent: String = "",              // "" dynamic (follows focused app) or #RRGGBB
+    val backdrop: String = "aurora",          // aurora | spotlight | mesh | horizon | cinema | minimal | oled | wallpaper
+    val accent: String = "",                  // "" dynamic (focused app or wallpaper) or #RRGGBB
     val trueBlack: Boolean = false,
-    val surfaceStyle: String = "glass",   // glass | elevated | outline | flat
-    val density: String = "balanced",     // airy | balanced | compact
-    val fontScale: Float = 1.0f,          // 0.85..1.20
-    val cornerRadius: Int = 22,           // 8..32
+    val surfaceStyle: String = "glass",       // glass | elevated | outline | flat
+    val density: String = "balanced",         // airy | balanced | compact
+    val fontScale: Float = 1.0f,              // 0.85..1.20
+    val cornerRadius: Int = 22,               // 8..32
+    val bgColor: String = "",                 // "" auto or #RRGGBB custom background / scrim tint
+    val surfaceColor: String = "",            // "" auto or #RRGGBB custom dock / card / pill surface
+    val textColor: String = "",               // "" auto WCAG-safe ink or #RRGGBB custom primary text/icon color
+    val secondaryTextColor: String = "",      // "" auto 72% textColor or #RRGGBB custom muted text color
+    val themeMode: String = "auto",           // auto | dark | light
+    val wallpaperMode: String = "none",       // none | custom
+    val wallpaperDim: Int = 32,               // 0..80 (% readability scrim over wallpaper)
+    val wallpaperPalette: Boolean = true,     // auto-extract palette & light/dark contrast from wallpaper
 )
 
 /** One flat component node inside A2UI v1.0 `updateComponents.components`. */
@@ -119,7 +127,8 @@ object A2uiCatalog {
         "FocusSpotlight", "ContinueWatching", "NowPlaying", "AppGrid",
         "Text", "Badge", "Divider", "QuickActions",
     )
-    val BACKDROPS = listOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled")
+    val BACKDROPS = listOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled", "wallpaper")
+    val THEME_MODES = listOf("auto", "dark", "light")
     val SURFACES = listOf("glass", "elevated", "outline", "flat")
     val DENSITIES = listOf("airy", "balanced", "compact")
     val GRID_MODES = listOf("dock", "wall", "banner", "rail")
@@ -134,7 +143,7 @@ object A2uiCatalog {
     val SPOTLIGHT_VARIANTS = listOf("cinematic", "minimal", "ticker")
     val PILLS = listOf("inputs", "wifi", "settings", "apps")
     val ACCENT_SWATCHES = listOf(
-        "" to "Dynamic",
+        "" to "Auto",
         "#7CA8F0" to "Cobalt",
         "#B594F5" to "Violet",
         "#E8A45C" to "Amber",
@@ -142,6 +151,31 @@ object A2uiCatalog {
         "#EF788B" to "Coral",
         "#58C4D8" to "Cyan",
         "#D6DAE5" to "Silver",
+    )
+    val BG_SWATCHES = listOf(
+        "" to "Auto",
+        "#000000" to "OLED",
+        "#0C0E16" to "Obsidian",
+        "#121829" to "Midnight",
+        "#1A1412" to "Espresso",
+        "#F4F6FA" to "Paper",
+        "#FFFFFF" to "White",
+    )
+    val SURFACE_SWATCHES = listOf(
+        "" to "Auto",
+        "#141724" to "Dark Glass",
+        "#1F1D2B" to "Plum",
+        "#152229" to "Teal",
+        "#F5F7FC" to "Light Glass",
+        "#FFFFFF" to "Pure Frost",
+    )
+    val TEXT_SWATCHES = listOf(
+        "" to "Auto",
+        "#FFFFFF" to "White",
+        "#E2E6F2" to "Silver",
+        "#FFE8C2" to "Warm",
+        "#12141C" to "Dark Ink",
+        "#1B263B" to "Navy Ink",
     )
 }
 
@@ -166,6 +200,14 @@ object A2uiCodec {
                     put("density", doc.theme.density)
                     put("fontScale", doc.theme.fontScale)
                     put("cornerRadius", doc.theme.cornerRadius)
+                    if (doc.theme.bgColor.isNotEmpty()) put("bgColor", doc.theme.bgColor)
+                    if (doc.theme.surfaceColor.isNotEmpty()) put("surfaceColor", doc.theme.surfaceColor)
+                    if (doc.theme.textColor.isNotEmpty()) put("textColor", doc.theme.textColor)
+                    if (doc.theme.secondaryTextColor.isNotEmpty()) put("secondaryTextColor", doc.theme.secondaryTextColor)
+                    if (doc.theme.themeMode != "auto") put("themeMode", doc.theme.themeMode)
+                    if (doc.theme.wallpaperMode != "none") put("wallpaperMode", doc.theme.wallpaperMode)
+                    if (doc.theme.wallpaperDim != 32) put("wallpaperDim", doc.theme.wallpaperDim)
+                    if (!doc.theme.wallpaperPalette) put("wallpaperPalette", false)
                 })
             })
             put("updateComponents", buildJsonObject {
@@ -263,11 +305,26 @@ object A2uiCodec {
         return parse(body)
     }
 
+    private fun parseOptionalHex(o: JsonObject, key: String): String {
+        val v = o.strOrNull(key).orEmpty().uppercase()
+        require(v.isEmpty() || hexRx.matches(v)) { "theme.$key must be \"\" or #RRGGBB" }
+        return v
+    }
+
     private fun parseTheme(o: JsonObject): A2uiTheme {
         val backdrop = o.strOrNull("backdrop")?.lowercase() ?: "aurora"
         require(backdrop in A2uiCatalog.BACKDROPS) { "theme.backdrop must be one of ${A2uiCatalog.BACKDROPS.joinToString()}" }
-        val accent = o.strOrNull("accent").orEmpty().uppercase()
-        require(accent.isEmpty() || hexRx.matches(accent)) { "theme.accent must be \"\" or #RRGGBB" }
+        val accent = parseOptionalHex(o, "accent")
+        val bgColor = parseOptionalHex(o, "bgColor")
+        val surfaceColor = parseOptionalHex(o, "surfaceColor")
+        val textColor = parseOptionalHex(o, "textColor")
+        val secondaryTextColor = parseOptionalHex(o, "secondaryTextColor")
+        val themeMode = o.strOrNull("themeMode")?.lowercase() ?: "auto"
+        require(themeMode in A2uiCatalog.THEME_MODES) { "theme.themeMode must be auto, dark or light" }
+        val wallpaperMode = o.strOrNull("wallpaperMode")?.lowercase() ?: "none"
+        require(wallpaperMode in setOf("none", "custom")) { "theme.wallpaperMode must be none or custom" }
+        val wallpaperDim = ((o["wallpaperDim"] as? JsonPrimitive)?.intOrNull ?: 32).coerceIn(0, 80)
+        val wallpaperPalette = (o["wallpaperPalette"] as? JsonPrimitive)?.booleanOrNull ?: true
         val surface = o.strOrNull("surfaceStyle")?.lowercase() ?: "glass"
         require(surface in A2uiCatalog.SURFACES) { "theme.surfaceStyle must be one of ${A2uiCatalog.SURFACES.joinToString()}" }
         val density = o.strOrNull("density")?.lowercase() ?: "balanced"
@@ -275,7 +332,13 @@ object A2uiCodec {
         val trueBlack = (o["trueBlack"] as? JsonPrimitive)?.booleanOrNull ?: (backdrop == "oled")
         val fontScale = ((o["fontScale"] as? JsonPrimitive)?.doubleOrNull?.toFloat() ?: 1f).coerceIn(0.85f, 1.2f)
         val radius = ((o["cornerRadius"] as? JsonPrimitive)?.intOrNull ?: 22).coerceIn(8, 32)
-        return A2uiTheme(backdrop, accent, trueBlack, surface, density, fontScale, radius)
+        return A2uiTheme(
+            backdrop = backdrop, accent = accent, trueBlack = trueBlack, surfaceStyle = surface,
+            density = density, fontScale = fontScale, cornerRadius = radius,
+            bgColor = bgColor, surfaceColor = surfaceColor, textColor = textColor,
+            secondaryTextColor = secondaryTextColor, themeMode = themeMode,
+            wallpaperMode = wallpaperMode, wallpaperDim = wallpaperDim, wallpaperPalette = wallpaperPalette,
+        )
     }
 
     private fun collectComponents(arr: JsonArray, out: MutableMap<String, A2uiComponent>) {

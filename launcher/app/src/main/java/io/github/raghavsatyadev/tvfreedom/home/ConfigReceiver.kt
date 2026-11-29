@@ -59,7 +59,8 @@ class ConfigReceiver : BroadcastReceiver() {
                 "&" + Config.CONTINUE_WATCHING + "=" + (if (Config.continueWatching(ctx)) "1" else "") +
                 Look.report(ctx) +
                 "&logo=" + LogoProvider.file(ctx).length() +
-                "&a2ui=" + LogoProvider.a2uiFile(ctx).length()
+                "&a2ui=" + LogoProvider.a2uiFile(ctx).length() +
+                "&wallpaper=" + LogoProvider.wallpaperFile(ctx).length()
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
     }

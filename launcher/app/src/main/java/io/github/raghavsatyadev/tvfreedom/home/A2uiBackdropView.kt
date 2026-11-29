@@ -3,18 +3,20 @@ package io.github.raghavsatyadev.tvfreedom.home
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.view.View
 
 /**
- * Ultra-lightweight dynamic atmospheric backdrop for A2UI TV surfaces.
- * Draws smooth radial/linear gradient shaders directly on the window canvas:
- * ZERO offscreen bitmaps, ZERO LAYER_TYPE_HARDWARE allocations, ~0 KB extra RAM.
+ * Ultra-lightweight dynamic backdrop + custom wallpaper renderer for A2UI TV surfaces.
+ * Draws either a 1280x720 RGB_565 wallpaper (~1.8 MB RAM) with adaptive light/dark readability scrim,
+ * a custom solid/tinted background color, or procedural radial/linear gradient shaders (~0 KB extra RAM).
  */
 class A2uiBackdropView(ctx: Context) : View(ctx) {
 
@@ -24,11 +26,20 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private var topColor = 0xFF151825.toInt()
     private var primaryGlow = 0xFF6750A4.toInt()
     private var secondaryGlow = 0xFF384B7A.toInt()
+    private var customBgColor = 0
+    private var isLight = false
+    private var scrimColor = 0
+    private var scrimAlpha = 0
+    private var wallpaper: Bitmap? = null
 
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val orb1Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val orb2Paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val wpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val scrimPaint = Paint()
+    private val wpMatrix = Matrix()
     private val argb = ArgbEvaluator()
     private var animator: ValueAnimator? = null
     private var shadersDirty = true
@@ -37,28 +48,58 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun configure(backdropStyle: String, oledBlack: Boolean, palette: Palette) {
+    fun configure(backdropStyle: String, oledBlack: Boolean, colors: A2uiColors, wp: A2uiWallpaperInfo) {
         style = backdropStyle
         trueBlack = oledBlack || backdropStyle == "oled"
-        applyImmediate(palette)
+        wallpaper = if (colors.hasWallpaper) wp.bitmap else null
+        applyImmediate(colors)
     }
 
-    fun applyImmediate(p: Palette) {
+    fun applyImmediate(c: A2uiColors) {
         animator?.cancel()
-        baseColor = if (trueBlack) Color.BLACK else blend(Color.BLACK, p.surface, 0.72f)
-        topColor = if (trueBlack) Color.BLACK else blend(Color.BLACK, p.surfaceBright, 0.85f)
-        primaryGlow = p.primary
-        secondaryGlow = p.primaryContainer
+        isLight = c.isLight
+        customBgColor = c.customBgColor
+        scrimColor = c.scrimColor
+        scrimAlpha = c.scrimAlpha
+        val p = c.palette
+        baseColor = when {
+            trueBlack -> Color.BLACK
+            customBgColor != 0 -> customBgColor
+            isLight -> blend(0xFFF3F5FA.toInt(), c.accent, 0.08f)
+            else -> blend(Color.BLACK, p.surface, 0.72f)
+        }
+        topColor = when {
+            trueBlack -> Color.BLACK
+            customBgColor != 0 -> blend(customBgColor, c.accent, 0.14f)
+            isLight -> blend(0xFFFFFFFF.toInt(), c.accent, 0.12f)
+            else -> blend(Color.BLACK, p.surfaceBright, 0.85f)
+        }
+        primaryGlow = c.accent
+        secondaryGlow = c.accentContainer
         shadersDirty = true
         invalidate()
     }
 
-    fun transitionTo(p: Palette) {
-        if (trueBlack) return
-        val targetBase = blend(Color.BLACK, p.surface, 0.72f)
-        val targetTop = blend(Color.BLACK, p.surfaceBright, 0.85f)
-        val targetPrimary = p.primary
-        val targetSecondary = p.primaryContainer
+    fun transitionTo(c: A2uiColors) {
+        if (trueBlack || wallpaper != null) {
+            applyImmediate(c)
+            return
+        }
+        isLight = c.isLight
+        customBgColor = c.customBgColor
+        val p = c.palette
+        val targetBase = when {
+            customBgColor != 0 -> customBgColor
+            isLight -> blend(0xFFF3F5FA.toInt(), c.accent, 0.08f)
+            else -> blend(Color.BLACK, p.surface, 0.72f)
+        }
+        val targetTop = when {
+            customBgColor != 0 -> blend(customBgColor, c.accent, 0.14f)
+            isLight -> blend(0xFFFFFFFF.toInt(), c.accent, 0.12f)
+            else -> blend(Color.BLACK, p.surfaceBright, 0.85f)
+        }
+        val targetPrimary = c.accent
+        val targetSecondary = c.accentContainer
         if (targetPrimary == primaryGlow && targetBase == baseColor) return
 
         val fromBase = baseColor
@@ -95,6 +136,34 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private fun rebuildShaders(w: Float, h: Float) {
         shadersDirty = false
         if (w <= 0f || h <= 0f) return
+
+        val bmp = wallpaper
+        if (bmp != null && !bmp.isRecycled) {
+            // Center-crop matrix
+            val scale = maxOf(w / bmp.width, h / bmp.height)
+            val dx = (w - bmp.width * scale) * 0.5f
+            val dy = (h - bmp.height * scale) * 0.5f
+            wpMatrix.reset()
+            wpMatrix.setScale(scale, scale)
+            wpMatrix.postTranslate(dx, dy)
+            scrimPaint.color = withAlpha(scrimColor, scrimAlpha)
+            // Soft readability edge scrims (top bar + bottom dock)
+            val edgeBase = if (isLight) 0x00FFFFFF else 0x00000000
+            val edgePeak = if (isLight) 0x4C else 0x7A
+            topScrimPaint.shader = LinearGradient(
+                0f, 0f, 0f, h * 0.28f,
+                intArrayOf(withAlpha(edgeBase, edgePeak), withAlpha(edgeBase, 0)),
+                null, Shader.TileMode.CLAMP,
+            )
+            vignettePaint.shader = LinearGradient(
+                0f, h * 0.56f, 0f, h,
+                intArrayOf(withAlpha(edgeBase, 0), withAlpha(edgeBase, edgePeak)),
+                null, Shader.TileMode.CLAMP,
+            )
+            return
+        }
+
+        topScrimPaint.shader = null
         if (trueBlack) {
             basePaint.shader = null
             basePaint.color = Color.BLACK
@@ -105,114 +174,79 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         }
 
         val maxDim = maxOf(w, h)
+        val deepEnd = if (customBgColor != 0) blend(customBgColor, if (isLight) Color.WHITE else Color.BLACK, 0.16f)
+        else if (isLight) 0xFFEAEFF7.toInt() else 0xFF06070A.toInt()
+
         when (style) {
             "horizon" -> {
                 basePaint.shader = LinearGradient(
                     0f, 0f, 0f, h,
-                    intArrayOf(withAlpha(secondaryGlow, 0xCC), baseColor, 0xFF06070A.toInt()),
-                    floatArrayOf(0f, 0.56f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x66 else 0xCC), baseColor, deepEnd),
+                    floatArrayOf(0f, 0.56f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb1Paint.shader = RadialGradient(
                     w * 0.50f, -h * 0.12f, maxDim * 0.62f,
-                    intArrayOf(withAlpha(primaryGlow, 0x58), withAlpha(primaryGlow, 0x16), 0),
-                    floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x36 else 0x58), withAlpha(primaryGlow, 0x10), 0),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = null
             }
             "spotlight" -> {
-                basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, h,
-                    intArrayOf(topColor, 0xFF07080D.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(topColor, deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.34f, h * 0.28f, maxDim * 0.55f,
-                    intArrayOf(withAlpha(primaryGlow, 0x56), withAlpha(secondaryGlow, 0x24), 0),
-                    floatArrayOf(0f, 0.48f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x36 else 0x56), withAlpha(secondaryGlow, 0x1E), 0),
+                    floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
                     w * 0.85f, h * 0.85f, maxDim * 0.42f,
-                    intArrayOf(withAlpha(secondaryGlow, 0x36), 0),
-                    null,
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(secondaryGlow, 0x2E), 0), null, Shader.TileMode.CLAMP,
                 )
             }
             "mesh" -> {
-                basePaint.shader = LinearGradient(
-                    0f, 0f, w, h,
-                    intArrayOf(topColor, baseColor, 0xFF08090E.toInt()),
-                    floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(topColor, baseColor, deepEnd), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.16f, h * 0.20f, maxDim * 0.52f,
-                    intArrayOf(withAlpha(primaryGlow, 0x4E), withAlpha(primaryGlow, 0x12), 0),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x30 else 0x4E), withAlpha(primaryGlow, 0x10), 0),
+                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
                     w * 0.84f, h * 0.68f, maxDim * 0.54f,
-                    intArrayOf(withAlpha(secondaryGlow, 0x56), withAlpha(secondaryGlow, 0x10), 0),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x30 else 0x56), withAlpha(secondaryGlow, 0x0E), 0),
+                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
             }
             "cinema" -> {
-                basePaint.shader = LinearGradient(
-                    0f, 0f, 0f, h,
-                    intArrayOf(0xFF0B0C11.toInt(), 0xFF050608.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(topColor, deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.5f, h * 0.45f, maxDim * 0.60f,
-                    intArrayOf(withAlpha(secondaryGlow, 0x4C), withAlpha(primaryGlow, 0x18), 0),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x2A else 0x4C), withAlpha(primaryGlow, 0x14), 0),
+                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = null
             }
             "minimal" -> {
-                basePaint.shader = LinearGradient(
-                    0f, 0f, w, h,
-                    intArrayOf(blend(0xFF0C0D12.toInt(), secondaryGlow, 0.22f), 0xFF08090D.toInt()),
-                    null,
-                    Shader.TileMode.CLAMP,
-                )
+                val start = if (customBgColor != 0) customBgColor else blend(baseColor, secondaryGlow, 0.14f)
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(start, deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = null
                 orb2Paint.shader = null
             }
-            else -> { // "aurora" — dual atmospheric pools with velvet depth
-                basePaint.shader = LinearGradient(
-                    0f, 0f, w, h,
-                    intArrayOf(topColor, baseColor, 0xFF07080C.toInt()),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
+            else -> { // "aurora"
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(topColor, baseColor, deepEnd), floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.80f, h * 0.14f, maxDim * 0.56f,
-                    intArrayOf(withAlpha(primaryGlow, 0x5C), withAlpha(secondaryGlow, 0x26), 0),
-                    floatArrayOf(0f, 0.46f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x34 else 0x5C), withAlpha(secondaryGlow, 0x20), 0),
+                    floatArrayOf(0f, 0.46f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
                     w * 0.14f, h * 0.88f, maxDim * 0.48f,
-                    intArrayOf(withAlpha(secondaryGlow, 0x4C), withAlpha(primaryGlow, 0x12), 0),
-                    floatArrayOf(0f, 0.52f, 1f),
-                    Shader.TileMode.CLAMP,
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x2C else 0x4C), withAlpha(primaryGlow, 0x10), 0),
+                    floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
             }
         }
-        // Subtle bottom cinema grounding scrim so dock/labels always pop cleanly.
-        vignettePaint.shader = LinearGradient(
-            0f, h * 0.62f, 0f, h,
-            intArrayOf(0x00000000, 0x52000000),
-            null,
-            Shader.TileMode.CLAMP,
+        vignettePaint.shader = if (isLight) null else LinearGradient(
+            0f, h * 0.62f, 0f, h, intArrayOf(0x00000000, 0x48000000), null, Shader.TileMode.CLAMP,
         )
     }
 
@@ -221,6 +255,14 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         if (shadersDirty) rebuildShaders(w, h)
+        val bmp = wallpaper
+        if (bmp != null && !bmp.isRecycled) {
+            canvas.drawBitmap(bmp, wpMatrix, wpPaint)
+            if (scrimAlpha > 0) canvas.drawRect(0f, 0f, w, h, scrimPaint)
+            if (topScrimPaint.shader != null) canvas.drawRect(0f, 0f, w, h * 0.28f, topScrimPaint)
+            if (vignettePaint.shader != null) canvas.drawRect(0f, h * 0.56f, w, h, vignettePaint)
+            return
+        }
         canvas.drawRect(0f, 0f, w, h, basePaint)
         if (orb1Paint.shader != null) canvas.drawRect(0f, 0f, w, h, orb1Paint)
         if (orb2Paint.shader != null) canvas.drawRect(0f, 0f, w, h, orb2Paint)

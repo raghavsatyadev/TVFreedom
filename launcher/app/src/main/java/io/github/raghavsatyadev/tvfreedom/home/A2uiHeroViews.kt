@@ -31,6 +31,8 @@ class A2uiClockHeroView(
     private var ticker: Flex.Clock? = null
     private var analog: AnalogFace? = null
     private var accentBar: View? = null
+    private val primaryTexts = ArrayList<TextView>()
+    private val mutedTexts = ArrayList<TextView>()
 
     init {
         orientation = VERTICAL
@@ -56,6 +58,7 @@ class A2uiClockHeroView(
                 includeFontPadding = true
                 Flex.use(this, Flex.MEDIUM)
             }
+            mutedTexts.add(g)
             addView(g, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4f) })
         }
 
@@ -95,6 +98,8 @@ class A2uiClockHeroView(
                         includeFontPadding = true
                         Flex.use(this, Flex.REGULAR)
                     }
+                    primaryTexts.add(day)
+                    mutedTexts.add(date)
                     col.addView(day)
                     col.addView(date)
                     row.addView(col)
@@ -117,6 +122,7 @@ class A2uiClockHeroView(
                     gravity = grav
                 }
                 ticker = Flex.Clock(clk, stacked = true, weightOverride = Flex.SEMIBOLD)
+                primaryTexts.add(clk)
                 addView(clk, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 val bar = View(ctx).apply { setBackgroundColor(0xFF9FB8FF.toInt()) }
                 accentBar = bar
@@ -144,6 +150,7 @@ class A2uiClockHeroView(
                     maxLines = 1
                 }
                 ticker = Flex.Clock(clk, stacked = false, weightOverride = Flex.LIGHT)
+                primaryTexts.add(clk)
                 row.addView(clk, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 if (node.bool("showAmPm", true)) {
                     val ampm = TextClock(ctx).apply {
@@ -155,6 +162,7 @@ class A2uiClockHeroView(
                         includeFontPadding = true
                         Flex.use(this, Flex.MEDIUM)
                     }
+                    mutedTexts.add(ampm)
                     row.addView(ampm, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                         marginStart = dp(8f); bottomMargin = dp(baseSp * 0.14f)
                     })
@@ -175,12 +183,15 @@ class A2uiClockHeroView(
             includeFontPadding = true
             Flex.use(this, Flex.REGULAR)
         }
+        mutedTexts.add(dt)
         addView(dt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2f) })
     }
 
-    fun setPalette(p: Palette) {
-        analog?.setAccent(p.primary)
-        accentBar?.setBackgroundColor(p.primary)
+    fun setColors(c: A2uiColors) {
+        analog?.setColors(c)
+        accentBar?.setBackgroundColor(c.accent)
+        primaryTexts.forEach { it.setTextColor(c.onBg) }
+        mutedTexts.forEach { it.setTextColor(c.onBgMuted) }
     }
 
     fun start() { ticker?.start() }
@@ -290,8 +301,10 @@ class A2uiFocusSpotlightView(
         }
     }
 
-    fun setPalette(p: Palette) {
-        barBg.setColor(p.primary)
+    fun setColors(c: A2uiColors) {
+        barBg.setColor(c.accent)
+        titleView.setTextColor(c.onBg)
+        subView.setTextColor(c.onBgMuted)
     }
 
     private fun dp(v: Float): Int = (v * density).roundToInt()

@@ -44,13 +44,16 @@ class A2uiStatusBarView(
     private val handler = Handler(Looper.getMainLooper())
     private val greetingView = TextView(act)
     private var clockView: TextView? = null
+    private var ampmView: TextClock? = null
+    private var dateView: TextClock? = null
+    private var dateDivider: View? = null
     private var clockTicker: Flex.Clock? = null
     private var wifiBtn: TextView? = null
     private val pillViews = ArrayList<TextView>()
     private val pillBgs = ArrayList<GradientDrawable>()
     private val pillStyle = node.str("pillStyle", "glass").lowercase()
     private val customLabel = spec.resolveString(node, "label", spec.dataModel.optString("customLabel", "")).trim()
-    private var palette = Palette.of(Palette.DEFAULT_SEED)
+    private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
 
     private val netCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { handler.post { updateWifi() } }
@@ -128,6 +131,7 @@ class A2uiStatusBarView(
                     includeFontPadding = true
                     Flex.use(this, Flex.MEDIUM)
                 }
+                ampmView = ampm
                 metaRow.addView(ampm, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                     marginStart = dp(5f); bottomMargin = dp(6f)
                 })
@@ -135,6 +139,7 @@ class A2uiStatusBarView(
             if (showDate) {
                 if (showClock) {
                     val div = View(act).apply { setBackgroundColor(0x33FFFFFF) }
+                    dateDivider = div
                     metaRow.addView(div, LayoutParams(dp(1f), dp(18f)).apply {
                         marginStart = dp(12f); marginEnd = dp(12f); bottomMargin = dp(8f)
                     })
@@ -150,6 +155,7 @@ class A2uiStatusBarView(
                     includeFontPadding = true
                     Flex.use(this, Flex.REGULAR)
                 }
+                dateView = dt
                 metaRow.addView(dt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                     bottomMargin = dp(6f)
                 })
@@ -172,7 +178,8 @@ class A2uiStatusBarView(
         val iconsOnly = pillStyle == "icon"
         for (p in pills) {
             val btn = makePill(p, iconsOnly, fs) ?: continue
-            pillRow.addView(btn, LayoutParams(LayoutParams.WRAP_CONTENT, dp(42f)).apply {
+            val w = if (iconsOnly) dp(42f) else LayoutParams.WRAP_CONTENT
+            pillRow.addView(btn, LayoutParams(w, dp(42f)).apply {
                 marginStart = dp(8f)
             })
         }
@@ -187,7 +194,6 @@ class A2uiStatusBarView(
         val (idRes, iconRes, labelRes) = when (kind.lowercase()) {
             "inputs" -> Triple(R.id.btnInputs, R.drawable.ic_input, R.string.inputs)
             "wifi" -> Triple(R.id.btnWifi, R.drawable.ic_wifi, R.string.wifi)
-            "bluetooth" -> Triple(R.id.btnBluetooth, R.drawable.ic_bluetooth, R.string.bluetooth)
             "settings" -> Triple(R.id.btnSettings, R.drawable.ic_settings, R.string.settings)
             "apps" -> Triple(View.generateViewId(), R.drawable.ic_add, R.string.add_app)
             else -> return null
@@ -207,7 +213,7 @@ class A2uiStatusBarView(
             background = bg
             setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
             compoundDrawablePadding = if (iconsOnly) 0 else dp(7f)
-            val hp = if (iconsOnly) dp(12f) else dp(15f)
+            val hp = if (iconsOnly) dp(10f) else dp(15f)
             setPadding(hp, dp(4f), hp, dp(4f))
             Flex.use(this, Flex.MEDIUM)
         }
@@ -216,10 +222,6 @@ class A2uiStatusBarView(
             "wifi" -> {
                 wifiBtn = tv
                 tv.setOnClickListener { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-            }
-            "bluetooth" -> tv.setOnClickListener {
-                val bt = Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-                open(if (bt.resolveActivity(act.packageManager) != null) bt else Intent(Settings.ACTION_SETTINGS))
             }
             "settings" -> tv.setOnClickListener { open(Intent(Settings.ACTION_SETTINGS)) }
             "apps" -> tv.setOnClickListener { onAllApps() }
@@ -232,8 +234,13 @@ class A2uiStatusBarView(
         return tv
     }
 
-    fun setPalette(p: Palette) {
-        palette = p
+    fun setColors(c: A2uiColors) {
+        colors = c
+        greetingView.setTextColor(c.onBgMuted)
+        clockView?.setTextColor(c.onBg)
+        ampmView?.setTextColor(c.onBgMuted)
+        dateView?.setTextColor(c.onBgMuted)
+        dateDivider?.setBackgroundColor(c.divider)
         for (i in pillViews.indices) stylePill(i, pillViews[i].isFocused, animate = false)
     }
 
@@ -241,17 +248,22 @@ class A2uiStatusBarView(
         val tv = pillViews[idx]
         val bg = pillBgs[idx]
         val fill = when {
-            focused -> palette.primary
-            pillStyle == "minimal" -> 0x00000000
-            pillStyle == "tonal" -> A2uiBackdropView.withAlpha(palette.containerHigh, 0xD8)
-            else -> 0x24FFFFFF // glass
+            focused -> colors.pillFocusedFill
+            pillStyle == "minimal" -> if (colors.hasWallpaper) colors.pillFill else 0x00000000
+            pillStyle == "tonal" -> A2uiBackdropView.withAlpha(colors.accentContainer, 0xD8)
+            else -> colors.pillFill
         }
         val stroke = when {
             focused -> 0
-            pillStyle == "minimal" -> 0x26FFFFFF
-            else -> 0x28FFFFFF
+            pillStyle == "minimal" -> colors.border
+            else -> colors.pillStroke
         }
-        val ink = if (focused) palette.onPrimary else 0xEBFFFFFF.toInt()
+        val ink = when {
+            focused -> colors.pillFocusedInk
+            pillStyle == "tonal" -> colors.onAccentContainer
+            pillStyle == "minimal" && !colors.hasWallpaper -> colors.onBg
+            else -> colors.pillInk
+        }
         bg.setColor(fill)
         bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
         bg.cornerRadius = dp(if (focused) 14f else 21f).toFloat()

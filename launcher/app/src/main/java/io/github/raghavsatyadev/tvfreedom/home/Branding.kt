@@ -18,45 +18,6 @@ object Branding {
 
     private const val WIDE = 1.6f
 
-    /** Show the logo in [square] or [wide] by its shape (a wide one takes the [greeting]'s line), and the colour. */
-    fun apply(ctx: Context, root: View, square: ImageView, wide: ImageView, greeting: View) {
-        root.setBackgroundColor(Config.brandColor(ctx))
-        val b = load(LogoProvider.file(ctx))
-        val isWide = b != null && isWide(b)
-        show(ctx, square, if (!isWide) b else null, 200)
-        show(ctx, wide, if (isWide) b else null, 480)
-        greeting.visibility = if (isWide) View.GONE else View.VISIBLE
-    }
-
-    /**
-     * Keep the clock clear of the buttons: a logo beside the clock, or a long Wi-Fi name on its button, can make them
-     * meet. Then the date (and its divider) steps aside; it comes back when there is room again.
-     */
-    fun fitTopBar(left: View, buttons: View, date: View, divider: View) {
-        date.visibility = View.VISIBLE
-        divider.visibility = View.VISIBLE
-        val fit = View.OnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val gap = (16 * v.resources.displayMetrics.density).toInt()
-            val shown = date.visibility == View.VISIBLE
-            val need = left.right + if (shown) 0 else date.width + divider.width + 2 * gap
-            val fits = need + gap <= buttons.left
-            if (fits != shown && (fits || left.right + gap > buttons.left)) {
-                val vis = if (fits) View.VISIBLE else View.GONE
-                left.post {
-                    date.visibility = vis
-                    divider.visibility = vis
-                }
-            }
-        }
-        (left.getTag(R.id.leftBlock) as? View.OnLayoutChangeListener)?.let { old ->
-            left.removeOnLayoutChangeListener(old)
-            buttons.removeOnLayoutChangeListener(old)
-        }
-        left.setTag(R.id.leftBlock, fit)
-        left.addOnLayoutChangeListener(fit)
-        buttons.addOnLayoutChangeListener(fit)
-    }
-
     /** The screensaver's logo above its clock: a square one taller, a wide one lower and longer; hidden without one. */
     fun applyDream(ctx: Context, view: ImageView) {
         val b = load(LogoProvider.file(ctx))

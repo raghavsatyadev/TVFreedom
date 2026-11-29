@@ -67,6 +67,10 @@ class AppOps(private val tv: Tv) {
         }.sortedWith(compareBy<TvApp> { !it.isUser }.thenBy { it.label.lowercase() })
     }
 
+    /** Read real localized labels and 48x48 PNG icons from the TV via the transient helper DEX (deleted immediately). */
+    suspend fun readLabelsAndIcons(helperDex: ByteArray): Map<String, Pair<String, ByteArray?>> =
+        runLabelHelper(helperDex)
+
     /** Push helper DEX to /data/local/tmp, run LabelsMain once, and ALWAYS delete the helper file afterwards. */
     private suspend fun runLabelHelper(dex: ByteArray): Map<String, Pair<String, ByteArray?>> {
         val remote = "/data/local/tmp/tvf-labels.dex"

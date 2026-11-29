@@ -12,13 +12,11 @@ import java.util.Calendar
 import java.util.Date
 
 /**
- * Lightweight variable-font manager using Google Sans Flex (OFL, assets/fonts).
- * Pre-builds at most 4 static weights once per process so Android's native Minikin/Skia cache
- * never leaks SkTypeface copies during animations (fixes 100 MB native heap growth on low-RAM TVs).
+ * Ultra-lightweight font manager using our 56 KB Outfit font (res/font/outfit.ttf) + static weight cache.
+ * Zero 3.9 MB bundled font bloat and zero per-frame SkTypeface allocations on low-RAM Android TVs.
  */
 object Flex {
 
-    private const val FONT = "fonts/GoogleSansFlex.ttf"
     private const val TICK_MS = 15_000L
     private val cache = SparseArray<Typeface>(4)
     private var initialized = false
@@ -43,13 +41,21 @@ object Flex {
         if (!initialized) {
             initialized = true
             val app = ctx.applicationContext
+            val base = try {
+                app.resources.getFont(R.font.outfit)
+            } catch (_: Exception) {
+                Typeface.SANS_SERIF
+            }
             for (target in intArrayOf(LIGHT, REGULAR, MEDIUM, SEMIBOLD)) {
-                val tf = try {
-                    Typeface.Builder(app.assets, FONT)
-                        .setFontVariationSettings("'wght' $target, 'opsz' 36")
-                        .build()
-                } catch (_: RuntimeException) {
-                    Typeface.create("sans-serif", if (target >= SEMIBOLD) Typeface.BOLD else Typeface.NORMAL)
+                val tf = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    Typeface.create(base, target, false)
+                } else {
+                    when (target) {
+                        LIGHT -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+                        MEDIUM -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        SEMIBOLD -> Typeface.create(base, Typeface.BOLD)
+                        else -> base
+                    }
                 }
                 cache.put(target, tf)
             }

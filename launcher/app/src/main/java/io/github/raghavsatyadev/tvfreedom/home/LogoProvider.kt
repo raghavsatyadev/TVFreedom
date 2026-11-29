@@ -12,6 +12,7 @@ import java.io.File
  * Transfers files from the TVFreedom phone app over adb (`android.permission.DUMP`):
  * - `content://io.github.raghavsatyadev.tvfreedom.home.logo/logo` -> company logo PNG
  * - `content://io.github.raghavsatyadev.tvfreedom.home.logo/a2ui` -> A2UI v1.0 surface JSON
+ * - `content://io.github.raghavsatyadev.tvfreedom.home.logo/wallpaper` -> custom background wallpaper JPEG
  */
 class LogoProvider : ContentProvider() {
 
@@ -34,23 +35,33 @@ class LogoProvider : ContentProvider() {
         uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?,
     ): Cursor? = null
 
-    override fun getType(uri: Uri): String =
-        if (uri.lastPathSegment == PATH_A2UI) "application/json" else "image/png"
+    override fun getType(uri: Uri): String = when (uri.lastPathSegment) {
+        PATH_A2UI -> "application/json"
+        PATH_WALLPAPER -> "image/jpeg"
+        else -> "image/png"
+    }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?): Int = 0
 
-    private fun targetFile(ctx: Context, uri: Uri): File =
-        if (uri.lastPathSegment == PATH_A2UI) a2uiFile(ctx) else file(ctx)
+    private fun targetFile(ctx: Context, uri: Uri): File = when (uri.lastPathSegment) {
+        PATH_A2UI -> a2uiFile(ctx)
+        PATH_WALLPAPER -> wallpaperFile(ctx)
+        else -> file(ctx)
+    }
 
     companion object {
         const val FILE = "logo.png"
         const val A2UI_FILE = "a2ui.json"
+        const val WALLPAPER_FILE = "wallpaper.jpg"
         const val PATH_A2UI = "a2ui"
+        const val PATH_WALLPAPER = "wallpaper"
 
         fun file(ctx: Context): File = File(ctx.filesDir, FILE)
 
         fun a2uiFile(ctx: Context): File = File(ctx.filesDir, A2UI_FILE)
+
+        fun wallpaperFile(ctx: Context): File = File(ctx.filesDir, WALLPAPER_FILE)
     }
 }

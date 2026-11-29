@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import androidx.lifecycle.viewModelScope
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.design.A2uiCodec
 import io.github.raghavsatyadev.tvfreedom.design.A2uiDocument
@@ -11,8 +12,13 @@ import io.github.raghavsatyadev.tvfreedom.flow.DesignFlow
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 import io.github.raghavsatyadev.tvfreedom.store.Take
 import io.github.raghavsatyadev.tvfreedom.store.stampNow
+import io.github.raghavsatyadev.tvfreedom.tv.AppOps
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.look
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // The designs & A2UI customizer screen actions.
 
@@ -24,21 +30,47 @@ private fun TvFreedomViewModel.setDesigns(f: DesignsUi.() -> DesignsUi) = update
 fun TvFreedomViewModel.aiWritesDesigns() =
     settings.ai == Settings.Ai.TERMUX || settings.ai == Settings.Ai.CLAUDE && settings.claudeKey.isNotBlank()
 
-/** Read the TV's apps, active A2UI surface, and saved presets. Changes nothing on the TV. */
+/** Read the TV's apps, real labels/icons, active A2UI surface, and saved presets. Changes nothing on the TV. */
 fun TvFreedomViewModel.openDesigns() = job("Reading the TV's apps") {
     val t = tv ?: return@job
     val info = state.info ?: return@job
     val savedPresets = storage.designs.presets()
+    val savedWp = storage.designs.readWallpaper()
+    val wpInfo = savedWp?.let {
+        runCatching { A2uiColorResolver.analyzeWallpaper(brand.images.samplePixels(it, 64)) }.getOrNull()
+    }
+    val keepListView = state.designs.listView
+    val knownLabels = mutableMapOf<String, String>().apply {
+        putAll(state.designs.appLabels)
+        state.apps.apps.forEach { if (it.label.isNotBlank()) put(it.pkg, it.label) }
+        state.savedTv?.id?.let { id ->
+            storage.tvCache.loadApps(id)?.apps?.forEach { if (it.label.isNotBlank() && it.pkg !in this) put(it.pkg, it.label) }
+        }
+    }
+    val knownIcons = mutableMapOf<String, ByteArray>().apply {
+        putAll(state.designs.appIcons)
+        state.apps.apps.forEach { a -> a.iconPng?.let { put(a.pkg, it) } }
+    }
     update {
         copy(
             screen = Screen.DESIGNS,
-            designs = DesignsUi(takes = storage.designs.takes(info), presets = savedPresets),
+            designs = DesignsUi(
+                appLabels = knownLabels.toMap(),
+                appIcons = knownIcons.toMap(),
+                wallpaperBytes = savedWp,
+                wallpaperSwatches = wpInfo?.swatches.orEmpty(),
+                wallpaperLight = wpInfo?.isLight ?: false,
+                listView = keepListView,
+                takes = storage.designs.takes(info),
+                presets = savedPresets,
+            ),
         )
     }
     val home = HomeOps(t)
     val apps = home.tvApps().filter { it != HomeOps.LAUNCHER }
     val config = runCatching { home.config() }.getOrNull()
     val favourites = config?.favourites.orEmpty()
+    val ordered = (favourites.filter { it in apps } + apps).distinct()
     val liveA2ui = runCatching { home.readA2ui() }.getOrNull()?.let { A2uiCodec.parse(it).getOrNull() }
     val now = config?.look()
     val matched = when {
@@ -57,14 +89,47 @@ fun TvFreedomViewModel.openDesigns() = job("Reading the TV's apps") {
     }
     setDesigns {
         copy(
-            apps = (favourites.filter { it in apps } + apps).distinct(),
+            apps = ordered,
             columns = config?.columns ?: columns,
             picked = matched ?: Looks.DEFAULT,
         )
     }
+    if (ordered.isNotEmpty() && ordered.take(12).any { it !in knownIcons }) {
+        viewModelScope.launch {
+            val meta = withContext(Dispatchers.IO) {
+                val dex = storage.helperDex() ?: return@withContext emptyMap()
+                runCatching { AppOps(t).readLabelsAndIcons(dex) }.getOrDefault(emptyMap())
+            }
+            if (meta.isNotEmpty()) {
+                val want = ordered.toSet()
+                val labels = knownLabels.toMutableMap()
+                val icons = knownIcons.toMutableMap()
+                meta.forEach { (pkg, pair) ->
+                    if (pkg in want) {
+                        if (pair.first.isNotBlank()) labels[pkg] = pair.first
+                        pair.second?.let { icons[pkg] = it }
+                    }
+                }
+                setDesigns { copy(appLabels = labels, appIcons = icons) }
+            }
+        }
+    }
 }
 
 fun TvFreedomViewModel.pickDesign(d: Design) = setDesigns { copy(picked = d) }
+
+fun TvFreedomViewModel.setDesignsListView(listView: Boolean) = setDesigns { copy(listView = listView) }
+
+/** Open the full-screen zoomable + horizontal/landscape preview screen for [d]. */
+fun TvFreedomViewModel.openFullPreview(d: Design) {
+    update {
+        copy(
+            screen = Screen.DESIGN_PREVIEW,
+            notice = "",
+            designs = designs.copy(picked = d),
+        )
+    }
+}
 
 /** Open the interactive A2UI Customizer Studio for [d]. */
 fun TvFreedomViewModel.openCustomizer(d: Design) {
@@ -104,19 +169,82 @@ fun TvFreedomViewModel.deleteCustomPreset(name: String) {
     setDesigns { copy(presets = storage.designs.presets()) }
 }
 
-/** Send the picked design's full A2UI v1.0 surface to the TV. */
+/** Import a user-picked wallpaper photo, shrink cleanly to 1280px JPEG, extract WCAG luminance + palette swatches. */
+fun TvFreedomViewModel.pickWallpaper(raw: ByteArray) {
+    viewModelScope.launch {
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                val jpg = brand.images.shrinkToJpeg(raw, maxWidth = 1280, quality = 84)
+                storage.designs.saveWallpaper(jpg)
+                val analysis = A2uiColorResolver.analyzeWallpaper(brand.images.samplePixels(jpg, 64))
+                jpg to analysis
+            }
+        }
+        result.onSuccess { (jpg, analysis) ->
+            setDesigns {
+                val applyWp: (Design) -> Design = { d ->
+                    val doc = A2uiEditor.updateTheme(d.a2ui) {
+                        copy(
+                            backdrop = "wallpaper",
+                            wallpaperMode = "custom",
+                            wallpaperPalette = true,
+                            trueBlack = false,
+                            accent = "",
+                        )
+                    }
+                    d.copy(a2ui = doc, look = doc.toLegacyLook())
+                }
+                copy(
+                    wallpaperBytes = jpg,
+                    wallpaperSwatches = analysis.swatches,
+                    wallpaperLight = analysis.isLight,
+                    draft = draft?.let(applyWp),
+                    picked = picked?.let(applyWp),
+                )
+            }
+        }.onFailure {
+            tell("Could not load wallpaper: ${it.message}")
+        }
+    }
+}
+
+fun TvFreedomViewModel.clearWallpaper() {
+    viewModelScope.launch(Dispatchers.IO) { storage.designs.clearWallpaper() }
+    setDesigns {
+        val dropWp: (Design) -> Design = { d ->
+            val doc = A2uiEditor.updateTheme(d.a2ui) {
+                copy(
+                    wallpaperMode = "none",
+                    backdrop = if (backdrop == "wallpaper") "aurora" else backdrop,
+                )
+            }
+            d.copy(a2ui = doc, look = doc.toLegacyLook())
+        }
+        copy(
+            wallpaperBytes = null,
+            wallpaperSwatches = emptyList(),
+            wallpaperLight = false,
+            draft = draft?.let(dropWp),
+            picked = picked?.let(dropWp),
+        )
+    }
+}
+
+/** Send the picked design's full A2UI v1.0 surface (and optional wallpaper) to the TV. */
 fun TvFreedomViewModel.sendDesign() = job("Sending A2UI home screen to TV") {
     val d = state.designs.picked ?: return@job
+    val wp = state.designs.wallpaperBytes
     put("The TV did not take the A2UI design:") { home, info ->
-        flow().send(home, info, Take(d.name, stampNow(), A2uiCodec.toJson(d.a2ui)))
+        flow().send(home, info, Take(d.name, stampNow(), A2uiCodec.toJson(d.a2ui)), wp)
     }
 }
 
 /** Send the actively customized A2UI draft from the Studio straight to the TV and return to Designs with screenshot. */
 fun TvFreedomViewModel.sendDraftDesign() = job("Sending customized A2UI home screen to TV") {
     val d = state.designs.draft ?: state.designs.picked ?: return@job
+    val wp = state.designs.wallpaperBytes
     val ok = put("The TV did not take the A2UI design:") { home, info ->
-        flow().send(home, info, Take(d.name, stampNow(), A2uiCodec.toJson(d.a2ui)))
+        flow().send(home, info, Take(d.name, stampNow(), A2uiCodec.toJson(d.a2ui)), wp)
     }
     if (ok) update { copy(screen = Screen.DESIGNS) }
 }

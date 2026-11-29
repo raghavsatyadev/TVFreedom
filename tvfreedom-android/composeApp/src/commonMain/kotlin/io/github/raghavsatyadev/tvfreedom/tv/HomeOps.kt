@@ -31,6 +31,8 @@ data class LauncherConfig(
     val logoBytes: Long = 0,
     /** Size in bytes of the active A2UI v1.0 surface JSON on the TV (0: none). */
     val a2uiBytes: Long = 0,
+    /** Size in bytes of the custom background wallpaper on the TV (0: none). */
+    val wallpaperBytes: Long = 0,
 )
 
 /**
@@ -119,6 +121,11 @@ class HomeOps(private val tv: Tv) {
         return raw.takeIf { it.startsWith("{") || it.startsWith("[") }
     }
 
+    /** Push a custom wallpaper JPEG to the launcher (v26+), or delete it with null. */
+    suspend fun setWallpaper(jpg: ByteArray?): String =
+        if (jpg == null) tv.sh("content delete --uri $WALLPAPER_URI").trim()
+        else tv.exec("head -c ${jpg.size} | content write --uri $WALLPAPER_URI", jpg, 90_000).decodeToString().trim()
+
     /**
      * Let the launcher see which app plays media (its Now Playing card) by enabling its notification listener, which
      * reads no notifications. `cmd notification allow_listener` where the TV has it, else the secure setting.
@@ -176,6 +183,7 @@ class HomeOps(private val tv: Tv) {
         const val LISTENERS = "enabled_notification_listeners"
         const val LOGO_URI = "content://$LAUNCHER.logo/logo"
         const val A2UI_URI = "content://$LAUNCHER.logo/a2ui"
+        const val WALLPAPER_URI = "content://$LAUNCHER.logo/wallpaper"
         /**
          * Wi-Fi name on the home screen (needs location; Android 12+ wants coarse with fine), holidays on the screensaver, and the
          * Watch Next list for Continue watching (only read while that is on).
@@ -225,6 +233,7 @@ fun Parse.launcherConfig(out: String): LauncherConfig? {
         background = v["background"].orEmpty(),
         logoBytes = v["logo"]?.toLongOrNull() ?: 0,
         a2uiBytes = v["a2ui"]?.toLongOrNull() ?: 0,
+        wallpaperBytes = v["wallpaper"]?.toLongOrNull() ?: 0,
     )
 }
 

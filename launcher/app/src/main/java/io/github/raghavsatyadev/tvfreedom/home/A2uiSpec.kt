@@ -12,6 +12,14 @@ import org.json.JSONObject
 data class A2uiThemeSpec(
     val backdrop: String = "aurora",
     val accentColor: Int = 0,
+    val bgColor: Int = 0,
+    val surfaceColor: Int = 0,
+    val textColor: Int = 0,
+    val secondaryTextColor: Int = 0,
+    val themeMode: String = "auto",        // auto | dark | light
+    val wallpaperMode: String = "none",    // none | custom
+    val wallpaperDim: Int = 32,            // 0..80
+    val wallpaperPalette: Boolean = true,
     val trueBlack: Boolean = false,
     val surfaceStyle: String = "glass",
     val density: String = "balanced",
@@ -182,11 +190,23 @@ data class A2uiSurfaceSpec(
             return A2uiSurfaceSpec(surfaceId, catalogId, theme, rootId, components, dataModel)
         }
 
+        private fun parseHex(raw: String): Int {
+            val s = raw.trim()
+            return if (s.matches(Regex("^#[0-9A-Fa-f]{6}$"))) 0xFF000000.toInt() or Color.parseColor(s) else 0
+        }
+
         private fun parseTheme(t: JSONObject): A2uiThemeSpec {
-            val accentStr = t.optString("accent", "").trim()
-            val accent = if (accentStr.matches(Regex("^#[0-9A-Fa-f]{6}$"))) {
-                0xFF000000.toInt() or Color.parseColor(accentStr)
-            } else 0
+            val accent = parseHex(t.optString("accent", ""))
+            val bgColor = parseHex(t.optString("bgColor", ""))
+            val surfaceColor = parseHex(t.optString("surfaceColor", ""))
+            val textColor = parseHex(t.optString("textColor", ""))
+            val secondaryTextColor = parseHex(t.optString("secondaryTextColor", ""))
+            val themeMode = t.optString("themeMode", "auto").trim().lowercase()
+                .takeIf { it in setOf("auto", "dark", "light") } ?: "auto"
+            val wallpaperMode = t.optString("wallpaperMode", "none").trim().lowercase()
+                .takeIf { it in setOf("none", "custom") } ?: "none"
+            val wallpaperDim = t.optInt("wallpaperDim", 32).coerceIn(0, 80)
+            val wallpaperPalette = t.optBoolean("wallpaperPalette", true)
             val backdrop = t.optString("backdrop", "aurora").trim().lowercase()
                 .takeIf { it in BACKDROPS } ?: "aurora"
             val surface = t.optString("surfaceStyle", "glass").trim().lowercase()
@@ -196,7 +216,23 @@ data class A2uiSurfaceSpec(
             val trueBlack = t.optBoolean("trueBlack", backdrop == "oled")
             val fontScale = t.optDouble("fontScale", 1.0).toFloat().coerceIn(0.85f, 1.2f)
             val radius = t.optInt("cornerRadius", 22).coerceIn(8, 32)
-            return A2uiThemeSpec(backdrop, accent, trueBlack, surface, density, fontScale, radius)
+            return A2uiThemeSpec(
+                backdrop = backdrop,
+                accentColor = accent,
+                bgColor = bgColor,
+                surfaceColor = surfaceColor,
+                textColor = textColor,
+                secondaryTextColor = secondaryTextColor,
+                themeMode = themeMode,
+                wallpaperMode = wallpaperMode,
+                wallpaperDim = wallpaperDim,
+                wallpaperPalette = wallpaperPalette,
+                trueBlack = trueBlack,
+                surfaceStyle = surface,
+                density = density,
+                fontScale = fontScale,
+                cornerRadius = radius,
+            )
         }
 
         private fun collectComponents(arr: JSONArray, out: MutableMap<String, A2uiNode>) {
@@ -320,14 +356,14 @@ data class A2uiSurfaceSpec(
             return A2uiSurfaceSpec(
                 surfaceId = "tv-home",
                 catalogId = CATALOG_V1,
-                theme = A2uiThemeSpec(backdrop, accent, trueBlack, "glass", "balanced", 1f, 22),
+                theme = A2uiThemeSpec(backdrop = backdrop, accentColor = accent, trueBlack = trueBlack),
                 rootId = "root",
                 components = comps,
                 dataModel = JSONObject().put("title", "Aurora Glass"),
             )
         }
 
-        private val BACKDROPS = setOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled")
+        private val BACKDROPS = setOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled", "wallpaper")
         private val SURFACES = setOf("glass", "elevated", "outline", "flat")
         private val DENSITIES = setOf("airy", "balanced", "compact")
     }

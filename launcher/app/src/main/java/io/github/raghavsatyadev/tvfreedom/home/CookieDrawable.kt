@@ -96,10 +96,13 @@ class CookieDrawable(color: Int, lobes: Int, depth: Float) : Drawable() {
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
-    private companion object {
-        const val STEPS = 240
+    companion object {
+        private const val STEPS = 240
+        val LOBES = intArrayOf(9, 12, 4, 8, 14, 10, 6, 7, 4, 4)
+        val DEPTHS = floatArrayOf(0.08f, 0.06f, 0.26f, 0.16f, 0.05f, 0.11f, 0.12f, 0.10f, 0.16f, -0.085f)
+        const val SQUARE = 9
 
-        fun wave(a: Double, lobes: Int, sharp: Float): Float {
+        private fun wave(a: Double, lobes: Int, sharp: Float): Float {
             val c = cos(lobes * a).toFloat()
             return if (sharp == 1f) c else c.sign * abs(c).pow(sharp)
         }

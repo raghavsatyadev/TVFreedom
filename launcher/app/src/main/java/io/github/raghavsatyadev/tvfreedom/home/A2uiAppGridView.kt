@@ -50,7 +50,7 @@ class A2uiAppGridView(
     private val dockBg = GradientDrawable()
     private val hintText = TextView(act)
     private var adapter: TileAdapter
-    private var palette = Palette.of(Palette.DEFAULT_SEED)
+    private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
     private var tileCfg: A2uiTileConfig
 
     var topFocusTargetId: Int = View.NO_ID
@@ -166,45 +166,44 @@ class A2uiAppGridView(
             }
             dockStyle == "pill" -> {
                 dockBg.cornerRadius = dp(48f).toFloat()
-                dockBg.setColor(surfaceFill(0xB8))
-                dockBg.setStroke(dp(1f), 0x26FFFFFF)
+                dockBg.setColor(colors.dockFill)
+                dockBg.setStroke(dp(1f), colors.dockBorder)
                 dockTray.background = dockBg
                 dockTray.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
             }
             dockStyle == "edge" -> {
                 dockBg.cornerRadius = r
                 dockBg.setColor(0x00000000)
-                dockBg.setStroke(dp(1.2f), 0x30FFFFFF)
+                dockBg.setStroke(dp(1.2f), colors.dockBorder)
                 dockTray.background = dockBg
                 dockTray.setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
             }
             else -> { // "floating" glass tray
                 dockBg.cornerRadius = r
-                dockBg.setColor(surfaceFill(0xA6))
-                dockBg.setStroke(dp(1f), 0x22FFFFFF)
+                dockBg.setColor(colors.dockFill)
+                dockBg.setStroke(dp(1f), colors.dockBorder)
                 dockTray.background = dockBg
                 dockTray.setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
             }
         }
     }
 
-    private fun surfaceFill(alpha: Int): Int {
-        if (spec.theme.trueBlack) return A2uiBackdropView.withAlpha(0xFF101116.toInt(), alpha)
-        val base = when (spec.theme.surfaceStyle) {
-            "elevated" -> palette.container
-            "outline", "flat" -> 0xFF101218.toInt()
-            else -> A2uiBackdropView.blend(0xFF11131B.toInt(), palette.container, 0.45f)
+    fun setColors(c: A2uiColors) {
+        colors = c
+        hintText.setTextColor(c.onBgMuted)
+        if (mode == "dock") {
+            when (dockStyle) {
+                "none" -> {}
+                "edge" -> dockBg.setStroke(dp(1.2f), c.dockBorder)
+                else -> {
+                    dockBg.setColor(c.dockFill)
+                    dockBg.setStroke(dp(1f), c.dockBorder)
+                }
+            }
         }
-        return A2uiBackdropView.withAlpha(base, alpha)
-    }
-
-    fun setPalette(p: Palette) {
-        palette = p
-        if (mode == "dock" && dockStyle != "none" && dockStyle != "edge") {
-            dockBg.setColor(surfaceFill(if (dockStyle == "pill") 0xB8 else 0xA6))
-        }
+        val tileColors = if (mode == "dock" && dockStyle != "none" && dockStyle != "edge") c else c.copy(onSurface = c.onBg)
         for (i in 0 until recycler.childCount) {
-            (recycler.getChildAt(i) as? A2uiTileView)?.setPalette(p)
+            (recycler.getChildAt(i) as? A2uiTileView)?.setColors(tileColors)
         }
     }
 
@@ -277,7 +276,8 @@ class A2uiAppGridView(
 
         override fun onBindViewHolder(holder: TileHolder, position: Int) {
             val item = items[position]
-            holder.tile.bind(item, palette)
+            val tileColors = if (mode == "dock" && dockStyle != "none" && dockStyle != "edge") colors else colors.copy(onSurface = colors.onBg)
+            holder.tile.bind(item, tileColors)
             holder.tile.card.setOnClickListener {
                 if (item.isAdd) onAddFavourite(it) else apps.launch(item)
             }

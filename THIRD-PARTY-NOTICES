@@ -2,7 +2,7 @@ TVFreedom ships lists/community.lst (built by scripts/community_lists.py) and li
 
 ------------------------------------------------------------------------------
 Clean Your TV - https://github.com/Gathin23/cleanyourtv
-Used: examples/*/debloat.txt at commit 9071ec8d2f41826778f6b4c7f5f42dadc22f5b22
+Used: examples/*/debloat.txt at commits 9071ec8d2f41826778f6b4c7f5f42dadc22f5b22 (lists/community.lst) and c8568fd4e41bbf9504ca1763273d8a218d657a83 (lists/extended.lst)
 
 MIT License
 

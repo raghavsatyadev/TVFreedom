@@ -74,6 +74,18 @@ class DesignStore(private val fs: FileSystem, private val dir: Path) {
         writePresets(presets().filterNot { it.name.equals(name, ignoreCase = true) })
     }
 
+    /** Custom wallpaper JPEG kept on the host phone app and sent to the TV when a wallpaper design is applied. */
+    fun saveWallpaper(jpg: ByteArray) = fs.writeBytes(wallpaperFile(), jpg)
+
+    fun readWallpaper(): ByteArray? = runCatching {
+        val f = wallpaperFile()
+        if (fs.isFile(f)) fs.readBytes(f) else null
+    }.getOrNull()
+
+    fun clearWallpaper() {
+        runCatching { fs.delete(wallpaperFile()) }
+    }
+
     private fun write(info: TvInfo, list: List<Take>) = fs.writeText(file(info), buildJsonArray {
         list.forEach { t -> add(buildJsonObject { put("name", t.name); put("stamp", t.stamp); put("json", t.json) }) }
     }.toString())
@@ -93,6 +105,8 @@ class DesignStore(private val fs: FileSystem, private val dir: Path) {
         dir / "${ListFiles.slug(info.model)}-${ListFiles.slug(info.serial.ifEmpty { "noserial" })}.json"
 
     private fun presetsFile() = dir / "a2ui-presets.json"
+
+    private fun wallpaperFile() = dir / "a2ui-wallpaper.jpg"
 
     private fun JsonObject.str(k: String) = this[k]?.jsonPrimitive?.content.orEmpty()
 

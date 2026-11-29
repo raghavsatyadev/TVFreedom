@@ -110,6 +110,20 @@ private object AndroidImages : Images {
         return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
+    override fun shrinkToJpeg(bytes: ByteArray, maxWidth: Int, quality: Int): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "that file is not an image this phone can read" }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxWidth) sample *= 2
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: error("could not read the image")
+        val scale = maxWidth.toFloat() / maxOf(decoded.width, decoded.height)
+        val bitmap = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1),
+            (decoded.height * scale).toInt().coerceAtLeast(1), true) else decoded
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(60, 95), it) }.toByteArray()
+    }
+
     override fun samplePixels(bytes: ByteArray, maxSamples: Int): IntArray {
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return IntArray(0)
         val step = maxOf(1, maxOf(b.width, b.height) / maxSamples)

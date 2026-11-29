@@ -1,10 +1,24 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEvent
 
 /**
  * The screen back leads to from [screen], or null where back leaves the app.
@@ -16,6 +30,7 @@ internal fun backTarget(screen: Screen, hasTv: Boolean, onboarded: Boolean): Scr
     Screen.CHANGELOG -> Screen.SETTINGS
     Screen.TV -> Screen.CONNECT
     Screen.HOME -> Screen.PLAN
+    Screen.DESIGN_PREVIEW, Screen.CUSTOMIZE_DESIGN -> Screen.DESIGNS
     else -> if (hasTv) Screen.TV else Screen.CONNECT
 }
 
@@ -31,15 +46,59 @@ internal fun backStackFor(current: Screen, busy: Boolean, hasTv: Boolean, onboar
     return stack
 }
 
-/** Shows the view model's screen with Navigation 3, so system back gets predictive-back previews. */
+/** Shows the view model's screen with Navigation 3 and full edge-aware predictive-back motion. */
 @Composable
 fun TvFreedomNav(vm: TvFreedomViewModel) {
     val s = vm.state
-    val stack = backStackFor(s.screen, s.busy, s.info != null, vm.settings.onboarded)
+    val hasTv = s.info != null
+    val onboarded = vm.settings.onboarded
+    val desired = remember(s.screen, s.busy, hasTv, onboarded) {
+        backStackFor(s.screen, s.busy, hasTv, onboarded)
+    }
+    val backStack = remember { mutableStateListOf<Screen>().apply { addAll(desired) } }
+    if (backStack.size != desired.size || backStack.indices.any { backStack[it] != desired[it] }) {
+        backStack.clear()
+        backStack.addAll(desired)
+    }
     NavDisplay(
-        backStack = stack,
-        onBack = { if (s.screen == Screen.TV) vm.disconnect() else stack.getOrNull(stack.size - 2)?.let(vm::go) },
-        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+        backStack = backStack,
+        onBack = {
+            if (s.screen == Screen.TV) vm.disconnect()
+            else backStack.getOrNull(backStack.size - 2)?.let(vm::go)
+        },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        transitionSpec = {
+            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
+                fadeIn(tween(200))) togetherWith
+                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeOut(tween(180)))
+        },
+        popTransitionSpec = {
+            (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 8 } +
+                fadeIn(tween(180))) togetherWith
+                (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } +
+                    fadeOut(tween(180)))
+        },
+        predictivePopTransitionSpec = { swipeEdge ->
+            val fromRight = swipeEdge == NavigationEvent.EDGE_RIGHT
+            val pivotX = if (fromRight) 0.25f else 0.75f
+            val slideSign = if (fromRight) -1 else 1
+            val enter = scaleIn(
+                animationSpec = tween(260, easing = LinearEasing),
+                initialScale = 0.94f,
+            ) + slideInHorizontally(tween(260, easing = LinearEasing)) { -slideSign * (it / 12) } +
+                fadeIn(tween(260, easing = LinearEasing), initialAlpha = 0.75f)
+            val exit = scaleOut(
+                animationSpec = tween(260, easing = LinearEasing),
+                targetScale = 0.88f,
+                transformOrigin = TransformOrigin(pivotX, 0.5f),
+            ) + slideOutHorizontally(tween(260, easing = LinearEasing)) { slideSign * (it / 8) } +
+                fadeOut(tween(260, easing = LinearEasing), targetAlpha = 0f)
+            enter togetherWith exit
+        },
         entryProvider = entryProvider {
             entry<Screen> { screen ->
                 when (screen) {
@@ -52,6 +111,7 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     Screen.SETTINGS -> SettingsScreen(vm)
                     Screen.HOME -> HomeScreen(vm)
                     Screen.DESIGNS -> DesignsScreen(vm)
+                    Screen.DESIGN_PREVIEW -> A2uiFullPreviewScreen(vm)
                     Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
                     Screen.MONITOR -> MonitorScreen(vm)
                     Screen.APPS -> AppsScreen(vm)

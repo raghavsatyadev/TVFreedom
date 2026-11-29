@@ -16,7 +16,7 @@ import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import okio.Path
 
-enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, CUSTOMIZE_DESIGN, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
+enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, DESIGN_PREVIEW, CUSTOMIZE_DESIGN, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
 
 /** How a run ended, for the result screen: free RAM in MB before and after, and the TV's screen after the restart. */
 data class Outcome(
@@ -100,6 +100,12 @@ data class UiState(
  */
 data class DesignsUi(
     val apps: List<String> = emptyList(),
+    val appLabels: Map<String, String> = emptyMap(),
+    val appIcons: Map<String, ByteArray> = emptyMap(),
+    val wallpaperBytes: ByteArray? = null,
+    val wallpaperSwatches: List<String> = emptyList(),
+    val wallpaperLight: Boolean = false,
+    val listView: Boolean = true,
     val columns: Int = 5,
     val ai: Design? = null,
     val presets: List<Design> = emptyList(),
@@ -109,4 +115,6 @@ data class DesignsUi(
     val shot: ByteArray? = null,
 ) {
     val choices: List<Design> get() = listOfNotNull(ai) + Looks.ALL
+    val allDesigns: List<Design> get() = listOfNotNull(ai) + presets + Looks.ALL
+    val wallpaperSeed: String get() = wallpaperSwatches.firstOrNull().orEmpty()
 }

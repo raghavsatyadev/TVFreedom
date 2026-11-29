@@ -66,7 +66,7 @@ class Storage(
         return out.sortedByKey()
     }
 
-    /** The Clean Your TV community lists (131 models) plus extended MIT device lists (330+ total), read once. */
+    /** The Clean Your TV community lists (131 base + 391 extended = 522 models), read once. */
     val community: Community? by lazy {
         runCatching {
             val base = asset("lists/community.lst")

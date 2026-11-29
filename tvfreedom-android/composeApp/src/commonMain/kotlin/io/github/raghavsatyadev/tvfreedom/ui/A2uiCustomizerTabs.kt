@@ -201,68 +201,6 @@ internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
 }
 
 @Composable
-internal fun StyleTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
-    var hexInput by remember(doc.theme.accent) { mutableStateOf(doc.theme.accent) }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ChipSection("Dynamic backdrop", A2uiCatalog.BACKDROPS, doc.theme.backdrop) { b ->
-            onChange(A2uiEditor.updateTheme(doc) { copy(backdrop = b, trueBlack = b == "oled") })
-        }
-        ToggleGroup("Display") {
-            ToggleRow("OLED pure black canvas", doc.theme.trueBlack) { tb ->
-                onChange(A2uiEditor.updateTheme(doc) { copy(trueBlack = tb, backdrop = if (tb) "oled" else if (backdrop == "oled") "aurora" else backdrop) })
-            }
-        }
-        Text("Accent color", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            A2uiCatalog.ACCENT_SWATCHES.forEach { (hex, name) ->
-                val selected = doc.theme.accent.equals(hex, ignoreCase = true)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable {
-                        hexInput = hex
-                        onChange(A2uiEditor.updateTheme(doc) { copy(accent = hex) })
-                    }.padding(4.dp),
-                ) {
-                    val dotColor = if (hex.isEmpty()) MaterialTheme.colorScheme.primary else parse(hex)
-                    Box(
-                        Modifier.size(34.dp).clip(CircleShape).background(dotColor)
-                            .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.White.copy(alpha = 0.25f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (selected) Icon(Icons.Done, name, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(16.dp))
-                    }
-                    Text(name, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-        OutlinedTextField(
-            value = hexInput,
-            onValueChange = { v ->
-                hexInput = v
-                val clean = v.trim().uppercase()
-                if (clean.isEmpty() || Regex("^#[0-9A-F]{6}$").matches(clean)) {
-                    onChange(A2uiEditor.updateTheme(doc) { copy(accent = clean) })
-                }
-            },
-            label = { Text("Custom hex accent (empty = dynamic)") },
-            placeholder = { Text("#7CA8F0") },
-            singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        ChipSection("Card surface", A2uiCatalog.SURFACES, doc.theme.surfaceStyle) { s ->
-            onChange(A2uiEditor.updateTheme(doc) { copy(surfaceStyle = s) })
-        }
-        SliderRow("Corner radius", doc.theme.cornerRadius.toFloat(), 8f..32f, steps = 5, label = "${doc.theme.cornerRadius} dp") { v ->
-            onChange(A2uiEditor.updateTheme(doc) { copy(cornerRadius = v.roundToInt()) })
-        }
-        SliderRow("Typography scale", doc.theme.fontScale, 0.85f..1.20f, steps = 6, label = "${(doc.theme.fontScale * 100).roundToInt()}%") { v ->
-            onChange(A2uiEditor.updateTheme(doc) { copy(fontScale = (v * 20f).roundToInt() / 20f) })
-        }
-    }
-}
-
-@Composable
 internal fun AiJsonTab(
     doc: A2uiDocument,
     aiReady: Boolean,

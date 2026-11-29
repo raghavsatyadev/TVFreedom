@@ -45,8 +45,8 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         return home
     }
 
-    /** Send [take]'s A2UI surface to the TV and store it in history for Undo. */
-    suspend fun send(home: HomeOps, info: TvInfo, take: Take): String {
+    /** Send [take]'s A2UI surface (and optional custom wallpaper) to the TV and store it in history for Undo. */
+    suspend fun send(home: HomeOps, info: TvInfo, take: Take, wallpaper: ByteArray? = null): String {
         val doc = take.a2ui ?: return "this is not a valid A2UI design"
         val now = home.config() ?: return NO_ANSWER
         val beforeDoc = home.readA2ui()?.let { A2uiCodec.parse(it).getOrNull() }
@@ -55,7 +55,7 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         if (storage.designs.takes(info).lastOrNull()?.json != beforeJson) {
             storage.designs.add(info, Take(BEFORE, stampNow(), beforeJson))
         }
-        val r = put(home, doc, now.columns)
+        val r = put(home, doc, now.columns, wallpaper)
         if (r == OK) storage.designs.add(info, take)
         return r
     }
@@ -64,14 +64,23 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
     suspend fun undo(home: HomeOps, info: TvInfo): String {
         val back = storage.designs.undo(info)?.a2ui ?: return "there is no look to go back to"
         val now = home.config() ?: return NO_ANSWER
-        return put(home, back, now.columns)
+        val wp = if (back.theme.wallpaperMode == "custom") storage.designs.readWallpaper() else null
+        return put(home, back, now.columns, wp)
     }
 
-    private suspend fun put(home: HomeOps, doc: A2uiDocument, columns: Int): String {
+    private suspend fun put(home: HomeOps, doc: A2uiDocument, columns: Int, wallpaper: ByteArray?): String {
         val ver = home.launcherVersion() ?: 0L
         val legacy = doc.toLegacyLook()
         val got = home.look(legacy, columns) ?: return NO_ANSWER
         if (ver >= A2UI) {
+            if (doc.theme.wallpaperMode == "custom" && wallpaper != null && wallpaper.isNotEmpty()) {
+                val wpErr = home.setWallpaper(wallpaper)
+                if (wpErr.isNotEmpty() && "error" in wpErr.lowercase()) {
+                    log("wallpaper upload error: $wpErr")
+                }
+            } else {
+                runCatching { home.setWallpaper(null) }
+            }
             val json = A2uiCodec.toJson(doc)
             val err = home.setA2ui(json)
             if (err.isNotEmpty() && "error" in err.lowercase()) {
@@ -138,8 +147,8 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
         /** Launcher versionCode supporting legacy looks (2.19). */
         const val LOOKS = 21L
 
-        /** Launcher versionCode supporting full A2UI v1.0 surfaces (2.31: Liquid Glass + no BT pill). */
-        const val A2UI = 24L
+        /** Launcher versionCode supporting full A2UI v1.0 surfaces + wallpapers + adaptive colors (2.33). */
+        const val A2UI = 26L
 
         const val NO_HOME = "the TVFreedom home screen isn't on this TV yet. Set up the TV first; it puts the home screen on"
         private const val NO_ANSWER = "the home screen on the TV did not answer"

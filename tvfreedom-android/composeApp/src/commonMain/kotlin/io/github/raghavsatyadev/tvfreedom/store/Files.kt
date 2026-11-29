@@ -25,9 +25,10 @@ fun interface Net {
     suspend fun get(url: String): ByteArray
 }
 
-/** Image work the platform does: shrink a picked image to PNG, and sample its pixels as ARGB. */
+/** Image work the platform does: shrink a picked image to PNG/JPEG, and sample its pixels as ARGB. */
 interface Images {
     fun shrinkToPng(bytes: ByteArray, maxSide: Int): ByteArray
+    fun shrinkToJpeg(bytes: ByteArray, maxWidth: Int = 1280, quality: Int = 84): ByteArray = shrinkToPng(bytes, maxWidth)
     fun samplePixels(bytes: ByteArray, maxSamples: Int): IntArray
 }
 

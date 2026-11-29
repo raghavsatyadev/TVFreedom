@@ -32,20 +32,20 @@ class A2uiAllAppsDrawer(
 ) {
     private val density = act.resources.displayMetrics.density
     private var overlay: FrameLayout? = null
-    private var palette = Palette.of(Palette.DEFAULT_SEED)
+    private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
 
     val isOpen: Boolean get() = overlay != null
 
-    fun setPalette(p: Palette) {
-        palette = p
-        GlassMenu.palette = p
+    fun setColors(c: A2uiColors) {
+        colors = c
+        GlassMenu.palette = c.palette
     }
 
     fun open(columns: Int = 5) {
         if (overlay != null) return
         val cols = columns.coerceIn(4, 6)
         val sc = FrameLayout(act).apply {
-            setBackgroundColor(0xF6090A10.toInt())
+            setBackgroundColor(if (colors.isLight) 0xF5F4F6FB.toInt() else 0xF6090A10.toInt())
             alpha = 0f
             isClickable = true
             isFocusable = false
@@ -66,14 +66,14 @@ class A2uiAllAppsDrawer(
         }
         val title = TextView(act).apply {
             text = "All apps (${apps.allApps.size})"
-            setTextColor(Color.WHITE)
+            setTextColor(colors.onBg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f * spec.theme.fontScale)
             includeFontPadding = true
             Flex.use(this, Flex.MEDIUM)
         }
         val hint = TextView(act).apply {
-            text = "Hold OK to pin · Back to return home"
-            setTextColor(0x88FFFFFF.toInt())
+            text = "Hold OK to pin \u00B7 Back to return home"
+            setTextColor(colors.onBgMuted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * spec.theme.fontScale)
             includeFontPadding = true
             Flex.use(this, Flex.REGULAR)
@@ -116,7 +116,7 @@ class A2uiAllAppsDrawer(
             override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
                 val item = items[position]
                 val tile = holder.itemView as A2uiTileView
-                tile.bind(item, palette)
+                tile.bind(item, colors.copy(onSurface = colors.onBg))
                 tile.card.setOnClickListener {
                     close()
                     apps.launch(item)

@@ -43,7 +43,9 @@ class MainActivity : Activity() {
         Look.load(this)
         COLUMNS = Config.columns(this)
         val a2uiFile = LogoProvider.a2uiFile(this)
-        loadedStamp = if (a2uiFile.isFile) a2uiFile.lastModified() else 0L
+        val wpFile = LogoProvider.wallpaperFile(this)
+        loadedStamp = (if (a2uiFile.isFile) a2uiFile.lastModified() else 0L) xor
+            ((if (wpFile.isFile) wpFile.lastModified() else 0L) shl 1)
         val spec = A2uiSurfaceSpec.load(this)
         val liveTvPkg = getString(R.string.live_tv_package).trim()
         renderer = A2uiRenderer(this, root, spec, apps, liveTvPkg, ::open)
@@ -53,9 +55,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         forceOpaque()
-        // If phone updated a2ui.json while launcher was paused, remount smoothly without requiring force-stop.
+        // If phone updated a2ui.json or wallpaper.jpg while launcher was paused, remount smoothly.
         val a2uiFile = LogoProvider.a2uiFile(this)
-        val stamp = if (a2uiFile.isFile) a2uiFile.lastModified() else 0L
+        val wpFile = LogoProvider.wallpaperFile(this)
+        val stamp = (if (a2uiFile.isFile) a2uiFile.lastModified() else 0L) xor
+            ((if (wpFile.isFile) wpFile.lastModified() else 0L) shl 1)
         if (stamp != loadedStamp) mountSurface()
         renderer.onResume()
     }

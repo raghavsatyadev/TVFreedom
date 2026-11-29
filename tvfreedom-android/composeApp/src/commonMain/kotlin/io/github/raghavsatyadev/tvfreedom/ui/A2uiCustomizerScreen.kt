@@ -56,6 +56,11 @@ fun A2uiCustomizerScreen(vm: TvFreedomViewModel) {
     A2uiCustomizerContent(
         design = draft,
         apps = d.apps,
+        appLabels = d.appLabels,
+        appIcons = d.appIcons,
+        wallpaperBytes = d.wallpaperBytes,
+        wallpaperSwatches = d.wallpaperSwatches,
+        wallpaperLight = d.wallpaperLight,
         columns = d.columns,
         busy = s.busy,
         headline = s.headline,
@@ -63,6 +68,8 @@ fun A2uiCustomizerScreen(vm: TvFreedomViewModel) {
         aiReady = vm.aiWritesDesigns(),
         onBack = { vm.go(Screen.DESIGNS) },
         onUpdateDoc = vm::updateDraftA2ui,
+        onPickWallpaper = vm::pickWallpaper,
+        onClearWallpaper = vm::clearWallpaper,
         onSavePreset = vm::saveCustomPreset,
         onAskAiTweak = vm::tweakDraftWithAi,
         onOpenSettings = { vm.go(Screen.SETTINGS) },
@@ -74,6 +81,11 @@ fun A2uiCustomizerScreen(vm: TvFreedomViewModel) {
 fun A2uiCustomizerContent(
     design: Design,
     apps: List<String>,
+    appLabels: Map<String, String> = emptyMap(),
+    appIcons: Map<String, ByteArray> = emptyMap(),
+    wallpaperBytes: ByteArray? = null,
+    wallpaperSwatches: List<String> = emptyList(),
+    wallpaperLight: Boolean = false,
     columns: Int,
     busy: Boolean,
     headline: String,
@@ -81,6 +93,8 @@ fun A2uiCustomizerContent(
     aiReady: Boolean,
     onBack: () -> Unit,
     onUpdateDoc: (A2uiDocument) -> Unit,
+    onPickWallpaper: (ByteArray) -> Unit = {},
+    onClearWallpaper: () -> Unit = {},
     onSavePreset: (String) -> Unit,
     onAskAiTweak: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -141,6 +155,11 @@ fun A2uiCustomizerContent(
                     apps = previewApps,
                     fallbackColumns = columns,
                     focusedIndex = focusedIdx,
+                    appLabels = appLabels,
+                    appIcons = appIcons,
+                    wallpaperBytes = wallpaperBytes,
+                    wallpaperLight = wallpaperLight,
+                    wallpaperSeedHex = wallpaperSwatches.firstOrNull().orEmpty(),
                 )
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -152,13 +171,13 @@ fun A2uiCustomizerContent(
                         FilterChip(
                             selected = idx == focusedIdx,
                             onClick = { focusedIdx = idx },
-                            label = { Text(appName(pkg), maxLines = 1) },
+                            label = { Text(appLabels[pkg]?.takeIf { it.isNotBlank() } ?: appName(pkg), maxLines = 1) },
                         )
                     }
                 }
             }
 
-            val tabs = listOf("Layout", "Header", "Apps", "Colors", "AI & JSON")
+            val tabs = listOf("Layout", "Header", "Apps", "Wallpaper & Colors", "AI & JSON")
             PrimaryScrollableTabRow(selectedTabIndex = tab, edgePadding = 16.dp) {
                 tabs.forEachIndexed { i, title ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
@@ -176,7 +195,15 @@ fun A2uiCustomizerContent(
                     0 -> LayoutTab(design.a2ui, onUpdateDoc)
                     1 -> HeaderTab(design.a2ui, onUpdateDoc)
                     2 -> AppsTab(design.a2ui, onUpdateDoc)
-                    3 -> StyleTab(design.a2ui, onUpdateDoc)
+                    3 -> StyleTab(
+                        doc = design.a2ui,
+                        wallpaperBytes = wallpaperBytes,
+                        wallpaperSwatches = wallpaperSwatches,
+                        wallpaperLight = wallpaperLight,
+                        onPickWallpaper = onPickWallpaper,
+                        onClearWallpaper = onClearWallpaper,
+                        onChange = onUpdateDoc,
+                    )
                     4 -> AiJsonTab(
                         doc = design.a2ui,
                         aiReady = aiReady,

@@ -58,7 +58,7 @@ object Looks {
     /** The default A2UI home screen (Aurora Glass). */
     val DEFAULT = fromTemplate(A2uiTemplates.AURORA_GLASS)
 
-    /** Eight cinema-grade, lightweight A2UI v1.0 home screen templates. */
+    /** All lightweight A2UI v1.0 home screen templates (core + cleanyour.tv-inspired addons). */
     val ALL: List<Design> = A2uiTemplates.ALL.map(::fromTemplate)
 
     fun toJson(l: TvLook): String = buildJsonObject {

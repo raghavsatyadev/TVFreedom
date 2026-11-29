@@ -62,16 +62,16 @@ object Look {
         }
     }
 
-    /** Which of [Tint.LOBES] an app's tile uses. */
+    /** Which of [CookieDrawable.LOBES] an app's tile uses. */
     fun shapeOf(pkg: String): Int = when (shape) {
         "circle" -> 0
-        "square" -> Tint.SQUARE
+        "square" -> CookieDrawable.SQUARE
         "flower" -> 3
-        else -> abs(pkg.hashCode() % Tint.SQUARE)
+        else -> abs(pkg.hashCode() % CookieDrawable.SQUARE)
     }
 
     /** The scallop depth at rest: none for circles. */
-    fun depthOf(k: Int): Float = if (shape == "circle") 0f else Tint.DEPTHS[k]
+    fun depthOf(k: Int): Float = if (shape == "circle") 0f else CookieDrawable.DEPTHS[k]
 
     /** How visible a name is: [rest] for tiles without focus. */
     fun nameAlpha(focused: Boolean, rest: Float): Float = when (names) {

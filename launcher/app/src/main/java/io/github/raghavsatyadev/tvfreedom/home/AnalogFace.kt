@@ -26,6 +26,15 @@ class AnalogFace(ctx: Context) : View(ctx) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    /** Apply dynamic WCAG-safe colors (flips marks/hands cleanly to dark ink on light wallpapers). */
+    fun setColors(c: A2uiColors) {
+        dot.color = c.accent
+        hand.color = c.onBg
+        mark.color = A2uiBackdropView.withAlpha(c.onBg, 0x80)
+        dial.color = A2uiBackdropView.withAlpha(c.onBg, if (c.isLight) 0x10 else 0x14)
+        invalidate()
+    }
+
     /** The accent colour, from the home screen's palette. */
     fun setAccent(color: Int) {
         dot.color = color

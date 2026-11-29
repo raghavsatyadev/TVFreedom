@@ -253,3 +253,40 @@ fun A2uiCustomizerPreview() {
         )
     }
 }
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiFullPreviewPortraitPreview() {
+    val sampleApps = listOf(
+        "com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
+        "com.google.android.youtube.tv", "com.plexapp.android", "com.spotify.tv.android",
+    )
+    val all = io.github.raghavsatyadev.tvfreedom.design.Looks.ALL
+    TvFreedomTheme {
+        A2uiFullPreviewContent(
+            design = all[9],
+            allDesigns = all,
+            apps = sampleApps,
+            columns = 5,
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun A2uiFullPreviewHorizontalPreview() {
+    val sampleApps = listOf(
+        "com.netflix.ninja", "com.amazon.amazonvideo.livingroom",
+        "com.google.android.youtube.tv", "com.plexapp.android", "com.spotify.tv.android",
+    )
+    val all = io.github.raghavsatyadev.tvfreedom.design.Looks.ALL
+    TvFreedomTheme {
+        A2uiFullPreviewContent(
+            design = all[8],
+            allDesigns = all,
+            apps = sampleApps,
+            columns = 5,
+            initialHorizontal = true,
+        )
+    }
+}

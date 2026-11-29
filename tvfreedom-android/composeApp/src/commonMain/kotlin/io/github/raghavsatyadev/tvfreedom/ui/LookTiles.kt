@@ -88,20 +88,20 @@ internal fun Banner(look: TvLook, pkg: String, focused: Boolean, k: Float, modif
 
 /** The "analog" clock: dial, hour marks, hands at 9:41 and a dot in [tint] (AnalogFace on the TV). */
 @Composable
-internal fun Dial(tint: Color, k: Float, modifier: Modifier) = Canvas(modifier) {
+internal fun Dial(tint: Color, k: Float, modifier: Modifier, ink: Color = Color.White) = Canvas(modifier) {
     val r = size.minDimension / 2f
     val c = center
-    drawCircle(Color.White.copy(alpha = 0.08f), r, c)
+    drawCircle(ink.copy(alpha = 0.08f), r, c)
     for (i in 0 until 12) {
         val a = 2 * PI * i / 12
         val long = i % 3 == 0
         val inner = r * (if (long) 0.76f else 0.84f)
         val outer = r * 0.92f
-        drawLine(Color.White.copy(alpha = 0.5f), c + polar(inner, a), c + polar(outer, a),
+        drawLine(ink.copy(alpha = 0.5f), c + polar(inner, a), c + polar(outer, a),
             (if (long) 3f else 1.5f) * k * density, StrokeCap.Round)
     }
-    drawLine(Color.White, c, c + polar(r * 0.5f, 2 * PI * (9 + 41 / 60.0) / 12), 4.5f * k * density, StrokeCap.Round)
-    drawLine(Color.White, c, c + polar(r * 0.74f, 2 * PI * 41 / 60), 3f * k * density, StrokeCap.Round)
+    drawLine(ink, c, c + polar(r * 0.5f, 2 * PI * (9 + 41 / 60.0) / 12), 4.5f * k * density, StrokeCap.Round)
+    drawLine(ink, c, c + polar(r * 0.74f, 2 * PI * 41 / 60), 3f * k * density, StrokeCap.Round)
     drawCircle(tint, 5f * k * density, c)
 }
 
