@@ -44,7 +44,7 @@ class ConfigReceiver : BroadcastReceiver() {
         val STRINGS = arrayOf(
             Favourites.KEY, Config.PLACE, Config.LATITUDE, Config.LONGITUDE, Config.CALENDARS, Config.BRAND_COLOR,
             Config.TRUE_BLACK, Config.CONTINUE_WATCHING, Config.CAST_KEEP_ALIVE, Config.OLED_CARE,
-            Config.DREAM_MODE, Config.ICAL_URL, Look.SHAPE, Look.NAMES, Look.ACCENT,
+            Config.DREAM_MODE, Config.ICAL_URL, Config.OFFLINE_ONLY, Look.SHAPE, Look.NAMES, Look.ACCENT,
             Look.LAYOUT, Look.CLOCK, Look.BACKGROUND,
         )
 

@@ -37,6 +37,7 @@ class QuickPanel(
     private val density = act.resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: FrameLayout? = null
+    private var webBridge: LanWebBridge? = null
     private var sleepMinutes = 0
     private val sleepTick = Runnable {
         sleepMinutes = 0
@@ -149,6 +150,26 @@ class QuickPanel(
             open(Intent("com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME"))
         }
 
+        val bridgeRow = buildRow("Phone Web Bridge (On-Demand)", "Off — click to open local browser & PIN for iOS/guests")
+        val bridgeSub = bridgeRow.getChildAt(1) as TextView
+        bridgeRow.setOnClickListener {
+            val existing = webBridge
+            if (existing != null) {
+                existing.stop()
+                webBridge = null
+                bridgeSub.text = "Off — click to open local browser & PIN for iOS/guests"
+            } else {
+                val b = LanWebBridge(act, open, onLiveSettingChanged)
+                if (b.start()) {
+                    webBridge = b
+                    bridgeSub.text = "Open ${b.url}  \u00B7  PIN: ${b.sessionPin} (closes when panel exits)"
+                } else {
+                    bridgeSub.text = "Could not find local Wi-Fi/Ethernet IPv4 address"
+                }
+            }
+        }
+        list.addView(bridgeRow)
+
         scroll.addView(list)
         panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -163,6 +184,8 @@ class QuickPanel(
     }
 
     fun close(): Boolean {
+        webBridge?.stop()
+        webBridge = null
         val sc = overlay ?: return false
         overlay = null
         sc.animate().alpha(0f).setDuration(140L).withEndAction { root.removeView(sc) }.start()

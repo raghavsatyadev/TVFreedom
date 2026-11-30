@@ -30,6 +30,9 @@ object DreamInfo {
 
     /** "31° · Clear · Your City", or null when it could not be fetched (last good value is kept). */
     fun weather(ctx: Context): String? {
+        // Check optional zero-permission Weather ContentProvider add-on first.
+        AddonContracts.queryWeatherHeadline(ctx)?.let { return it }
+        if (Config.offlineOnly(ctx)) return weather
         val now = System.currentTimeMillis()
         weather?.let { if (now - weatherAt < WEATHER_MAX_AGE_MS) return it }
         val lat = Config.latitude(ctx)

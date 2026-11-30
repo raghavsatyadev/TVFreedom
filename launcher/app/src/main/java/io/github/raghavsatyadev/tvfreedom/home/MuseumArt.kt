@@ -32,6 +32,7 @@ object MuseumArt {
 
     fun nextArtwork(ctx: Context): Artwork? {
         val dir = File(ctx.cacheDir, DIR_NAME).apply { mkdirs() }
+        if (Config.offlineOnly(ctx)) return loadFromCache(dir)
         // Try fetching a fresh CC0 work from Art Institute of Chicago API; fall back to offline cache.
         val fetched = fetchAic(dir)
         if (fetched != null) return fetched

@@ -118,6 +118,20 @@ class TweaksOps(private val tv: Tv) {
         return true to "Chromecast ($pkg) is enabled and awakened. If Cast still stays hidden on Google TV Basic Mode, reboot the TV."
     }
 
+    /** Fix RTC-less budget TVs losing clock after boot by configuring NTP server & 10s timeout. */
+    suspend fun fixNtpClock(): String {
+        val ops = ExtraOps(tv)
+        ops.putSetting("global", "ntp_server", "time.google.com")
+        ops.putSetting("global", "ntp_timeout", "10000")
+        return "NTP clock sync set to time.google.com (10s timeout)."
+    }
+
+    /** Reset HDMI overscan (`wm overscan reset`) for TVs clipping screen edges. */
+    suspend fun resetOverscan(): String {
+        tv.sh("wm overscan reset 2>/dev/null || true")
+        return "HDMI overscan reset to default."
+    }
+
     suspend fun setAnimations(scale: String): String {
         val clean = Parse.settingValue(scale)
         val ops = ExtraOps(tv)

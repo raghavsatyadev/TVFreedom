@@ -74,6 +74,8 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         onSaveScreenshot = vm::saveCapturedScreenshot,
         onFixChromecast = vm::fixBrokenChromecast,
         onSafeRedirect = vm::toggleSafeRedirect,
+        onFixNtp = vm::fixTvNtpClock,
+        onResetOverscan = vm::resetTvOverscan,
     )
 }
 
@@ -100,6 +102,8 @@ fun TweaksContent(
     onSaveScreenshot: () -> Unit = {},
     onFixChromecast: () -> Unit = {},
     onSafeRedirect: (Boolean) -> Unit = {},
+    onFixNtp: () -> Unit = {},
+    onResetOverscan: () -> Unit = {},
 ) {
     val s = state
     val tw = s.tweaks
@@ -256,7 +260,7 @@ fun TweaksContent(
             SegmentedListItem(
                 checked = st.fastAnimations,
                 onCheckedChange = { fast -> onAnimations(if (fast) "0.5" else "1.0") },
-                shapes = seg(0, 4),
+                shapes = seg(0, 6),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Speed, null) },
@@ -268,7 +272,7 @@ fun TweaksContent(
             SegmentedListItem(
                 checked = st.safeRedirectEnabled,
                 onCheckedChange = onSafeRedirect,
-                shapes = seg(1, 4),
+                shapes = seg(1, 6),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
@@ -279,17 +283,37 @@ fun TweaksContent(
         item(key = "perf:cast") {
             SegmentedListItem(
                 onClick = onFixChromecast,
-                shapes = seg(2, 4),
+                shapes = seg(2, 6),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
                 supportingContent = { Text("Re-enables and wakes Chromecast (mediashell) if casting stopped.") },
             ) { Text("Fix broken Chromecast") }
         }
+        item(key = "perf:ntp") {
+            SegmentedListItem(
+                onClick = onFixNtp,
+                shapes = seg(3, 6),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Refresh, null) },
+                supportingContent = { Text("Sets time.google.com + 10s timeout for budget TVs that lose clock on boot.") },
+            ) { Text("Fix TV clock (NTP)") }
+        }
+        item(key = "perf:overscan") {
+            SegmentedListItem(
+                onClick = onResetOverscan,
+                shapes = seg(4, 6),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Tv, null) },
+                supportingContent = { Text("Resets HDMI overscan if edges of the screen are cut off.") },
+            ) { Text("Reset HDMI overscan") }
+        }
         item(key = "perf:cache") {
             SegmentedListItem(
                 onClick = onClearCaches,
-                shapes = seg(3, 4),
+                shapes = seg(5, 6),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Clean, null) },

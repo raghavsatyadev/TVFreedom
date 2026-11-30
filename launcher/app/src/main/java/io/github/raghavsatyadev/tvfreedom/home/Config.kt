@@ -23,6 +23,7 @@ object Config {
     const val OLED_CARE = "oled_care"
     const val DREAM_MODE = "dream_mode"
     const val ICAL_URL = "ical_url"
+    const val OFFLINE_ONLY = "offline_only"
 
     private const val BLACK = 0xFF000000.toInt()
 
@@ -65,6 +66,9 @@ object Config {
 
     /** Optional sign-in-free `.ics` iCal calendar URL for ClockDream events. */
     fun icalUrl(ctx: Context): String = prefs(ctx).getString(ICAL_URL, "").orEmpty().trim()
+
+    /** Strictly offline mode: disables all outbound HTTP calls in ClockDream (uses ContentProvider add-ons or cache). */
+    fun offlineOnly(ctx: Context): Boolean = prefs(ctx).getString(OFFLINE_ONLY, "") == "1"
 
     fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

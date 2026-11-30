@@ -195,3 +195,15 @@ fun TvFreedomViewModel.toggleSafeRedirect(enable: Boolean) = job(if (enable) "En
     setTweaks { copy(state = st) }
     update { copy(notice = msg) }
 }
+
+fun TvFreedomViewModel.fixTvNtpClock() = job("Configuring NTP clock sync") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val msg = withContext(Dispatchers.IO) { TweaksOps(t).fixNtpClock() }
+    update { copy(notice = msg) }
+}
+
+fun TvFreedomViewModel.resetTvOverscan() = job("Resetting HDMI overscan") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val msg = withContext(Dispatchers.IO) { TweaksOps(t).resetOverscan() }
+    update { copy(notice = msg) }
+}
