@@ -12,6 +12,7 @@ import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.tv.ConnectResult
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.Parse
+import io.github.raghavsatyadev.tvfreedom.tv.SafetyGates
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
 import io.github.raghavsatyadev.tvfreedom.tv.TvLink
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
@@ -92,7 +93,16 @@ class Runner(
         storage.writeApplied(runDir, info, phases, applied)
         begin(tv, "Changing ${rows.size} apps")
         val ops = TvOps(tv, tv.address)
-        rows.forEach { r -> log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}") }
+        val capCheck = SafetyGates.checkLastCapabilities(tv, rows.map { it.pkg }.toSet())
+        rows.forEach { r ->
+            val blockedWhy = capCheck.blocked[r.pkg]
+            if (blockedWhy != null) {
+                log("skipped ${r.pkg}: $blockedWhy")
+            } else {
+                SafetyGates.persistentAdwareNote(r.pkg)?.let { log("note ${r.pkg}: $it") }
+                log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}")
+            }
+        }
         return Pending(runDir)
     }
 
@@ -147,9 +157,10 @@ class Runner(
         saveWait(tv)
     }
 
-    /** Android saves package state lazily; a reboot within seconds loses it. */
+    /** Android saves package state lazily; flush buffers and wait so a reboot keeps it. */
     suspend fun saveWait(tv: Tv) {
         begin(tv, "Letting the TV save the changes")
+        SafetyGates.syncDisk(tv)
         log("waiting 30 s so the TV saves its changes")
         delay(30_000)
     }

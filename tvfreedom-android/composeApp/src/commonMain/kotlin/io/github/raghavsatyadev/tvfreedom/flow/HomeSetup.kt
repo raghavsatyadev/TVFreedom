@@ -11,6 +11,8 @@ import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
+import io.github.raghavsatyadev.tvfreedom.tv.SafetyGates
+import io.github.raghavsatyadev.tvfreedom.tv.TvBackupMarker
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
 import io.github.raghavsatyadev.tvfreedom.tv.Undo
 import kotlinx.coroutines.TimeoutCancellationException
@@ -38,6 +40,8 @@ data class HomeDraft(
     val currentHome: String = "",
     /** Current background appop mode for Mi TV+ when installed & enabled on this TV, else null. */
     val miTvPlusBgMode: String? = null,
+    /** True when `setupwraith` owns the active Wi-Fi profile (must stay enabled so Wi-Fi stays connected). */
+    val wifiOwnedBySetupWraith: Boolean = false,
 ) {
     /** Phase 4 has something to do: the launcher is missing or old, not Home yet, or a stock home screen is still on. */
     val launcherDue get() = installed == null || installed < bundled || homeOff.isNotEmpty() ||
@@ -69,9 +73,16 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         val all = ops.packages()
         val off = ops.packages("-d")
         val oldScreensaver = home.screensaver()
+        val wifiOwnedBySetupWraith = SafetyGates.isSetupWraithWifiOwner(tv)
         // Another installed launcher (say Clean Your TV's TVGO) is an old home screen too, even when the list skips it.
-        val homeOff = (fromModel4?.plus(otherLaunchers(ops)) ?: guessHome(ops)).distinctBy { it.pkg }
+        val rawHomeOff = (fromModel4?.plus(otherLaunchers(ops)) ?: guessHome(ops)).distinctBy { it.pkg }
             .filter { it.pkg in all && it.pkg !in off }
+        val homeOff = if (wifiOwnedBySetupWraith) {
+            rawHomeOff.filterNot { it.pkg == Guard.SETUP_WRAITH }
+        } else rawHomeOff
+        if (wifiOwnedBySetupWraith) {
+            log("Wi-Fi is owned by Setup Wizard (${Guard.SETUP_WRAITH}); keeping it enabled so Wi-Fi stays connected")
+        }
         val dreamOff = (fromModel5 ?: guessDream(oldScreensaver)).filter { it.pkg in all && it.pkg !in off }
         val config = reported ?: LauncherConfig(
             favourites = DEFAULT_FAVOURITES.filter { it in apps },
@@ -86,7 +97,8 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         log("would turn off: ${(homeOff + dreamOff).joinToString { it.pkg }.ifEmpty { "nothing" }}; screensaver now $oldScreensaver")
         return HomeDraft(apps, config, homeOff, dreamOff, oldScreensaver, installed, bundled,
             fromLists = fromModel4 != null && fromModel5 != null, reported = reported != null,
-            currentHome = ops.homeActivity(), miTvPlusBgMode = miTvPlusBg)
+            currentHome = ops.homeActivity(), miTvPlusBgMode = miTvPlusBg,
+            wifiOwnedBySetupWraith = wifiOwnedBySetupWraith)
     }
 
     /** Every other app with a HOME screen, when this model has no tested list (core and TV settings stay). */
@@ -132,10 +144,32 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         try {
             ensureLauncher(tv, draft, choice)
             val ops = TvOps(tv, tv.address)
+            SafetyGates.stopHomeHijackers(tv, ops.packages(), log)
+            val (preflightOk, preflightOut) = SafetyGates.preflightHome(tv)
+            if (!preflightOk) {
+                error("TVFreedom Home preflight launch failed ($preflightOut). Kept the stock home screen enabled.")
+            }
+            val marker = TvBackupMarker(
+                previousHome = draft.currentHome,
+                previousScreensaver = draft.oldScreensaver,
+                disabledByTvFreedom = rows.map { it.pkg },
+                buildIncremental = runCatching { ops.getprop("ro.build.version.incremental") }.getOrDefault(""),
+            )
+            log("TV backup marker: ${SafetyGates.writeTvMarker(tv, marker).ifEmpty { "saved" }}")
             runner.begin(tv, "Turning off the old home screen")
-            rows.forEach { r -> log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}") }
+            val capCheck = SafetyGates.checkLastCapabilities(tv, rows.map { it.pkg }.toSet())
+            rows.forEach { r ->
+                val blocked = capCheck.blocked[r.pkg]
+                if (blocked != null) log("skipped ${r.pkg}: $blocked")
+                else log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}")
+            }
             if (rows.isEmpty()) log("the old home screen is already off")
             log("home screen set to TVFreedom: ${HomeOps(tv).setHome("${HomeOps.LAUNCHER}/.MainActivity").ifEmpty { "ok" }}")
+            val (stuckOk, resolvedPkg, focusedPkg) = SafetyGates.verifyHomeSwap(tv, HomeOps.LAUNCHER)
+            log("home swap verify: resolved=$resolvedPkg focused=$focusedPkg")
+            if (!stuckOk) {
+                error("TVFreedom Home did not stick (resolved=$resolvedPkg, focused=$focusedPkg). Restoring stock home screen.")
+            }
             if (choice.stopMiTvPlusBackground && draft.miTvPlusBgMode != null && draft.miTvPlusBgMode != "ignore") {
                 val extra = ExtraOps(tv)
                 val sdk = info.sdk.toIntOrNull() ?: HomeOps(tv).sdk()
@@ -221,9 +255,13 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             if (out.isEmpty() || "VERIFICATION" in out) error(
                 "the TV blocked the home screen (Google Play Protect). Close the message on the TV; nothing was turned off")
             if (!out.contains("Success")) error("the TV did not install the home screen ($out)")
+            runner.begin(tv, "Optimizing home screen startup")
+            log("AOT compile: ${SafetyGates.compileLauncherAot(tv).ifEmpty { "ok" }}")
+            delay(4_000)
         }
         HomeOps.PERMISSIONS.forEach { log("grant $it: ${home.grant(it).ifEmpty { "ok" }}") }
         log("now playing access: ${home.allowMediaListener()}")
+        log("accessibility rebind: ${SafetyGates.rebindTvFreedomAccessibility(tv)}")
 
         runner.begin(tv, "Setting up the home screen")
         val c = choice.config

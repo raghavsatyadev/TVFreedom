@@ -53,7 +53,7 @@ class Favourites(private val ctx: Context) {
     }
 
     private fun save() {
-        prefs().edit().putString(KEY, list.joinToString(",")).apply()
+        prefs().edit().putString(KEY, list.joinToString(",")).commit()
     }
 
     private fun prefs(): SharedPreferences = Config.prefs(ctx)

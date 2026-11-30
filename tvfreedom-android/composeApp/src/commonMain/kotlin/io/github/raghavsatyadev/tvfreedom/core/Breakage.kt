@@ -36,6 +36,16 @@ object Breakage {
             "Stops weather and location-based recommendations.",
         Regex("""gallery|photos|mediaplayer""") to
             "Removes a built-in media viewer for USB or local files.",
+        Regex("""^org\.droidtv\.eum$""") to
+            "Crashes the Philips HDMI Sources drawer; keep enabled and hide from Home instead.",
+        Regex("""^com\.google\.android\.leanbacklauncher\.partnercustomizer$""") to
+            "Causes a 6-second crash loop on MediaTek Android TV 11 sets.",
+        Regex("""^com\.google\.android\.tungsten\.setupwraith$""") to
+            "Deletes Wi-Fi credentials on Google TV 12-14 if Setup Wizard configured Wi-Fi.",
+        Regex("""^com\.tcl\.ttvs$""") to
+            "Stops TCL firmware OTA updates.",
+        Regex("""^com\.sony\.dtv\.launcherxcustomizer$""") to
+            "Part of Sony Google TV home customization; keep aligned with stock launcher state.",
     )
 
     /** What turning [pkg] off may break, or null when disabling has no known side effect. */

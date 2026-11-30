@@ -3,8 +3,12 @@ package io.github.raghavsatyadev.tvfreedom.ui
 import androidx.lifecycle.viewModelScope
 import io.github.raghavsatyadev.tvfreedom.core.Guard
 import io.github.raghavsatyadev.tvfreedom.tv.AppMonitorRow
+import io.github.raghavsatyadev.tvfreedom.tv.BenchmarkSnapshot
 import io.github.raghavsatyadev.tvfreedom.tv.CpuSnap
+import io.github.raghavsatyadev.tvfreedom.tv.DriftAudit
+import io.github.raghavsatyadev.tvfreedom.tv.DriftReport
 import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
+import io.github.raghavsatyadev.tvfreedom.tv.FirmwareAudit
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorOps
 import io.github.raghavsatyadev.tvfreedom.tv.NetPoint
 import io.github.raghavsatyadev.tvfreedom.tv.NetSnap
@@ -25,6 +29,9 @@ data class MonitorUi(
     val apps: List<AppMonitorRow> = emptyList(),
     val sort: MonitorSort = MonitorSort.RAM,
     val loadingApps: Boolean = false,
+    val drift: DriftReport? = null,
+    val benchmark: BenchmarkSnapshot? = null,
+    val firmware: FirmwareAudit? = null,
 )
 
 private var lastCpuSnap: CpuSnap? = null
@@ -138,4 +145,27 @@ fun TvFreedomViewModel.stopAppFromMonitor(pkg: String) = job("Stopping ${appName
 fun TvFreedomViewModel.openAppFromMonitor(pkg: String) = job("Opening ${appName(pkg)}") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
     withContext(Dispatchers.IO) { ExtraOps(t).open(pkg) }
+}
+
+fun TvFreedomViewModel.runDriftAndBenchmark() = job("Checking TV health and drift") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val drift = withContext(Dispatchers.IO) { DriftAudit.checkDrift(t) }
+    val bench = withContext(Dispatchers.IO) { DriftAudit.runBenchmark(t) }
+    val fw = withContext(Dispatchers.IO) { DriftAudit.auditFirmware(t) }
+    setMonitor { copy(drift = drift, benchmark = bench, firmware = fw) }
+    update {
+        copy(
+            notice = if (drift.hasDrift) "Found TV drift after update. Tap Fix drift to re-apply."
+            else "TV health check complete: no drift found."
+        )
+    }
+}
+
+fun TvFreedomViewModel.fixDetectedDrift() = job("Re-applying TVFreedom settings") {
+    val report = state.monitor.drift ?: return@job
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    withContext(Dispatchers.IO) { DriftAudit.reapplyDrift(t, report) { log(it) } }
+    val refreshed = withContext(Dispatchers.IO) { DriftAudit.checkDrift(t) }
+    setMonitor { copy(drift = refreshed) }
+    update { copy(notice = if (refreshed.hasDrift) "Some items still need attention." else "All drifted items restored.") }
 }

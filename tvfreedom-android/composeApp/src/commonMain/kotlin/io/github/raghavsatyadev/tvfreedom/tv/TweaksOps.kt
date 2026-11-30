@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.tv
 
 import io.github.raghavsatyadev.tvfreedom.store.Net
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -84,13 +85,34 @@ class TweaksOps(private val tv: Tv) {
         val oldHost = ops.setting("global", "private_dns_specifier")
         ops.putSetting("global", "private_dns_specifier", clean)
         ops.putSetting("global", "private_dns_mode", "hostname")
-        val ok = ops.resolves()
+        var ok = false
+        for (attempt in 1..4) {
+            if (ops.resolves()) { ok = true; break }
+            if (attempt < 4) delay(5_000)
+        }
         if (!ok) {
             ops.putSetting("global", "private_dns_mode", oldMode)
             ops.putSetting("global", "private_dns_specifier", oldHost)
-            return false to "DNS check failed for $clean — reverted to previous DNS so the TV keeps internet."
+            return false to "DNS check failed for $clean after 20s — reverted to previous DNS so the TV keeps internet."
         }
-        return true to "Private DNS set to $clean and verified."
+        return true to "Private DNS set to $clean and verified. Note: some streaming apps (e.g. JioHotstar) may need allowlisting in your DNS dashboard."
+    }
+
+    /** Check and recover Chromecast (`com.google.android.apps.mediashell`) on Android TV / Google TV. */
+    suspend fun fixChromecast(): Pair<Boolean, String> {
+        val pkg = "com.google.android.apps.mediashell"
+        val ops = ExtraOps(tv)
+        val present = ops.present(pkg)
+        val enabled = ops.enabled(pkg)
+        if (!present) {
+            val out = tv.sh("cmd package install-existing --user 0 $pkg").trim()
+            if ("installed" !in out.lowercase()) return false to "Chromecast ($pkg) is not installed on this TV."
+        }
+        if (!enabled) {
+            tv.sh("pm enable $pkg")
+        }
+        tv.sh("am startservice -a com.google.cast.action.BIND -p $pkg 2>/dev/null || true")
+        return true to "Chromecast ($pkg) is enabled and awakened. If Cast still stays hidden on Google TV Basic Mode, reboot the TV."
     }
 
     suspend fun setAnimations(scale: String): String {

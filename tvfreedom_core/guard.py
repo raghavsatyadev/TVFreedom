@@ -29,9 +29,12 @@ RULES = [
     ("OTA", r"\bota|update|upgrad|firmware|abupdate|recovery|\.fota"),
     ("launcher/setup", r"launcher|setup|wraith|\.home$|tvfreedom"),
     ("vendor HAL", r"^com\.(mediatek|mstar|droidlogic|amlogic|realtek|hisilicon|rockchip|qualcomm|qti"
-                   r"|nvidia\.(shield\.remote|tegra|ota|blakepairing)|sony\.dtv\.(tvx|tvinput|hdmi|sonysystem)"
-                   r"|tcl\.(tv$|tvinput|common|systemserver)|hisense\.(hiservice|tv$)|tpv\.|philips\.tv\.core)"
-                   r"|^org\.droidtv\.(tv|settings|playtv|channels|euinstallersat|tvserver)|^vendor\.|^com\.android\.cts"),
+                   r"|nvidia\.(shield\.remote|tegra|ota|blakepairing)"
+                   r"|sony\.dtv\.(tvx|tvinput|hdmi|sonysystem|irbservice|ime\.chww|imeproxy)"
+                   r"|tcl\.(tv$|tvinput|common|systemserver)|hisense\.(hiservice|tv$)|tpv\.|philips\.tv\.core"
+                   r"|cvte\.(tv\.api\.impl|tv\.globalui|settings)|gretzky\.GlobalKey|onn\.bluetoothconnect"
+                   r"|softwinner\.tcorrection|smartdevice\.livetv)"
+                   r"|^org\.droidtv\.(tv|settings|playtv|channels|euinstallersat|tvserver|eum)|^vendor\.|^com\.android\.cts"),
 ]
 _RULES = [(why, re.compile(rx)) for why, rx in RULES]
 PROTECTED_PATHS = ("/apex/", "/system/framework/")

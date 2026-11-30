@@ -32,12 +32,12 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private var scrimAlpha = 0
     private var wallpaper: Bitmap? = null
 
-    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val orb1Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val orb2Paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val wpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val orb1Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val orb2Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val wpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val scrimPaint = Paint()
     private val wpMatrix = Matrix()
     private val argb = ArgbEvaluator()

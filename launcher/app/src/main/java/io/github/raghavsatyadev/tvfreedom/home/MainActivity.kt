@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
 import android.widget.FrameLayout
@@ -19,11 +20,14 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var apps: A2uiApps
     private lateinit var renderer: A2uiRenderer
+    private lateinit var castKeepAlive: CastKeepAlive
     private var loadedStamp: Long = -1L
     private val stopStickyBg = Runnable { stopStickyBackgroundApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Force 32-bit surface to eliminate dark gradient banding on 8-bit TV panels.
+        window.setFormat(PixelFormat.RGBA_8888)
         COLUMNS = Config.columns(this)
         Look.load(this)
 
@@ -34,7 +38,28 @@ class MainActivity : Activity() {
         setContentView(root)
 
         apps = A2uiApps(this)
+        castKeepAlive = CastKeepAlive(this).also { it.start() }
         mountSurface()
+        handleMarketLaunch(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMarketLaunch(intent)
+    }
+
+    /** Home Assistant / automation hook: `market://launch?id=<package>`. */
+    private fun handleMarketLaunch(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "market" && data.host == "launch") {
+            val pkg = data.getQueryParameter("id")?.trim().orEmpty()
+            if (pkg.isNotEmpty()) {
+                val launch = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+                    ?: packageManager.getLaunchIntentForPackage(pkg)
+                if (launch != null) open(launch)
+            }
+        }
     }
 
     private fun mountSurface() {
@@ -75,9 +100,15 @@ class MainActivity : Activity() {
         renderer.onPause()
     }
 
+    override fun onStop() {
+        super.onStop()
+        renderer.onStop()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         root.removeCallbacks(stopStickyBg)
+        castKeepAlive.stop()
         renderer.onDestroy()
     }
 

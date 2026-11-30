@@ -184,6 +184,7 @@ class HomeOps(private val tv: Tv) {
         const val LOGO_URI = "content://$LAUNCHER.logo/logo"
         const val A2UI_URI = "content://$LAUNCHER.logo/a2ui"
         const val WALLPAPER_URI = "content://$LAUNCHER.logo/wallpaper"
+        const val MARKER_URI = "content://$LAUNCHER.logo/marker"
         /**
          * Wi-Fi name on the home screen (needs location; Android 12+ wants coarse with fine), holidays on the screensaver, and the
          * Watch Next list for Continue watching (only read while that is on).

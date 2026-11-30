@@ -36,14 +36,19 @@ class A2uiApps(private val ctx: Context) {
     }
 
     val favourites = Favourites(ctx)
+    val artCache = AppArtCache(ctx)
     private val hidden = ctx.resources.getStringArray(R.array.hidden_apps).toHashSet()
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "tvf-art").apply { priority = Thread.MIN_PRIORITY }
+    }
     private val main = Handler(Looper.getMainLooper())
+    private var lastPackageSeq: Int = -1
+    private var loadedOnce: Boolean = false
 
-    private val iconCache = object : LruCache<String, Bitmap>(2 * 1024) { // 2 MB cap
+    private val iconCache = object : LruCache<String, Bitmap>(artCache.iconCacheKb) {
         override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount / 1024)
     }
-    private val bannerCache = object : LruCache<String, Bitmap>(3 * 1024) { // 3 MB cap
+    private val bannerCache = object : LruCache<String, Bitmap>(artCache.bannerCacheKb) {
         override fun sizeOf(key: String, value: Bitmap): Int = maxOf(1, value.byteCount / 1024)
     }
     private val seedCache = ConcurrentHashMap<String, Int>()
@@ -59,6 +64,21 @@ class A2uiApps(private val ctx: Context) {
     init {
         ctx.packageManager.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.activityInfo
             ?.let { hidden.add(it.packageName) }
+    }
+
+    /** Skip full PackageManager query on resume when `getChangedPackages()` reports no changes. */
+    fun reloadIfNeeded(force: Boolean = false): Boolean {
+        val pm = ctx.packageManager
+        val changed = try {
+            pm.getChangedPackages(if (lastPackageSeq < 0) 0 else lastPackageSeq)
+        } catch (_: Exception) {
+            null
+        }
+        if (loadedOnce && !force && changed == null) return false
+        if (changed != null) lastPackageSeq = changed.sequenceNumber
+        reload()
+        loadedOnce = true
+        return true
     }
 
     fun reload() {
@@ -118,10 +138,12 @@ class A2uiApps(private val ctx: Context) {
         if (item.isAdd) { onReady(null); return }
         iconCache.get(item.pkg)?.let { onReady(it); return }
         worker.execute {
-            val bmp = try {
+            val cfg = artCache.iconConfig
+            val stamp = artCache.packageUpdateTime(item.pkg)
+            val bmp = artCache.readDisk("ic", item.pkg, stamp, cfg) ?: try {
                 val pm = ctx.packageManager
                 val d = item.resolveInfo?.loadIcon(pm) ?: pm.getApplicationIcon(item.pkg)
-                rasterize(d, ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
+                artCache.shrink(d, ICON_PX, ICON_PX, cfg).also { artCache.writeDisk("ic", item.pkg, stamp, it) }
             } catch (_: Exception) {
                 null
             }
@@ -134,11 +156,13 @@ class A2uiApps(private val ctx: Context) {
         if (item.isAdd) { onReady(null); return }
         bannerCache.get(item.pkg)?.let { onReady(it); return }
         worker.execute {
-            val bmp = try {
+            val cfg = artCache.bannerConfig
+            val stamp = artCache.packageUpdateTime(item.pkg)
+            val bmp = artCache.readDisk("bn", item.pkg, stamp, cfg) ?: try {
                 val pm = ctx.packageManager
                 val ai = item.resolveInfo?.activityInfo
                 val d = ai?.loadBanner(pm) ?: ai?.applicationInfo?.loadBanner(pm) ?: pm.getApplicationBanner(item.pkg)
-                d?.let { rasterize(it, BANNER_W_PX, BANNER_H_PX, Bitmap.Config.RGB_565) }
+                d?.let { artCache.shrink(it, BANNER_W_PX, BANNER_H_PX, cfg).also { b -> artCache.writeDisk("bn", item.pkg, stamp, b) } }
             } catch (_: Exception) {
                 null
             }

@@ -72,6 +72,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         onClearCaches = vm::clearTvCaches,
         onTakeScreenshot = vm::captureTvScreenshot,
         onSaveScreenshot = vm::saveCapturedScreenshot,
+        onFixChromecast = vm::fixBrokenChromecast,
     )
 }
 
@@ -96,6 +97,7 @@ fun TweaksContent(
     onClearCaches: () -> Unit = {},
     onTakeScreenshot: () -> Unit = {},
     onSaveScreenshot: () -> Unit = {},
+    onFixChromecast: () -> Unit = {},
 ) {
     val s = state
     val tw = s.tweaks
@@ -252,7 +254,7 @@ fun TweaksContent(
             SegmentedListItem(
                 checked = st.fastAnimations,
                 onCheckedChange = { fast -> onAnimations(if (fast) "0.5" else "1.0") },
-                shapes = seg(0, 2),
+                shapes = seg(0, 3),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Speed, null) },
@@ -260,10 +262,20 @@ fun TweaksContent(
                 trailingContent = { Switch(st.fastAnimations, null) },
             ) { Text("Faster animations") }
         }
+        item(key = "perf:cast") {
+            SegmentedListItem(
+                onClick = onFixChromecast,
+                shapes = seg(1, 3),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Tv, null) },
+                supportingContent = { Text("Re-enables and wakes Chromecast (mediashell) if casting stopped.") },
+            ) { Text("Fix broken Chromecast") }
+        }
         item(key = "perf:cache") {
             SegmentedListItem(
                 onClick = onClearCaches,
-                shapes = seg(1, 2),
+                shapes = seg(2, 3),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Clean, null) },

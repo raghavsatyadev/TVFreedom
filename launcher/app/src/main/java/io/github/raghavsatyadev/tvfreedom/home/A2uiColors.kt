@@ -79,8 +79,13 @@ data class A2uiWallpaperInfo(
             } catch (_: Throwable) {
                 Palette.DEFAULT_SEED
             }
+            val hwBmp = try {
+                bmp.copy(Bitmap.Config.HARDWARE, false)?.also { bmp.recycle() } ?: bmp
+            } catch (_: Throwable) {
+                bmp
+            }
             return A2uiWallpaperInfo(
-                bitmap = bmp,
+                bitmap = hwBmp,
                 seedColor = seed,
                 avgLuma = (sumAll / pixels.size).toFloat(),
                 topLuma = if (cntTop > 0) (sumTop / cntTop).toFloat() else 0f,

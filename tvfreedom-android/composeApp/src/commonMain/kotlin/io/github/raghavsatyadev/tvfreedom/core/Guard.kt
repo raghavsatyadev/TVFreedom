@@ -26,12 +26,27 @@ object Guard {
         OTA to """\bota|update|upgrad|firmware|abupdate|recovery|\.fota""",
         "launcher/setup" to """launcher|setup|wraith|\.home$|tvfreedom""",
         "vendor HAL" to ("""^com\.(mediatek|mstar|droidlogic|amlogic|realtek|hisilicon|rockchip|qualcomm|qti""" +
-            """|nvidia\.(shield\.remote|tegra|ota|blakepairing)|sony\.dtv\.(tvx|tvinput|hdmi|sonysystem)""" +
-            """|tcl\.(tv$|tvinput|common|systemserver)|hisense\.(hiservice|tv$)|tpv\.|philips\.tv\.core)""" +
-            """|^org\.droidtv\.(tv|settings|playtv|channels|euinstallersat|tvserver)|^vendor\.|^com\.android\.cts"""),
+            """|nvidia\.(shield\.remote|tegra|ota|blakepairing)""" +
+            """|sony\.dtv\.(tvx|tvinput|hdmi|sonysystem|irbservice|ime\.chww|imeproxy)""" +
+            """|tcl\.(tv$|tvinput|common|systemserver)|hisense\.(hiservice|tv$)|tpv\.|philips\.tv\.core""" +
+            """|cvte\.(tv\.api\.impl|tv\.globalui|settings)|gretzky\.GlobalKey|onn\.bluetoothconnect""" +
+            """|softwinner\.tcorrection|smartdevice\.livetv)""" +
+            """|^org\.droidtv\.(tv|settings|playtv|channels|euinstallersat|tvserver|eum)|^vendor\.|^com\.android\.cts"""),
     )
     private val compiled = RULES.map { (why, rx) -> why to Regex(rx) }
     private val PROTECTED_PATHS = listOf("/apex/", "/system/framework/")
+    const val MEDIATEK_TV_SERVICE = "com.mediatek.tv.service"
+    const val PARTNER_CUSTOMIZER = "com.google.android.leanbacklauncher.partnercustomizer"
+    const val SETUP_WRAITH = "com.google.android.tungsten.setupwraith"
+
+    /** Packages that must stay enabled based on what else is installed on this TV (e.g. MediaTek crash-loop guard). */
+    fun dynamicKeep(installed: Set<String>): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        if (MEDIATEK_TV_SERVICE in installed) {
+            out[PARTNER_CUSTOMIZER] = "vendor HAL (MediaTek tvlauncher.widget crash-loop guard)"
+        }
+        return out
+    }
 
     /** Why this package must stay, or "" if the guard allows removing it. */
     fun keepReason(

@@ -72,6 +72,8 @@ fun MonitorScreen(vm: TvFreedomViewModel) {
         onSort = vm::setMonitorSort,
         onOpenApp = vm::openAppFromMonitor,
         onStopApp = vm::stopAppFromMonitor,
+        onRunAudit = vm::runDriftAndBenchmark,
+        onFixDrift = vm::fixDetectedDrift,
     )
 }
 
@@ -86,6 +88,8 @@ fun MonitorContent(
     onSort: (MonitorSort) -> Unit = {},
     onOpenApp: (String) -> Unit = {},
     onStopApp: (String) -> Unit = {},
+    onRunAudit: () -> Unit = {},
+    onFixDrift: () -> Unit = {},
 ) {
     val m = state.monitor
     val info = state.info
@@ -186,6 +190,52 @@ fun MonitorContent(
                         colors = segColors(),
                         supportingContent = { Text(v, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) },
                     ) { Text(k, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            item(key = "audit:label") { GroupLabel("Health, OTA drift & benchmark") }
+            item(key = "audit:card") {
+                Card(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Check whether a TV update re-enabled bloat, measure launcher RAM and jank, and inspect firmware settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondAction("Run health check", Icons.Refresh, enabled = !state.busy, onClick = onRunAudit)
+                            if (m.drift?.hasDrift == true) {
+                                SecondAction("Fix drift", Icons.Done, enabled = !state.busy, onClick = onFixDrift)
+                            }
+                        }
+                        m.benchmark?.let { b ->
+                            val jank = b.jankPercent?.let { "${it.roundToInt()}% jank (${b.jankyFrames}/${b.totalFrames})" } ?: "no frames yet"
+                            Text(
+                                "Launcher RAM: ${b.launcherPssMb?.let { "$it MB" } ?: "—"} · $jank",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            b.warnings.forEach { w ->
+                                Text("• $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        m.drift?.let { d ->
+                            val status = if (d.hasDrift) {
+                                buildList {
+                                    if (d.firmwareChanged) add("firmware updated")
+                                    if (d.reEnabledPackages.isNotEmpty()) add("${d.reEnabledPackages.size} bloat app(s) re-enabled")
+                                    if (d.homeDrifted) add("Home changed")
+                                    if (d.screensaverDrifted) add("screensaver changed")
+                                    if (!d.mediaListenerActive) add("Now Playing listener off")
+                                }.joinToString(" · ")
+                            } else "No drift detected."
+                            Text("OTA drift: $status", style = MaterialTheme.typography.bodySmall)
+                        }
+                        m.firmware?.warnings?.forEach { w ->
+                            Text("• $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         } else {

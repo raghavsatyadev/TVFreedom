@@ -5,6 +5,15 @@ import android.service.notification.NotificationListenerService
 
 /**
  * Exists only so Android lets the home screen see which app is playing media (for the Now Playing card).
- * It does not read, store or send notifications.
+ * Calls `requestUnbind()` immediately on connect so Android stops delivering personal notifications while
+ * keeping `MediaSessionManager` access active.
  */
-class MediaListener : NotificationListenerService()
+class MediaListener : NotificationListenerService() {
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try {
+            requestUnbind()
+        } catch (_: Exception) {
+        }
+    }
+}

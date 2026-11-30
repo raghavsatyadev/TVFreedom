@@ -177,3 +177,9 @@ fun TvFreedomViewModel.confirmLauncherAccessibility() = job("Enabling launcher a
     val msg = withContext(Dispatchers.IO) { TweaksOps(t).enableAccessibility(svc) }
     update { copy(notice = msg) }
 }
+
+fun TvFreedomViewModel.fixBrokenChromecast() = job("Checking Chromecast") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val (ok, msg) = withContext(Dispatchers.IO) { TweaksOps(t).fixChromecast() }
+    if (ok) update { copy(notice = msg) } else tell(msg)
+}

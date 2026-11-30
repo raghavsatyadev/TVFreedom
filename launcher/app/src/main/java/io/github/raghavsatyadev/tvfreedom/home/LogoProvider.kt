@@ -36,7 +36,7 @@ class LogoProvider : ContentProvider() {
     ): Cursor? = null
 
     override fun getType(uri: Uri): String = when (uri.lastPathSegment) {
-        PATH_A2UI -> "application/json"
+        PATH_A2UI, PATH_MARKER -> "application/json"
         PATH_WALLPAPER -> "image/jpeg"
         else -> "image/png"
     }
@@ -48,6 +48,7 @@ class LogoProvider : ContentProvider() {
     private fun targetFile(ctx: Context, uri: Uri): File = when (uri.lastPathSegment) {
         PATH_A2UI -> a2uiFile(ctx)
         PATH_WALLPAPER -> wallpaperFile(ctx)
+        PATH_MARKER -> markerFile(ctx)
         else -> file(ctx)
     }
 
@@ -55,13 +56,17 @@ class LogoProvider : ContentProvider() {
         const val FILE = "logo.png"
         const val A2UI_FILE = "a2ui.json"
         const val WALLPAPER_FILE = "wallpaper.jpg"
+        const val MARKER_FILE = "tvfreedom_marker.json"
         const val PATH_A2UI = "a2ui"
         const val PATH_WALLPAPER = "wallpaper"
+        const val PATH_MARKER = "marker"
 
         fun file(ctx: Context): File = File(ctx.filesDir, FILE)
 
         fun a2uiFile(ctx: Context): File = File(ctx.filesDir, A2UI_FILE)
 
         fun wallpaperFile(ctx: Context): File = File(ctx.filesDir, WALLPAPER_FILE)
+
+        fun markerFile(ctx: Context): File = File(ctx.filesDir, MARKER_FILE)
     }
 }

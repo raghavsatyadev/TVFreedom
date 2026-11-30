@@ -19,6 +19,7 @@ object Config {
     const val BRAND_COLOR = "brand_color"
     const val TRUE_BLACK = "true_black"
     const val CONTINUE_WATCHING = "continue_watching"
+    const val CAST_KEEP_ALIVE = "cast_keep_alive"
 
     private const val BLACK = 0xFF000000.toInt()
 
@@ -49,6 +50,9 @@ object Config {
 
     /** A row of what the user was watching (Android TV's Watch Next list): "1" is on, anything else off. */
     fun continueWatching(ctx: Context): Boolean = prefs(ctx).getString(CONTINUE_WATCHING, "") == "1"
+
+    /** Android 14+ Chromecast keep-alive binding (default ON). Set to "0" to opt out. */
+    fun castKeepAlive(ctx: Context): Boolean = prefs(ctx).getString(CAST_KEEP_ALIVE, "1") != "0"
 
     fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

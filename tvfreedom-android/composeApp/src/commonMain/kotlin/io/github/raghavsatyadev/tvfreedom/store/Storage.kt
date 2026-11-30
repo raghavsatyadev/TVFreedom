@@ -66,12 +66,13 @@ class Storage(
         return out.sortedByKey()
     }
 
-    /** The Clean Your TV community lists (131 base + 391 extended = 522 models), read once. */
+    /** The Clean Your TV community lists (522 base/extended + verified Showcase OEM additions), read once. */
     val community: Community? by lazy {
         runCatching {
             val base = asset("lists/community.lst")
             val ext = runCatching { asset("lists/extended.lst") }.getOrDefault("")
-            Community(if (ext.isBlank()) base else "$base\n$ext")
+            val showcase = runCatching { asset("lists/showcase_verified.lst") }.getOrDefault("")
+            Community(listOf(base, ext, showcase).filter { it.isNotBlank() }.joinToString("\n"))
         }.getOrNull()
     }
 

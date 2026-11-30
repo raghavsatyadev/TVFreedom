@@ -375,8 +375,9 @@ class A2uiRenderer(
         colorViews.forEach { it(c) }
     }
 
-    fun reloadApps() {
-        apps.reload()
+    fun reloadApps(force: Boolean = true) {
+        val changed = apps.reloadIfNeeded(force)
+        if (!changed && !force) return
         apps.warmTopSeeds(10)
         appGrids.forEach { it.reload() }
         val first = apps.favouriteApps.firstOrNull() ?: apps.allApps.firstOrNull()
@@ -390,7 +391,7 @@ class A2uiRenderer(
     }
 
     fun onResume() {
-        reloadApps()
+        reloadApps(force = false)
         statusBars.forEach { it.start() }
         clockHeroes.forEach { it.start() }
         nowPlaying?.start()
@@ -403,6 +404,10 @@ class A2uiRenderer(
         statusBars.forEach { it.stop() }
         clockHeroes.forEach { it.stop() }
         nowPlaying?.stop()
+    }
+
+    fun onStop() {
+        drawer.closeImmediateIfLaunching()
     }
 
     fun onDestroy() {

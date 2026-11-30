@@ -32,6 +32,7 @@ class A2uiAllAppsDrawer(
 ) {
     private val density = act.resources.displayMetrics.density
     private var overlay: FrameLayout? = null
+    private var launchingActivity: Boolean = false
     private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
 
     val isOpen: Boolean get() = overlay != null
@@ -118,7 +119,8 @@ class A2uiAllAppsDrawer(
                 val tile = holder.itemView as A2uiTileView
                 tile.bind(item, colors.copy(onSurface = colors.onBg))
                 tile.card.setOnClickListener {
-                    close()
+                    // Defer closing until onStop() so the Home grid never flashes during app launch.
+                    launchingActivity = true
                     apps.launch(item)
                 }
                 tile.card.setOnLongClickListener {
@@ -145,7 +147,16 @@ class A2uiAllAppsDrawer(
         rv.post { (rv.findViewHolderForAdapterPosition(0)?.itemView as? A2uiTileView)?.card?.requestFocus() }
     }
 
+    fun closeImmediateIfLaunching() {
+        if (!launchingActivity) return
+        launchingActivity = false
+        val sc = overlay ?: return
+        overlay = null
+        root.removeView(sc)
+    }
+
     fun close(): Boolean {
+        launchingActivity = false
         val sc = overlay ?: return false
         overlay = null
         sc.animate().alpha(0f).setDuration(150L).withEndAction {

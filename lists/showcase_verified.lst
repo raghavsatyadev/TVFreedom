@@ -1,0 +1,75 @@
+# Verified OEM debloat lists synthesized from Gathin23/cleanyourtv Showcase audit (262 repos).
+# Format matches community.lst / extended.lst:
+# @ id|brand|models|devices|sdkMin|sdkMax|fingerprintPrefix
+# ! never-touch packages (space-separated)
+# <category> <pkg> # note
+
+@ showcase-philips-gtv14|Philips|65OLED908/12,65PUS8729/60,TPM231E|PH1M_WW_9972,PH9M_EA_5599,MT9972|33||
+! org.droidtv.eum org.droidtv.channels org.droidtv.settings org.droidtv.tv org.droidtv.playtv org.droidtv.tvserver com.google.android.tungsten.setupwraith
+ads tv.samba.ssm                                         # Samba TV ACR telemetry & ads
+ads com.tpv.nftgallery                                   # TP Vision NFT gallery bloat
+tracking org.droidtv.candeebug                           # Philips debug telemetry
+other com.phorus.playfi.tv                               # DTS Play-Fi background service
+other com.phorus.playfi.service                          # DTS Play-Fi helper
+other org.droidtv.control4                               # Control4 home automation agent
+other org.droidtv.control4.service                       # Control4 background service
+tracking com.android.adservices.api                      # Google TV 14 Privacy Sandbox
+tracking com.android.ondevicepersonalization.services    # Google TV 14 personalization
+tracking com.android.federatedcompute.services           # Google TV 14 federated compute
+
+@ showcase-motorola-sw22ae|Motorola|SW-22AE NF,Motorola TV|jagalchi,m7332|33||
+! com.smartdevice.livetv com.google.android.tungsten.setupwraith
+ads com.coocaa.demonow.lightining                        # Coocaa demo overlay
+ads com.smartdevice.ad                                   # OEM ad service
+tracking com.android.adservices.api                      # Google TV 14 Privacy Sandbox
+tracking com.android.ondevicepersonalization.services    # Google TV 14 personalization
+tracking com.android.federatedcompute.services           # Google TV 14 federated compute
+
+@ showcase-onn-4k-yoc|onn.|onn. 4K Streaming Box,YOC|YOC|33||
+! com.gretzky.GlobalKey com.onn.bluetoothconnect com.google.android.tungsten.setupwraith
+tracking com.android.adservices.api                      # Google TV 14 Privacy Sandbox
+tracking com.android.ondevicepersonalization.services    # Google TV 14 personalization
+tracking com.android.federatedcompute.services           # Google TV 14 federated compute
+ads com.google.android.tvrecommendations                 # Stock Home sponsored rows
+tracking com.google.android.feedback                     # Google feedback
+
+@ showcase-realme-dvb91rm|Realme|DVB91RM,Realme Smart TV|ikebukuro|29|31|
+! com.google.android.leanbacklauncher.partnercustomizer com.mediatek.tv.service
+tracking com.homwee.synckey                              # 86 MB RAM Changhong/Realme telemetry
+tracking tv.anoki.acr.controller                         # Anoki ACR content recognition
+ads com.homwee.ad                                        # OEM ad agent
+ads com.google.android.tvrecommendations                 # Stock Home sponsored rows
+
+@ showcase-sony-bravia-vh2|Sony|XR-65A80J,KD-65X80J,BRAVIA 4K VH2,BRAVIA 4K UR2,BRAVIA 4K AE2|VH2,UR2,AE2|30||
+! com.sony.dtv.irbservice com.sony.dtv.ime.chww com.sony.dtv.imeproxy com.sony.dtv.tvinput.hardwaremanager com.sony.dtv.tvx com.mediatek.backgrounddetection
+ads tv.samba.ssm                                         # Samba TV ACR
+ads com.sony.dtv.promotions                              # Sony promotions overlay
+tracking com.sony.dtv.smarthelp                          # Sony Smart Help telemetry
+ads com.google.android.tvrecommendations                 # Stock Home sponsored rows
+
+@ showcase-xiaomi-mitv-extended|Xiaomi|MiTV-AESP0,MiTV4I,MiTV-MOSR1,MiTV-MOSR2,MiTV-MOOQ2,MiTV-ASTP0|AESP0,MOSR1,MOSR2,MOOQ2,ASTP0|28||
+! com.mitv.tvhome.mitvplus
+tracking co.sensara.tv.mitv                              # Sensara ACR telemetry
+tracking tv.alphonso.alphonso_eula                       # Alphonso ACR EULA
+ads android.autoinstalls.config.xioami.dangal            # Xiaomi Play auto-installs (misspelled xioami)
+ads android.autoinstalls.config.xioami.mibox3            # Xiaomi Mi Box Play auto-installs
+ads com.google.android.tvrecommendations                 # Stock Home sponsored rows
+
+@ showcase-cvte-cloudwalker|CVTE|TP.SK518T.PB816,CloudWalker|PB816,SK518T|26||
+! com.cvte.tv.api.impl com.cvte.tv.globalui com.cvte.settings
+ads com.cvte.ad.spider                                   # CVTE ad spider (may revert on boot)
+ads com.sraf.launcher.ext                                # Seraphic floating ad extension (uninstall-only)
+ads tv.cloudwalker.ads                                   # CloudWalker ad service
+ads com.zeasn.ads                                        # Zeasn ad service
+
+@ showcase-fireos-common|Amazon|AFTSS,AFTALMO,AFTOLCBC82,AFTDEC012E,AFTTIFF43|AFTSS,AFTALMO,AFTOLCBC82,AFTDEC012E,AFTTIFF43|25||
+! com.amazon.tv.launcher com.amazon.tv.settings.v2
+ads com.amazon.dummy.ads                                 # Fire OS dummy ads stub
+other com.amazon.stillwatching                           # Are you still watching prompt
+ads com.amazon.tahoe                                     # Fire OS Freevee/promo stub
+ads com.amazon.bueller.photos                            # Fire OS promo photos
+
+@ showcase-projector-generic|Allwinner|HY300,HY320,RK3229,MXQ|HY300,HY320,rk3229|26||
+! com.softwinner.tcorrection
+tracking tv.anoki.acr.anokiacroptin                      # Anoki ACR opt-in tracker
+ads com.google.android.tvrecommendations                 # Stock Home sponsored rows

@@ -32,6 +32,7 @@ class Planner(private val known: Known, private val keep: Set<String>, private v
         val alreadyOff = f.paths.keys.filter { it in f.disabled }.sorted()
         val shared = if (ownAll.isEmpty()) community?.pick(info) else null
         shared?.let { log("using the ${it.source}") }
+        val dynamicGuards = Guard.dynamicKeep(f.paths.keys)
         val keepAll = keep + shared?.never.orEmpty()
 
         fun actionFor(pkg: String, suggested: String): String =
@@ -42,6 +43,10 @@ class Planner(private val known: Known, private val keep: Set<String>, private v
             if (pkg in f.disabled) continue
             if (pkg in ignored) {
                 kept[pkg] = "kept: you asked not to suggest this app"
+                continue
+            }
+            dynamicGuards[pkg]?.let { dynWhy ->
+                kept[pkg] = dynWhy
                 continue
             }
             val why = Guard.keepReason(pkg, apk, f.home, info.ime, keepAll, f.uids[pkg])
