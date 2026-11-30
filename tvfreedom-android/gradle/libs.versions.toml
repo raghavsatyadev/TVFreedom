@@ -10,8 +10,8 @@ navigationevent-mp = "1.1.0"
 
 compileSdk = "37"
 minSdk = "26"
-versionCode = "10"
-versionName = "0.5.1"
+versionCode = "11"
+versionName = "0.5.2"
 
 activity-compose = "1.14.0-alpha03"
 compose-ui = "1.14.0-alpha01"
