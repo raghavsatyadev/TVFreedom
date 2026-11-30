@@ -32,4 +32,5 @@
     <string name="bluetooth">Bluetooth</string>
     <string name="continue_watching">Continue watching</string>
     <string name="safe_redirect_desc">Redirects Home button to TVFreedom Home without disabling your TV\'s built-in launcher. Does not read screen content or filter volume keys.</string>
+    <string name="key_remap_desc">Optional remote button remapper (isolated :keys process). Skips gamepads and Volume keys.</string>
 </resources>

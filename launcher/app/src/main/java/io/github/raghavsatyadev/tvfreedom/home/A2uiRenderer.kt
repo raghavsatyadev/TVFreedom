@@ -56,7 +56,7 @@ class A2uiRenderer(
         }
         activePalette = apps.paletteOf(idleSeed)
         activeColors = A2uiColors.resolve(spec.theme, activePalette, wallpaperInfo)
-        quickPanel = QuickPanel(act, root, open) {
+        quickPanel = QuickPanel(act, root, apps, open) {
             oledCare?.start()
             reloadApps(force = true)
         }

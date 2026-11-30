@@ -92,6 +92,7 @@ class MainActivity : Activity() {
         if (stamp != loadedStamp) mountSurface()
         renderer.onResume()
         BootReceiver.selfHealRedirect(this)
+        LanDiscovery.announceOnce(Build.MODEL)
         root.removeCallbacks(stopStickyBg)
         stopStickyBackgroundApps()
         root.postDelayed(stopStickyBg, STICKY_BG_DELAY_MS)
@@ -112,6 +113,7 @@ class MainActivity : Activity() {
         super.onDestroy()
         root.removeCallbacks(stopStickyBg)
         castKeepAlive.stop()
+        AudioAndLightExtras.release()
         renderer.onDestroy()
     }
 

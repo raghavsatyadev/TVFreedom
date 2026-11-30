@@ -31,6 +31,7 @@ import kotlin.math.roundToInt
 class QuickPanel(
     private val act: Activity,
     private val root: FrameLayout,
+    private val apps: A2uiApps,
     private val open: (Intent) -> Unit,
     private val onLiveSettingChanged: () -> Unit,
 ) {
@@ -38,6 +39,7 @@ class QuickPanel(
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: FrameLayout? = null
     private var webBridge: LanWebBridge? = null
+    private var voiceLiftOn = false
     private var sleepMinutes = 0
     private val sleepTick = Runnable {
         sleepMinutes = 0
@@ -140,6 +142,42 @@ class QuickPanel(
             val cur = modes.indexOf(Config.dreamMode(act)).coerceAtLeast(0)
             val next = modes[(cur + delta + modes.size) % modes.size]
             Config.prefs(act).edit().putString(Config.DREAM_MODE, next).commit()
+        }
+
+        addAction("App Folders", "Open or create zero-bitmap 2x2 folders") {
+            close()
+            OnTvDialogs.showFoldersOverlay(act, root, apps)
+        }
+
+        addStepper("Night Voice-Lift EQ", { if (voiceLiftOn) "On" else "Off" }) { _ ->
+            voiceLiftOn = !voiceLiftOn
+            AudioAndLightExtras.setNightVoiceLift(act, voiceLiftOn)
+        }
+
+        addAction("Kids Mode (PIN)", if (AppOverrides.isKidsMode(act)) "Active — enter PIN to exit" else "Off — restrict to allowlisted apps") {
+            close()
+            val setup = !AppOverrides.hasPin(act)
+            val title = if (setup) "Set 4-digit Kids PIN" else "Enter 4-digit PIN"
+            OnTvDialogs.showPinDialog(act, root, title, isSetup = setup) { ok ->
+                if (ok) {
+                    val next = !AppOverrides.isKidsMode(act)
+                    val allow = if (next && AppOverrides.kidsAllowlist(act).isEmpty()) apps.favouriteApps.map { it.pkg }.toSet() else null
+                    AppOverrides.setKidsMode(act, next, allow)
+                    onLiveSettingChanged()
+                }
+            }
+        }
+
+        addAction("Lobby Kiosk Lock (PIN)", if (AppOverrides.isKioskLocked(act)) "Locked — enter PIN to unlock" else "Off — lock Home layout & menus") {
+            close()
+            val setup = !AppOverrides.hasPin(act)
+            val title = if (setup) "Set 4-digit Kiosk PIN" else "Enter 4-digit PIN"
+            OnTvDialogs.showPinDialog(act, root, title, isSetup = setup) { ok ->
+                if (ok) {
+                    AppOverrides.setKioskLocked(act, !AppOverrides.isKioskLocked(act))
+                    onLiveSettingChanged()
+                }
+            }
         }
 
         addAction("Wi-Fi & Network", "Open TV network settings") { close(); open(Intent(Settings.ACTION_WIFI_SETTINGS)) }

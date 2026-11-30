@@ -180,6 +180,11 @@ class A2uiAllAppsDrawer(
             apps.launch(item)
         }
         if (favIdx >= 0) {
+            if (!AppOverrides.isKioskLocked(act)) {
+                menu.addRow(R.drawable.ic_arrow_right, "Lift & Move", -1) {
+                    OnTvDialogs.startLiftMove(act, root, apps, item) { key -> onAppsChanged(key) }
+                }
+            }
             if (favIdx > 0) {
                 menu.addRow(R.drawable.ic_arrow_left, act.getString(R.string.move_left), -1) {
                     favs.move(item.pkg, -1, installedFavs)
@@ -208,6 +213,9 @@ class A2uiAllAppsDrawer(
             try { act.startActivity(intent) } catch (_: Exception) {}
         }
         if (!AppOverrides.isKioskLocked(act)) {
+            menu.addRow(R.drawable.ic_settings, "Rename", -1) {
+                OnTvDialogs.showRenameDialog(act, item.pkg, item.label) { onAppsChanged(item.key) }
+            }
             menu.addRow(R.drawable.ic_star_off, "Hide from Home", -1) {
                 AppOverrides.setHidden(act, item.pkg, true)
                 onAppsChanged(null)
