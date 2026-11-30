@@ -79,34 +79,55 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
         }
     }
 
-    /** Watch Next rows, newest first. No selection: TvProvider refuses one from apps that can't read every listing. */
+    /** Watch Next rows, newest first, filtering stale (>60d), completed (>95%) and unlaunchable entries,
+     *  with 7-day JSON snapshot fallback and MediaSession playback history merge. */
     private fun read(): List<Show> {
         val out = ArrayList<Pair<Long, Show>>()
-        ctx.contentResolver.query(TvContract.WatchNextPrograms.CONTENT_URI, null, null, null, null)?.use { c ->
-            while (c.moveToNext()) {
-                if (c.int(TvContract.WatchNextPrograms.COLUMN_BROWSABLE, 1) == 0) continue
-                val pkg = c.str(TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME) ?: continue
-                val title = c.str(TvContract.WatchNextPrograms.COLUMN_TITLE) ?: continue
-                val episode = c.str(TvContract.WatchNextPrograms.COLUMN_EPISODE_TITLE).orEmpty()
-                val season = c.str(TvContract.WatchNextPrograms.COLUMN_SEASON_DISPLAY_NUMBER)
-                val number = c.str(TvContract.WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER)
-                val code = if (season != null && number != null) "S$season E$number" else ""
-                val subtitle = listOf(code, episode).filter { it.isNotEmpty() }.joinToString(" · ")
-                val art = c.str(TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_URI)
-                    ?: c.str(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI)
-                val intent = c.str(TvContract.WatchNextPrograms.COLUMN_INTENT_URI)?.let {
-                    try {
-                        Intent.parseUri(it, Intent.URI_INTENT_SCHEME)
-                    } catch (e: Exception) {
-                        null
-                    }
-                } ?: ctx.packageManager.getLeanbackLaunchIntentForPackage(pkg)
-                val position = c.long(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS)
-                val duration = c.long(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS)
-                val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                val time = c.long(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS)
-                out += time to Show(title, subtitle, art, intent, pkg, progress)
+        val snapshot = ArrayList<MediaHistory.Entry>()
+        val staleCutoff = System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000
+        try {
+            ctx.contentResolver.query(TvContract.WatchNextPrograms.CONTENT_URI, null, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.int(TvContract.WatchNextPrograms.COLUMN_BROWSABLE, 1) == 0) continue
+                    val pkg = c.str(TvContract.WatchNextPrograms.COLUMN_PACKAGE_NAME) ?: continue
+                    val title = c.str(TvContract.WatchNextPrograms.COLUMN_TITLE) ?: continue
+                    val time = c.long(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS)
+                    if (time > 0L && time < staleCutoff) continue
+                    val position = c.long(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS)
+                    val duration = c.long(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS)
+                    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                    if (progress > 0.95f) continue // already finished
+                    val episode = c.str(TvContract.WatchNextPrograms.COLUMN_EPISODE_TITLE).orEmpty()
+                    val season = c.str(TvContract.WatchNextPrograms.COLUMN_SEASON_DISPLAY_NUMBER)
+                    val number = c.str(TvContract.WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER)
+                    val code = if (season != null && number != null) "S$season E$number" else ""
+                    val subtitle = listOf(code, episode).filter { it.isNotEmpty() }.joinToString(" · ")
+                    val art = c.str(TvContract.WatchNextPrograms.COLUMN_THUMBNAIL_URI)
+                        ?: c.str(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI)
+                    val intentUri = c.str(TvContract.WatchNextPrograms.COLUMN_INTENT_URI)
+                    val intent = intentUri?.let {
+                        try { Intent.parseUri(it, Intent.URI_INTENT_SCHEME) } catch (_: Exception) { null }
+                    } ?: ctx.packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: continue
+                    out += time to Show(title, subtitle, art, intent, pkg, progress)
+                    snapshot += MediaHistory.Entry(pkg, title, subtitle, art, intentUri, progress, time)
+                }
             }
+            if (snapshot.isNotEmpty()) MediaHistory.saveWatchNextSnapshot(ctx, snapshot)
+        } catch (e: Exception) {
+            Log.w("tvfreedom", "watch next query failed, using cached snapshot: $e")
+            for (e2 in MediaHistory.loadWatchNextSnapshot(ctx)) {
+                val intent = e2.intentUri?.let {
+                    try { Intent.parseUri(it, Intent.URI_INTENT_SCHEME) } catch (_: Exception) { null }
+                } ?: ctx.packageManager.getLeanbackLaunchIntentForPackage(e2.pkg) ?: continue
+                out += e2.timestampMs to Show(e2.title, e2.subtitle, e2.art, intent, e2.pkg, e2.progress)
+            }
+        }
+        // Merge recent MediaSession history for apps that don't publish Watch Next (e.g. YouTube).
+        val seenPkgs = out.map { "${it.second.pkg}/${it.second.title.lowercase()}" }.toHashSet()
+        for (h in MediaHistory.loadSessionHistory(ctx)) {
+            if ("${h.pkg}/${h.title.lowercase()}" in seenPkgs) continue
+            val intent = ctx.packageManager.getLeanbackLaunchIntentForPackage(h.pkg) ?: continue
+            out += h.timestampMs to Show(h.title, h.subtitle, h.art, intent, h.pkg, h.progress)
         }
         return out.sortedByDescending { it.first }.map { it.second }
             .distinctBy { it.intent?.toUri(0) ?: "${it.pkg}/${it.title}" }.take(MAX)

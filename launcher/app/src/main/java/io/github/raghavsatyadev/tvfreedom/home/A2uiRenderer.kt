@@ -37,6 +37,7 @@ class A2uiRenderer(
     private val watchControllers = ArrayList<ContinueWatching>()
     private val colorViews = ArrayList<(A2uiColors) -> Unit>()
     private var nowPlaying: NowPlaying? = null
+    private var oledCare: OledCare? = null
     private val wallpaperInfo: A2uiWallpaperInfo =
         if (spec.theme.wallpaperMode == "custom") A2uiWallpaperInfo.load(act) else A2uiWallpaperInfo.EMPTY
     private var activePalette: Palette
@@ -79,6 +80,7 @@ class A2uiRenderer(
         val content = buildNode(spec.rootId, visited, parentHorizontal = false)
             ?: FrameLayout(act)
         root.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        oledCare = OledCare(act, root, content)
 
         // Mount floating NowPlaying pill if surface opted in (automatically stays GONE while idle)
         val wantMedia = spec.dataModel.optJSONObject("sections")?.optBoolean("showNowPlaying", true) ?: true
@@ -392,6 +394,8 @@ class A2uiRenderer(
 
     fun onResume() {
         reloadApps(force = false)
+        backdrop.resume()
+        oledCare?.start()
         statusBars.forEach { it.start() }
         clockHeroes.forEach { it.start() }
         nowPlaying?.start()
@@ -401,9 +405,14 @@ class A2uiRenderer(
 
     fun onPause() {
         backdrop.pause()
+        oledCare?.stop()
         statusBars.forEach { it.stop() }
         clockHeroes.forEach { it.stop() }
         nowPlaying?.stop()
+    }
+
+    fun onUserActivity() {
+        oledCare?.onUserActivity()
     }
 
     fun onStop() {

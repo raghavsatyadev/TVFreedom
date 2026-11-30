@@ -67,6 +67,8 @@ class NowPlaying(root: FrameLayout) {
         }
     }
     private val changed = MediaSessionManager.OnActiveSessionsChangedListener { pick() }
+    private var retryAttempts = 0
+    private val retryBind = Runnable { start() }
 
     init {
         card.orientation = LinearLayout.HORIZONTAL
@@ -110,17 +112,23 @@ class NowPlaying(root: FrameLayout) {
         style()
     }
 
-    /** Home is shown: follow the media sessions (needs notification access, else the card stays hidden). */
+    /** Home is shown: follow the media sessions (with 3s backoff retry on SecurityException race after grant). */
     fun start() {
+        handler.removeCallbacks(retryBind)
         try {
             val s = sessions ?: ctx.getSystemService(MediaSessionManager::class.java).also { sessions = it }
             if (!listening) {
                 s!!.addOnActiveSessionsChangedListener(changed, listener, handler)
                 listening = true
             }
+            retryAttempts = 0
             pick()
         } catch (notAllowed: SecurityException) {
             card.visibility = View.GONE
+            if (retryAttempts < 3) {
+                retryAttempts++
+                handler.postDelayed(retryBind, 3_000L)
+            }
         } catch (notAllowed: NullPointerException) {
             card.visibility = View.GONE
         }
@@ -128,6 +136,8 @@ class NowPlaying(root: FrameLayout) {
 
     /** Home is hidden: let go of the sessions. */
     fun stop() {
+        handler.removeCallbacks(retryBind)
+        card.keepScreenOn = false
         if (listening) {
             try {
                 sessions?.removeOnActiveSessionsChangedListener(changed)
@@ -186,17 +196,23 @@ class NowPlaying(root: FrameLayout) {
         val m = meta
         val p = playing
         if (p == null || m == null || !(running || st == PlaybackState.STATE_PAUSED)) {
+            card.keepScreenOn = false
             if (card.visibility == View.VISIBLE) {
                 card.animate().alpha(0f).setInterpolator(Motion.DEFAULT_EFFECTS).setDuration(Motion.DEFAULT_EFFECTS_MS)
                     .withEndAction { card.visibility = View.GONE }.start()
             }
             return
         }
+        card.keepScreenOn = running
         var a = m.getText(MediaMetadata.METADATA_KEY_ARTIST)
         if (TextUtils.isEmpty(a)) a = m.getText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
         if (TextUtils.isEmpty(a)) a = appLabel(p.packageName)
-        title.text = m.getText(MediaMetadata.METADATA_KEY_TITLE)
+        val t = m.getText(MediaMetadata.METADATA_KEY_TITLE)
+        title.text = t
         artist.text = a
+        if (running && !TextUtils.isEmpty(t)) {
+            MediaHistory.recordSession(ctx, p.packageName, t.toString(), a?.toString().orEmpty())
+        }
         val bmp = m.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
         if (bmp !== shownArt) {
             shownArt = bmp

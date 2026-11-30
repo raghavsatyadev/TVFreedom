@@ -123,6 +123,24 @@ class MainActivity : Activity() {
         renderer.onBackPressed()
     }
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            if (::renderer.isInitialized) renderer.onUserActivity()
+            // Numeric keys 1-4 quick-switch HDMI 1-4 directly on Home (when drawer is closed).
+            if (::renderer.isInitialized && !renderer.drawer.isOpen) {
+                val hdmiNum = when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_1 -> 1
+                    android.view.KeyEvent.KEYCODE_2 -> 2
+                    android.view.KeyEvent.KEYCODE_3 -> 3
+                    android.view.KeyEvent.KEYCODE_4 -> 4
+                    else -> 0
+                }
+                if (hdmiNum > 0 && BrandInputs.openHdmiNumber(this, hdmiNum, ::open)) return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     /**
      * Mi TV workaround: clears accidental translucent window state on resume so Home redraws cleanly.
      */

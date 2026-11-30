@@ -40,9 +40,34 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private val wpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val scrimPaint = Paint()
     private val wpMatrix = Matrix()
+    private val orb1Matrix = Matrix()
+    private val orb2Matrix = Matrix()
     private val argb = ArgbEvaluator()
     private var animator: ValueAnimator? = null
     private var shadersDirty = true
+    private var auroraPhase = 0f
+    private var auroraRunning = false
+    private val lowRam = AppArtCache.detectLowRam(ctx)
+    private val auroraTick = object : Runnable {
+        override fun run() {
+            if (!auroraRunning || !isAttachedToWindow || windowVisibility != VISIBLE) return
+            auroraPhase += 0.012f
+            val w = width.toFloat().coerceAtLeast(1f)
+            val h = height.toFloat().coerceAtLeast(1f)
+            orb1Matrix.setTranslate(
+                kotlin.math.sin(auroraPhase.toDouble()).toFloat() * w * 0.08f,
+                kotlin.math.cos(auroraPhase * 0.7).toFloat() * h * 0.06f,
+            )
+            orb2Matrix.setTranslate(
+                kotlin.math.cos(auroraPhase * 0.6).toFloat() * w * 0.09f,
+                kotlin.math.sin(auroraPhase * 0.9).toFloat() * h * 0.07f,
+            )
+            orb1Paint.shader?.setLocalMatrix(orb1Matrix)
+            orb2Paint.shader?.setLocalMatrix(orb2Matrix)
+            invalidate()
+            postDelayed(this, 33L)
+        }
+    }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -126,6 +151,28 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
 
     fun pause() {
         animator?.cancel()
+        auroraRunning = false
+        removeCallbacks(auroraTick)
+    }
+
+    fun resume() {
+        if (!lowRam && !trueBlack && wallpaper == null && style in LIVE_AURORA_STYLES) {
+            if (!auroraRunning) {
+                auroraRunning = true
+                removeCallbacks(auroraTick)
+                post(auroraTick)
+            }
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) resume() else pause()
+    }
+
+    override fun onDetachedFromWindow() {
+        pause()
+        super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -248,6 +295,7 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         vignettePaint.shader = if (isLight) null else LinearGradient(
             0f, h * 0.62f, 0f, h, intArrayOf(0x00000000, 0x48000000), null, Shader.TileMode.CLAMP,
         )
+        BlurGlass.updateFromColors(topColor, baseColor, primaryGlow)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -270,6 +318,8 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     }
 
     companion object {
+        val LIVE_AURORA_STYLES = setOf("aurora_live", "sunset", "ocean", "forest", "violet", "ember", "graphite")
+
         fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or ((alpha and 0xFF) shl 24)
 
         fun blend(a: Int, b: Int, ratio: Float): Int {

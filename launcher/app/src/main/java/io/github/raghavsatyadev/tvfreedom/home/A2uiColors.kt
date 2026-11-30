@@ -79,6 +79,7 @@ data class A2uiWallpaperInfo(
             } catch (_: Throwable) {
                 Palette.DEFAULT_SEED
             }
+            BlurGlass.updateFromWallpaper(bmp)
             val hwBmp = try {
                 bmp.copy(Bitmap.Config.HARDWARE, false)?.also { bmp.recycle() } ?: bmp
             } catch (_: Throwable) {

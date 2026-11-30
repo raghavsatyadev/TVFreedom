@@ -20,6 +20,7 @@ object Config {
     const val TRUE_BLACK = "true_black"
     const val CONTINUE_WATCHING = "continue_watching"
     const val CAST_KEEP_ALIVE = "cast_keep_alive"
+    const val OLED_CARE = "oled_care"
 
     private const val BLACK = 0xFF000000.toInt()
 
@@ -53,6 +54,9 @@ object Config {
 
     /** Android 14+ Chromecast keep-alive binding (default ON). Set to "0" to opt out. */
     fun castKeepAlive(ctx: Context): Boolean = prefs(ctx).getString(CAST_KEEP_ALIVE, "1") != "0"
+
+    /** Opt-in OLED burn-in care (micro pixel-shift orbit + idle dim + night shade). */
+    fun oledCare(ctx: Context): Boolean = prefs(ctx).getString(OLED_CARE, "") == "1" || trueBlack(ctx)
 
     fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

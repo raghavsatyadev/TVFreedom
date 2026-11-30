@@ -205,7 +205,7 @@ object A2uiTemplates {
         NORDIC_FJORD,
     )
 
-    val ALL: List<A2uiDocument> = CORE + A2uiAddonTemplates.ALL
+    val ALL: List<A2uiDocument> = CORE + A2uiAddonTemplates.ALL + A2uiShowcaseTemplates.ALL
 
     /** Composition presets offered in the interactive A2UI Studio customizer. */
     val COMPOSITIONS: List<Pair<String, A2uiDocument>> = listOf(

@@ -43,7 +43,7 @@ class ConfigReceiver : BroadcastReceiver() {
     private companion object {
         val STRINGS = arrayOf(
             Favourites.KEY, Config.PLACE, Config.LATITUDE, Config.LONGITUDE, Config.CALENDARS, Config.BRAND_COLOR,
-            Config.TRUE_BLACK, Config.CONTINUE_WATCHING, Config.CAST_KEEP_ALIVE, Look.SHAPE, Look.NAMES, Look.ACCENT,
+            Config.TRUE_BLACK, Config.CONTINUE_WATCHING, Config.CAST_KEEP_ALIVE, Config.OLED_CARE, Look.SHAPE, Look.NAMES, Look.ACCENT,
             Look.LAYOUT, Look.CLOCK, Look.BACKGROUND,
         )
 
