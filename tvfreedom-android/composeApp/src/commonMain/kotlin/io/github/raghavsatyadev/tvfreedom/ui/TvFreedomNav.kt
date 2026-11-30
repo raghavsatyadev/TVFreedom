@@ -5,21 +5,17 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.NavigationEvent
 
 /**
  * The screen back leads to from [screen], or null where back leaves the app.
@@ -78,35 +74,16 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     fadeOut(tween(180)))
         },
         popTransitionSpec = {
-            (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 8 } +
+            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
                 fadeIn(tween(180))) togetherWith
-                (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } +
-                    fadeOut(tween(180)))
+                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
+                    fadeOut(tween(200)))
         },
-        predictivePopTransitionSpec = { swipeEdge ->
-            val slideSign = when (swipeEdge) {
-                NavigationEvent.EDGE_LEFT -> 1
-                NavigationEvent.EDGE_RIGHT -> -1
-                else -> 0
-            }
-            val origin = when (swipeEdge) {
-                NavigationEvent.EDGE_LEFT -> TransformOrigin(0.75f, 0.5f)
-                NavigationEvent.EDGE_RIGHT -> TransformOrigin(0.25f, 0.5f)
-                else -> TransformOrigin.Center
-            }
+        predictivePopTransitionSpec = {
             val linearFloat = tween<Float>(260, easing = LinearEasing)
             val linearOffset = tween<IntOffset>(260, easing = LinearEasing)
-            val enter = scaleIn(
-                animationSpec = linearFloat,
-                initialScale = 0.94f,
-            ) + slideInHorizontally(linearOffset) { -slideSign * (it / 12) } +
-                fadeIn(linearFloat, initialAlpha = 0.85f)
-            val exit = scaleOut(
-                animationSpec = linearFloat,
-                targetScale = 0.88f,
-                transformOrigin = origin,
-            ) + slideOutHorizontally(linearOffset) { slideSign * (it / 8) } +
-                fadeOut(tween(durationMillis = 90, delayMillis = 170, easing = LinearEasing), targetAlpha = 0f)
+            val enter = slideInHorizontally(linearOffset) { -it / 10 } + fadeIn(linearFloat)
+            val exit = slideOutHorizontally(linearOffset) { it / 4 } + fadeOut(linearFloat)
             enter togetherWith exit
         },
         entryProvider = entryProvider {
