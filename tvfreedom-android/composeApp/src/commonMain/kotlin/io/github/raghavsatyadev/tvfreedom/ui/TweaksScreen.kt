@@ -73,6 +73,7 @@ fun TweaksScreen(vm: TvFreedomViewModel) {
         onTakeScreenshot = vm::captureTvScreenshot,
         onSaveScreenshot = vm::saveCapturedScreenshot,
         onFixChromecast = vm::fixBrokenChromecast,
+        onSafeRedirect = vm::toggleSafeRedirect,
     )
 }
 
@@ -98,6 +99,7 @@ fun TweaksContent(
     onTakeScreenshot: () -> Unit = {},
     onSaveScreenshot: () -> Unit = {},
     onFixChromecast: () -> Unit = {},
+    onSafeRedirect: (Boolean) -> Unit = {},
 ) {
     val s = state
     val tw = s.tweaks
@@ -254,7 +256,7 @@ fun TweaksContent(
             SegmentedListItem(
                 checked = st.fastAnimations,
                 onCheckedChange = { fast -> onAnimations(if (fast) "0.5" else "1.0") },
-                shapes = seg(0, 3),
+                shapes = seg(0, 4),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Speed, null) },
@@ -262,10 +264,22 @@ fun TweaksContent(
                 trailingContent = { Switch(st.fastAnimations, null) },
             ) { Text("Faster animations") }
         }
+        item(key = "perf:redirect") {
+            SegmentedListItem(
+                checked = st.safeRedirectEnabled,
+                onCheckedChange = onSafeRedirect,
+                shapes = seg(1, 4),
+                colors = segColors(),
+                enabled = !s.busy,
+                leadingContent = { Icon(Icons.Tv, null) },
+                supportingContent = { Text("Redirects Home without disabling stock launcher (Fire OS, TCL, fragile Google TV 14). Keeps held Volume working.") },
+                trailingContent = { Switch(st.safeRedirectEnabled, null) },
+            ) { Text("Safe Home Redirect mode") }
+        }
         item(key = "perf:cast") {
             SegmentedListItem(
                 onClick = onFixChromecast,
-                shapes = seg(1, 3),
+                shapes = seg(2, 4),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
@@ -275,7 +289,7 @@ fun TweaksContent(
         item(key = "perf:cache") {
             SegmentedListItem(
                 onClick = onClearCaches,
-                shapes = seg(2, 3),
+                shapes = seg(3, 4),
                 colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Clean, null) },

@@ -183,3 +183,15 @@ fun TvFreedomViewModel.fixBrokenChromecast() = job("Checking Chromecast") {
     val (ok, msg) = withContext(Dispatchers.IO) { TweaksOps(t).fixChromecast() }
     if (ok) update { copy(notice = msg) } else tell(msg)
 }
+
+fun TvFreedomViewModel.toggleSafeRedirect(enable: Boolean) = job(if (enable) "Enabling Safe Redirect" else "Disabling Safe Redirect") {
+    val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val brand = state.info?.brand.orEmpty()
+    val msg = withContext(Dispatchers.IO) {
+        if (enable) io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.enableSafeRedirect(t, brand)
+        else io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.disableSafeRedirect(t)
+    }
+    val st = withContext(Dispatchers.IO) { TweaksOps(t).readState() }
+    setTweaks { copy(state = st) }
+    update { copy(notice = msg) }
+}

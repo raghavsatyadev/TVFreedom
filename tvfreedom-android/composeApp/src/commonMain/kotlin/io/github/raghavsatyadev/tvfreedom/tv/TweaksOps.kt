@@ -29,6 +29,7 @@ data class TweaksState(
     val fastAnimations: Boolean = false,
     val animScale: String = "1.0",
     val freeStorageMb: Long = 0L,
+    val safeRedirectEnabled: Boolean = false,
 )
 
 /** Standalone Tweaks: live Private DNS, animation speed, clear caches, screenshot, and 3rd-party home screens. */
@@ -60,6 +61,7 @@ class TweaksOps(private val tv: Tv) {
         val dnsHost = s["DNSHOST"].orEmpty().trim().takeIf { it.isNotEmpty() && it != "null" } ?: ExtraOps.DNS_HOST
         val anim = s["ANIM"].orEmpty().trim().takeIf { it.isNotEmpty() && it != "null" } ?: "1.0"
         val (used, total) = MonitorParse.dfDataMb(s["DF"].orEmpty())
+        val safeRedirect = SafeRedirectOps.isSafeRedirectEnabled(tv)
         return TweaksState(
             sdk = sdk,
             currentHomePkg = currentHome,
@@ -71,6 +73,7 @@ class TweaksOps(private val tv: Tv) {
             fastAnimations = anim == "0.5" || anim == "0" || anim == "0.0",
             animScale = anim,
             freeStorageMb = (total - used).coerceAtLeast(0L),
+            safeRedirectEnabled = safeRedirect,
         )
     }
 

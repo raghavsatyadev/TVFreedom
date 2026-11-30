@@ -22,6 +22,8 @@ class MainActivity : Activity() {
     private lateinit var renderer: A2uiRenderer
     private lateinit var castKeepAlive: CastKeepAlive
     private var loadedStamp: Long = -1L
+    private var lastMuteMs: Long = 0L
+    private var lastHdmiToggle: Int = 2
     private val stopStickyBg = Runnable { stopStickyBackgroundApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,6 +91,7 @@ class MainActivity : Activity() {
             ((if (wpFile.isFile) wpFile.lastModified() else 0L) shl 1)
         if (stamp != loadedStamp) mountSurface()
         renderer.onResume()
+        BootReceiver.selfHealRedirect(this)
         root.removeCallbacks(stopStickyBg)
         stopStickyBackgroundApps()
         root.postDelayed(stopStickyBg, STICKY_BG_DELAY_MS)
@@ -134,6 +137,16 @@ class MainActivity : Activity() {
                 ) {
                     renderer.quickPanel.openPanel()
                     return true
+                }
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastMuteMs in 80L..600L) {
+                        lastMuteMs = 0L
+                        lastHdmiToggle = if (lastHdmiToggle == 1) 2 else 1
+                        if (BrandInputs.openHdmiNumber(this, lastHdmiToggle, ::open)) return true
+                    } else {
+                        lastMuteMs = now
+                    }
                 }
                 val hdmiNum = when (event.keyCode) {
                     android.view.KeyEvent.KEYCODE_1 -> 1
