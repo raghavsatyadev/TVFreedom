@@ -128,7 +128,9 @@ class A2uiAllAppsDrawer(
                     true
                 }
                 tile.card.setOnFocusChangeListener { _, f -> tile.setFocusedState(f) }
+                val holdOk = HoldOkHelper(tile.card) { v -> showAppMenu(item, v) }
                 tile.card.setOnKeyListener { _, keyCode, event ->
+                    if (holdOk.onKey(keyCode, event)) return@setOnKeyListener true
                     if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                     when {
                         keyCode == KeyEvent.KEYCODE_BACK -> { close(); true }

@@ -80,7 +80,8 @@ class ClockDream : DreamService() {
         content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         weatherView = findViewById(R.id.dreamWeather)
         eventsView = findViewById(R.id.dreamEvents)
-        if (Config.dreamMode(this) == "museum") {
+        val mode = Config.dreamMode(this)
+        if (mode == "museum") {
             val root = content.parent as? FrameLayout
             if (root != null) {
                 val img = ImageView(this).apply {
@@ -98,6 +99,25 @@ class ClockDream : DreamService() {
                 root.addView(cap, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START))
                 museumImage = img
                 museumCaption = cap
+            }
+        } else if (mode == "dots24" || mode == "splitflap") {
+            val box = content as? LinearLayout
+            if (box != null) {
+                val density = resources.displayMetrics.density
+                val bar = TextView(this).apply {
+                    val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                    text = if (mode == "dots24") {
+                        (0 until 24).joinToString(" ") { if (it == hr) "\u25CF" else "\u25CB" }
+                    } else {
+                        "[ DEPARTURES \u00B7 LIVE ]"
+                    }
+                    setTextColor(0xB3FFFFFF.toInt())
+                    textSize = if (mode == "dots24") 14f else 15f
+                    letterSpacing = if (mode == "splitflap") 0.22f else 0.08f
+                    setPadding(0, (10 * density).toInt(), 0, (6 * density).toInt())
+                    typeface = android.graphics.Typeface.MONOSPACE
+                }
+                box.addView(bar)
             }
         }
         Branding.applyDream(this, findViewById(R.id.dreamLogo))

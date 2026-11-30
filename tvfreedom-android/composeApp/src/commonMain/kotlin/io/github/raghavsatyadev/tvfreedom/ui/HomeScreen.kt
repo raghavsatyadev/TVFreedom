@@ -127,6 +127,19 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
             }) { Text("$columns per row") }
 
         GroupLabel("Extras, off unless you turn them on")
+        if (draft.wifiOwnedBySetupWraith) {
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+            ) {
+                Text(
+                    "Your TV's Wi-Fi was set up by Setup Wizard. TVFreedom is keeping it enabled so Wi-Fi stays connected — use Safe Home Redirect in Tweaks if the stock Home returns.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+        }
         val hasMiTvPlus = draft.miTvPlusBgMode != null
         val miTvAlreadyOff = draft.miTvPlusBgMode == "ignore"
         val extraCount = if (hasMiTvPlus) 3 else 2

@@ -292,7 +292,11 @@ class A2uiAppGridView(
                     onAppFocused(item)
                 }
             }
+            val holdOk = HoldOkHelper(holder.tile.card) { v ->
+                if (item.isAdd) onAddFavourite(v) else onAppMenu(item, v)
+            }
             holder.tile.card.setOnKeyListener { view, keyCode, event ->
+                if (holdOk.onKey(keyCode, event)) return@setOnKeyListener true
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (keyCode) {
                     KeyEvent.KEYCODE_MENU -> {
