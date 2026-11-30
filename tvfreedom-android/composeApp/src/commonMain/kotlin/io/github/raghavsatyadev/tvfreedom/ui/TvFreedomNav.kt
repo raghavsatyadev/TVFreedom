@@ -1,7 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -43,6 +42,13 @@ internal fun backStackFor(current: Screen, busy: Boolean, hasTv: Boolean, onboar
     return stack
 }
 
+/** Shared pop transition so in-app back, hardware Back, and predictive edge swipes use the exact same curve. */
+private fun tvFreedomPopTransition(): ContentTransform =
+    (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
+        fadeIn(tween(180))) togetherWith
+        (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
+            fadeOut(tween(200)))
+
 /** Shows the view model's screen with Navigation 3 and full edge-aware predictive-back motion. */
 @Composable
 fun TvFreedomNav(vm: TvFreedomViewModel) {
@@ -73,19 +79,8 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                 (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
                     fadeOut(tween(180)))
         },
-        popTransitionSpec = {
-            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
-                fadeIn(tween(180))) togetherWith
-                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
-                    fadeOut(tween(200)))
-        },
-        predictivePopTransitionSpec = {
-            val linearFloat = tween<Float>(260, easing = LinearEasing)
-            val linearOffset = tween<IntOffset>(260, easing = LinearEasing)
-            val enter = slideInHorizontally(linearOffset) { -it / 10 } + fadeIn(linearFloat)
-            val exit = slideOutHorizontally(linearOffset) { it / 4 } + fadeOut(linearFloat)
-            enter togetherWith exit
-        },
+        popTransitionSpec = { tvFreedomPopTransition() },
+        predictivePopTransitionSpec = { tvFreedomPopTransition() },
         entryProvider = entryProvider {
             entry<Screen> { screen ->
                 when (screen) {
