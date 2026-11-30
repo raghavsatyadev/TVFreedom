@@ -45,6 +45,7 @@ class A2uiRenderer(
     private val idleSeed: Int
 
     val drawer: A2uiAllAppsDrawer
+    val quickPanel: QuickPanel
 
     init {
         idleSeed = when {
@@ -55,6 +56,10 @@ class A2uiRenderer(
         }
         activePalette = apps.paletteOf(idleSeed)
         activeColors = A2uiColors.resolve(spec.theme, activePalette, wallpaperInfo)
+        quickPanel = QuickPanel(act, root, open) {
+            oledCare?.start()
+            reloadApps(force = true)
+        }
         drawer = A2uiAllAppsDrawer(
             act = act,
             root = root,
@@ -424,7 +429,7 @@ class A2uiRenderer(
         wallpaperInfo.recycle()
     }
 
-    fun onBackPressed(): Boolean = drawer.close()
+    fun onBackPressed(): Boolean = quickPanel.close() || drawer.close()
 
     private fun parseNodeHex(raw: String): Int {
         val s = raw.trim()

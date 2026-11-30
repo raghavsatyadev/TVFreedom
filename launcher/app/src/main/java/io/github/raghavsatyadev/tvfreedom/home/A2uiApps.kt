@@ -120,12 +120,17 @@ class A2uiApps(private val ctx: Context) {
     private fun collect(pm: PackageManager, category: String, out: MutableMap<String, AppItem>) {
         val leanback = category == Intent.CATEGORY_LEANBACK_LAUNCHER
         val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+        val userHidden = AppOverrides.hiddenSet(ctx)
+        val kids = AppOverrides.isKidsMode(ctx)
+        val kidsAllow = if (kids) AppOverrides.kidsAllowlist(ctx) else emptySet()
         for (ri in list) {
             val ai = ri.activityInfo ?: continue
             val pkg = ai.packageName
-            if (out.containsKey(pkg) || pkg == ctx.packageName || hidden.contains(pkg)) continue
+            if (out.containsKey(pkg) || pkg == ctx.packageName || hidden.contains(pkg) || pkg in userHidden) continue
+            if (kids && kidsAllow.isNotEmpty() && pkg !in kidsAllow) continue
             if (!leanback && ai.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0) continue
-            val label = ri.loadLabel(pm).toString().trim().ifEmpty { pkg.substringAfterLast('.') }
+            val label = AppOverrides.alias(ctx, pkg)
+                ?: ri.loadLabel(pm).toString().trim().ifEmpty { pkg.substringAfterLast('.') }
             out[pkg] = AppItem(label, ComponentName(pkg, ai.name), leanback, false, false, ri)
         }
     }

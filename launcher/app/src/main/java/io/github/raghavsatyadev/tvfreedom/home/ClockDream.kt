@@ -2,13 +2,25 @@ package io.github.raghavsatyadev.tvfreedom.home
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.service.dreams.DreamService
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -26,15 +38,35 @@ class ClockDream : DreamService() {
     private var glowColor = 0
     private var weatherView: TextView? = null
     private lateinit var eventsView: LinearLayout
+    private var museumImage: ImageView? = null
+    private var museumCaption: TextView? = null
     private var ticks = 0
+    private var receiverRegistered = false
+
+    private val wakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            // Suspend-to-RAM wake recovery: refresh clock placement & schedule cleanly.
+            handler.removeCallbacks(tick)
+            placeClock()
+            scheduleNextMinute()
+        }
+    }
 
     private val tick: Runnable = object : Runnable {
         override fun run() {
             if (++ticks % REFRESH_EVERY_TICKS == 0) refreshInfo()
+            if (Config.dreamMode(applicationContext) == "museum" && ticks % 3 == 0) refreshMuseumArt()
             moveClock()
             shiftGlow()
-            handler.postDelayed(this, MOVE_MS)
+            scheduleNextMinute()
         }
+    }
+
+    private fun scheduleNextMinute() {
+        val now = System.currentTimeMillis()
+        val delayMs = (60_000L - (now % 60_000L) + 50L).coerceIn(1_000L, 60_050L)
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick, delayMs)
     }
 
     override fun onAttachedToWindow() {
@@ -45,8 +77,29 @@ class ClockDream : DreamService() {
         setContentView(R.layout.dream_clock)
 
         content = findViewById(R.id.dreamContent)
+        content.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         weatherView = findViewById(R.id.dreamWeather)
         eventsView = findViewById(R.id.dreamEvents)
+        if (Config.dreamMode(this) == "museum") {
+            val root = content.parent as? FrameLayout
+            if (root != null) {
+                val img = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    alpha = 0f
+                }
+                val cap = TextView(this).apply {
+                    setTextColor(0xCCFFFFFF.toInt())
+                    setBackgroundColor(0x66000000)
+                    textSize = 13f
+                    val p = (12 * resources.displayMetrics.density).toInt()
+                    setPadding(p, p / 2, p, p / 2)
+                }
+                root.addView(img, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                root.addView(cap, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START))
+                museumImage = img
+                museumCaption = cap
+            }
+        }
         Branding.applyDream(this, findViewById(R.id.dreamLogo))
         val ambient = findViewById<View>(R.id.dreamAmbient)
         glow.gradientType = GradientDrawable.RADIAL_GRADIENT
@@ -67,13 +120,37 @@ class ClockDream : DreamService() {
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        if (!receiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction("tcl.sys.intent.action.STR_RESUME_COMPLETED")
+            }
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(wakeReceiver, filter, RECEIVER_NOT_EXPORTED)
+            else registerReceiver(wakeReceiver, filter)
+            receiverRegistered = true
+        }
         content.alpha = 0f
         content.post {
             placeClock()
             content.animate().alpha(1f).setDuration(1200).start()
         }
         refreshInfo()
-        handler.postDelayed(tick, MOVE_MS)
+        if (Config.dreamMode(this) == "museum") refreshMuseumArt()
+        scheduleNextMinute()
+    }
+
+    private fun refreshMuseumArt() {
+        Thread({
+            val art = MuseumArt.nextArtwork(applicationContext) ?: return@Thread
+            handler.post {
+                val img = museumImage ?: return@post
+                img.animate().alpha(0f).setDuration(500).withEndAction {
+                    img.setImageBitmap(art.bitmap)
+                    img.animate().alpha(0.55f).setDuration(1500).start()
+                }.start()
+                museumCaption?.text = "${art.title}  \u00B7  ${art.artist}  (${art.credit})"
+            }
+        }, "dream-art").start()
     }
 
     /** Fetch weather and events off the main thread, then show them. */
@@ -103,6 +180,10 @@ class ClockDream : DreamService() {
 
     override fun onDreamingStopped() {
         handler.removeCallbacks(tick)
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(wakeReceiver) }
+            receiverRegistered = false
+        }
         super.onDreamingStopped()
     }
 

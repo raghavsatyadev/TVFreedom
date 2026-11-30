@@ -126,8 +126,15 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             if (::renderer.isInitialized) renderer.onUserActivity()
-            // Numeric keys 1-4 quick-switch HDMI 1-4 directly on Home (when drawer is closed).
-            if (::renderer.isInitialized && !renderer.drawer.isOpen) {
+            // Numeric keys 1-4 quick-switch HDMI 1-4, Menu/Notification opens Quick Settings panel on Home.
+            if (::renderer.isInitialized && !renderer.drawer.isOpen && !renderer.quickPanel.isOpen) {
+                if ((event.keyCode == android.view.KeyEvent.KEYCODE_MENU ||
+                        event.keyCode == android.view.KeyEvent.KEYCODE_NOTIFICATION) &&
+                    !AppOverrides.isKioskLocked(this)
+                ) {
+                    renderer.quickPanel.openPanel()
+                    return true
+                }
                 val hdmiNum = when (event.keyCode) {
                     android.view.KeyEvent.KEYCODE_1 -> 1
                     android.view.KeyEvent.KEYCODE_2 -> 2

@@ -205,6 +205,12 @@ class A2uiAllAppsDrawer(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try { act.startActivity(intent) } catch (_: Exception) {}
         }
+        if (!AppOverrides.isKioskLocked(act)) {
+            menu.addRow(R.drawable.ic_star_off, "Hide from Home", -1) {
+                AppOverrides.setHidden(act, item.pkg, true)
+                onAppsChanged(null)
+            }
+        }
         menu.showAbove(anchor)
     }
 

@@ -54,13 +54,18 @@ object DreamInfo {
         return weather
     }
 
-    /** Next events ("Diwali  ·  Sun 8 Nov") from the configured calendars; empty without permission. */
+    /** Next events ("Diwali  ·  Sun 8 Nov") from synced calendars and optional sign-in-free `.ics` URL. */
     fun events(ctx: Context): List<String> {
-        if (ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-            return emptyList()
+        val seen = LinkedHashSet<String>()   // the same holiday calendar can be synced twice
+        val ical = Config.icalUrl(ctx)
+        if (ical.isNotEmpty()) {
+            seen.addAll(IcalParser.upcomingEvents(ctx, ical, MAX_EVENTS))
+        }
+        if (seen.size >= MAX_EVENTS || ctx.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            return seen.take(MAX_EVENTS)
         }
         val names = Config.calendars(ctx).split("|").map { it.trim() }.filter { it.isNotEmpty() }
-        if (names.isEmpty()) return emptyList()
+        if (names.isEmpty()) return seen.take(MAX_EVENTS)
         val sel = CalendarContract.Instances.CALENDAR_DISPLAY_NAME + " IN (" + names.joinToString(",") { "?" } + ")"
         val now = System.currentTimeMillis()
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
@@ -76,7 +81,6 @@ object DreamInfo {
         today.clear()
         today.set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
         val todayUtc = today.timeInMillis
-        val seen = LinkedHashSet<String>()   // the same holiday calendar can be synced twice
         try {
             ctx.contentResolver.query(
                 uri.build(),

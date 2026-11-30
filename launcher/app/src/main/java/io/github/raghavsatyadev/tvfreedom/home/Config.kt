@@ -21,6 +21,8 @@ object Config {
     const val CONTINUE_WATCHING = "continue_watching"
     const val CAST_KEEP_ALIVE = "cast_keep_alive"
     const val OLED_CARE = "oled_care"
+    const val DREAM_MODE = "dream_mode"
+    const val ICAL_URL = "ical_url"
 
     private const val BLACK = 0xFF000000.toInt()
 
@@ -57,6 +59,12 @@ object Config {
 
     /** Opt-in OLED burn-in care (micro pixel-shift orbit + idle dim + night shade). */
     fun oledCare(ctx: Context): Boolean = prefs(ctx).getString(OLED_CARE, "") == "1" || trueBlack(ctx)
+
+    /** ClockDream mode: classic | dots24 | museum | splitflap. */
+    fun dreamMode(ctx: Context): String = prefs(ctx).getString(DREAM_MODE, "classic").orEmpty().ifEmpty { "classic" }
+
+    /** Optional sign-in-free `.ics` iCal calendar URL for ClockDream events. */
+    fun icalUrl(ctx: Context): String = prefs(ctx).getString(ICAL_URL, "").orEmpty().trim()
 
     fun prefs(ctx: Context): SharedPreferences = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
