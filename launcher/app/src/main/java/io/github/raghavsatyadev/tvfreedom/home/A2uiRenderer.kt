@@ -129,6 +129,13 @@ class A2uiRenderer(
             (node.str("mode", "dock") == "wall" || node.str("mode", "dock") == "banner")
 
         val lp = when {
+            node.component == "Divider" -> {
+                val vertical = node.str("orientation", "horizontal") == "vertical"
+                LinearLayout.LayoutParams(
+                    if (vertical) dp(1f) else LinearLayout.LayoutParams.MATCH_PARENT,
+                    if (vertical) LinearLayout.LayoutParams.MATCH_PARENT else dp(1f),
+                )
+            }
             parentHorizontal -> {
                 val w = when {
                     weight > 0f -> 0
@@ -139,7 +146,12 @@ class A2uiRenderer(
                 LinearLayout.LayoutParams(w, h, weight)
             }
             else -> {
-                val w = if (fixedW > 0) dp(fixedW.toFloat()) else LinearLayout.LayoutParams.MATCH_PARENT
+                val wrapW = node.component == "Badge" || node.component == "QuickActions"
+                val w = when {
+                    fixedW > 0 -> dp(fixedW.toFloat())
+                    wrapW -> LinearLayout.LayoutParams.WRAP_CONTENT
+                    else -> LinearLayout.LayoutParams.MATCH_PARENT
+                }
                 val effWeight = if (weight > 0f) weight else if (defaultFill) 1f else 0f
                 val h = when {
                     effWeight > 0f -> 0
@@ -199,19 +211,35 @@ class A2uiRenderer(
                 nodeBg != 0 -> A2uiBackdropView.withAlpha(nodeBg, 0xCC)
                 spec.theme.trueBlack && style == "outline" -> 0x00000000
                 spec.theme.trueBlack -> 0xCC111218.toInt()
-                style == "tonal" || style == "elevated" -> A2uiBackdropView.withAlpha(c.accentContainer, 0xCC)
+                style == "tonal" || style == "elevated" -> if (c.isLight) {
+                    A2uiBackdropView.withAlpha(A2uiBackdropView.blend(c.surfaceFill, c.accent, 0.16f), 0xE6)
+                } else {
+                    A2uiBackdropView.withAlpha(c.accentContainer, 0xCC)
+                }
                 style == "outline" -> if (c.isLight) 0x18FFFFFF else 0x16000000
                 style == "flat" -> A2uiBackdropView.withAlpha(c.surfaceFill, 0xC4)
                 else -> c.dockFill
             }
             bg.setColor(fill)
-            val stroke = if (style == "flat") 0 else c.border
+            val stroke = when (style) {
+                "flat" -> 0
+                "outline" -> A2uiBackdropView.withAlpha(c.accent, 0x72)
+                else -> c.border
+            }
             bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
         }
         val childId = node.str("child", "").ifEmpty { node.strList("children").firstOrNull().orEmpty() }
         if (childId.isNotEmpty()) {
+            val childSpec = spec.components[childId]
+            val fillH = childSpec?.component == "Column" || childSpec?.component == "Row" || childSpec?.component == "AppGrid"
             buildNode(childId, visited, parentHorizontal = false)?.let {
-                card.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+                card.addView(
+                    it,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        if (fillH) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
             }
         }
         return card

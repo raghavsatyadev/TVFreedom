@@ -92,7 +92,7 @@ data class A2uiDocument(
         val shape = when (grid?.str("shape", "squircle")) {
             "circle", "pill" -> "circle"
             "flower" -> "flower"
-            "squircle", "rounded" -> "square"
+            "squircle", "rounded", "sharp" -> "square"
             else -> ""
         }
         val names = when (grid?.str("labels", "always")) {
@@ -107,12 +107,12 @@ data class A2uiDocument(
         }
         val clock = when (clockHero?.str("variant", "")) {
             "analog" -> "analog"
-            "editorial", "stacked" -> "big"
+            "editorial", "stacked", "splitflap" -> "big"
             else -> ""
         }
         val bg = when (theme.backdrop) {
-            "horizon", "spotlight", "mesh" -> "glow"
-            "minimal", "oled", "cinema" -> "plain"
+            "horizon", "spotlight", "mesh", "sunset", "ocean", "forest", "aurora_live", "bicolor", "halo" -> "glow"
+            "minimal", "oled", "cinema", "graphite", "grid" -> "plain"
             else -> ""
         }
         return TvLook(cols, theme.trueBlack, shape, names, theme.accent, layout, clock, bg)
@@ -127,17 +127,21 @@ object A2uiCatalog {
         "FocusSpotlight", "ContinueWatching", "NowPlaying", "AppGrid",
         "Text", "Badge", "Divider", "QuickActions",
     )
-    val BACKDROPS = listOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled", "wallpaper")
+    val BACKDROPS = listOf(
+        "aurora", "aurora_live", "spotlight", "mesh", "horizon", "cinema",
+        "sunset", "ocean", "forest", "graphite", "grid", "bicolor", "halo",
+        "minimal", "oled", "wallpaper",
+    )
     val THEME_MODES = listOf("auto", "dark", "light")
     val SURFACES = listOf("glass", "elevated", "outline", "flat")
     val DENSITIES = listOf("airy", "balanced", "compact")
     val GRID_MODES = listOf("dock", "wall", "banner", "rail")
     val TILE_STYLES = listOf("glass", "color", "banner", "tinted", "minimal")
-    val TILE_SHAPES = listOf("squircle", "rounded", "circle", "flower", "mixed")
+    val TILE_SHAPES = listOf("squircle", "rounded", "sharp", "circle", "flower", "mixed")
     val LABEL_MODES = listOf("always", "focus", "off")
     val FOCUS_STYLES = listOf("glow", "ring", "elevate", "glass")
     val DOCK_STYLES = listOf("floating", "pill", "edge", "none")
-    val CLOCK_VARIANTS = listOf("editorial", "stacked", "analog", "compact")
+    val CLOCK_VARIANTS = listOf("editorial", "stacked", "splitflap", "analog", "compact")
     val CLOCK_SIZES = listOf("sm", "md", "lg", "xl")
     val PILL_STYLES = listOf("glass", "tonal", "minimal", "icon")
     val SPOTLIGHT_VARIANTS = listOf("cinematic", "minimal", "ticker")
@@ -359,7 +363,7 @@ object A2uiCodec {
         val mode = (props["mode"] as? JsonPrimitive)?.content?.lowercase() ?: "dock"
         require(mode in A2uiCatalog.GRID_MODES) { "$id.mode must be one of ${A2uiCatalog.GRID_MODES.joinToString()}" }
         val cols = (props["columns"] as? JsonPrimitive)?.intOrNull ?: 5
-        props["columns"] = JsonPrimitive(cols.coerceIn(3, 7))
+        props["columns"] = JsonPrimitive(cols.coerceIn(2, 7))
         val style = (props["tileStyle"] as? JsonPrimitive)?.content?.lowercase() ?: if (mode == "banner") "banner" else "glass"
         require(style in A2uiCatalog.TILE_STYLES) { "$id.tileStyle must be one of ${A2uiCatalog.TILE_STYLES.joinToString()}" }
         val shape = (props["shape"] as? JsonPrimitive)?.content?.lowercase() ?: "squircle"

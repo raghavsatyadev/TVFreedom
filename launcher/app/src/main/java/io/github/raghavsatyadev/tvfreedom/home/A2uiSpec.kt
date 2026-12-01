@@ -363,7 +363,11 @@ data class A2uiSurfaceSpec(
             )
         }
 
-        private val BACKDROPS = setOf("aurora", "spotlight", "mesh", "horizon", "cinema", "minimal", "oled", "wallpaper")
+        private val BACKDROPS = setOf(
+            "aurora", "aurora_live", "spotlight", "mesh", "horizon", "cinema",
+            "sunset", "ocean", "forest", "graphite", "grid", "bicolor", "halo",
+            "minimal", "oled", "wallpaper",
+        )
         private val SURFACES = setOf("glass", "elevated", "outline", "flat")
         private val DENSITIES = setOf("airy", "balanced", "compact")
     }

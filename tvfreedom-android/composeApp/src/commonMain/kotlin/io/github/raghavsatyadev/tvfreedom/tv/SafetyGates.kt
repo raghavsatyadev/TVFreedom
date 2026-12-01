@@ -3,7 +3,6 @@ package io.github.raghavsatyadev.tvfreedom.tv
 import io.github.raghavsatyadev.tvfreedom.core.Guard
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -140,7 +139,7 @@ object SafetyGates {
 
     /** Write TV-side JSON backup marker into TVFreedom Home's private storage (`/marker`). */
     suspend fun writeTvMarker(tv: Tv, marker: TvBackupMarker): String {
-        val bytes = json.encodeToString(marker).encodeToByteArray()
+        val bytes = json.encodeToString(TvBackupMarker.serializer(), marker).encodeToByteArray()
         return runCatching {
             tv.exec("head -c ${bytes.size} | content write --uri ${HomeOps.MARKER_URI}", bytes, 30_000)
                 .decodeToString().trim()
@@ -151,7 +150,7 @@ object SafetyGates {
     suspend fun readTvMarker(tv: Tv): TvBackupMarker? {
         val raw = runCatching { tv.sh("content read --uri ${HomeOps.MARKER_URI} 2>/dev/null").trim() }.getOrDefault("")
         if (!raw.startsWith("{")) return null
-        return runCatching { json.decodeFromString<TvBackupMarker>(raw) }.getOrNull()
+        return runCatching { json.decodeFromString(TvBackupMarker.serializer(), raw) }.getOrNull()
     }
 
     /** Flush filesystem buffers before reboot so budget MediaTek/eMMC TVs keep `pm disable-user` state. */

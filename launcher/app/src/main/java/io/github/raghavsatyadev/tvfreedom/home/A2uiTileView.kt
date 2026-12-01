@@ -94,7 +94,7 @@ class A2uiTileView(
         val iconLp = FrameLayout.LayoutParams(iconSize, if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else iconSize, Gravity.CENTER)
         iconView.scaleType = if (cfg.tileStyle == "banner") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         if (cfg.tileStyle != "banner" && cfg.tileStyle != "tinted") {
-            val iconRadius = dp(18f).toFloat()
+            val iconRadius = dp(if (cfg.shape == "sharp") 4f else 18f).toFloat()
             iconView.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) {
                     val r = if (cfg.shape == "circle") minOf(v.width, v.height) / 2f else iconRadius
@@ -155,6 +155,7 @@ class A2uiTileView(
         val half = minOf(cardW, cardH) / 2f
         return when (cfg.shape) {
             "circle", "pill" -> half
+            "sharp" -> dp(6f).toFloat()
             "rounded" -> dp(minOf(cfg.cornerRadiusDp, 16).toFloat()).toFloat()
             else -> minOf(half * 0.56f, dp(cfg.cornerRadiusDp.toFloat()).toFloat()) // squircle
         }

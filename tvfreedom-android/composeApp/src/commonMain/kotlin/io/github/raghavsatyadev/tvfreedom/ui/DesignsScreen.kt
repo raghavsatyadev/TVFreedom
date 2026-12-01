@@ -84,14 +84,15 @@ fun DesignsContent(
     val d = state.designs
     val templates = d.choices.filterNot { it === d.ai }
     var category by remember { mutableStateOf("All") }
-    val categories = remember(templates) { listOf("All", "Glass", "OLED", "Scenic", "Wall", "Minimal", "Festive") }
+    val categories = remember(templates) { listOf("All", "Layouts", "Light", "OLED", "Glass", "Scenic", "Wall", "Festive") }
     val shownTemplates = remember(templates, category) {
         when (category) {
             "All" -> templates
-            "Glass" -> templates.filter { it.badge in setOf("Dynamic", "Glass", "Nordic", "Onyx", "Warm") }
+            "Layouts" -> templates.filter { it.badge in setOf("Split", "Sidebar", "Top Dock", "Banners", "Arcade", "Clock") }
+            "Light" -> templates.filter { it.badge == "Light" || it.a2ui.theme.themeMode == "light" }
+            "Glass" -> templates.filter { it.badge in setOf("Dynamic", "Glass", "Live Aurora", "Warm", "Minimal") }
             "OLED" -> templates.filter { it.badge == "OLED" || it.a2ui.theme.trueBlack }
-            "Wall" -> templates.filter { it.badge in setOf("Wall", "Gallery", "Banners", "Split") }
-            "Minimal" -> templates.filter { it.badge in setOf("Minimal", "Calm", "Clock", "Onyx") }
+            "Wall" -> templates.filter { it.badge in setOf("Wall", "Banners", "Split", "Sidebar") }
             else -> templates.filter { it.badge.equals(category, ignoreCase = true) }
         }
     }

@@ -31,6 +31,10 @@ class A2uiClockHeroView(
     private var ticker: Flex.Clock? = null
     private var analog: AnalogFace? = null
     private var accentBar: View? = null
+    private val splitTileBgs = ArrayList<GradientDrawable>()
+    private val splitTiles = ArrayList<SplitFlapTile>()
+    private var splitColon: TextView? = null
+    private val splitTexts = ArrayList<TextView>()
     private val primaryTexts = ArrayList<TextView>()
     private val mutedTexts = ArrayList<TextView>()
 
@@ -105,6 +109,57 @@ class A2uiClockHeroView(
                     row.addView(col)
                 }
                 addView(row)
+            }
+            "splitflap" -> {
+                val baseSp = when (size) {
+                    "sm" -> 36f
+                    "md" -> 48f
+                    "xl" -> minOf(70f, screenHdp * 0.135f)
+                    else -> minOf(58f, screenHdp * 0.115f)
+                }
+                val padH = dp(when (size) { "sm" -> 10f; "md" -> 13f; "xl" -> 18f; else -> 15f })
+                val padV = dp(when (size) { "sm" -> 6f; "md" -> 8f; "xl" -> 12f; else -> 10f })
+                val row = LinearLayout(ctx).apply {
+                    orientation = HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL or grav
+                    clipChildren = false
+                }
+                fun makeTile(fmt12: String, fmt24: String): SplitFlapTile {
+                    val bg = GradientDrawable().apply {
+                        cornerRadius = dp(10f).toFloat()
+                        setColor(0xEB151822.toInt())
+                        setStroke(dp(1f), 0x8C9FB8FF.toInt())
+                    }
+                    splitTileBgs.add(bg)
+                    val box = SplitFlapTile(ctx).apply { background = bg }
+                    val tv = TextClock(ctx).apply {
+                        format12Hour = fmt12
+                        format24Hour = fmt24
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * fs)
+                        typeface = android.graphics.Typeface.MONOSPACE
+                        includeFontPadding = true
+                        setPadding(padH, padV, padH, padV)
+                    }
+                    splitTexts.add(tv)
+                    splitTiles.add(box)
+                    box.addView(tv, android.widget.FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                    return box
+                }
+                row.addView(makeTile("hh", "HH"), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                val colon = TextView(ctx).apply {
+                    text = ":"
+                    setTextColor(0xFF9FB8FF.toInt())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * 0.85f * fs)
+                    setPadding(dp(8f), 0, dp(8f), 0)
+                    includeFontPadding = true
+                    Flex.use(this, Flex.SEMIBOLD)
+                }
+                splitColon = colon
+                row.addView(colon, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                row.addView(makeTile("mm", "mm"), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+                if (node.bool("showDate", true)) addDateLine(ctx, fs)
             }
             "stacked" -> {
                 val baseSp = when (size) {
@@ -190,6 +245,13 @@ class A2uiClockHeroView(
     fun setColors(c: A2uiColors) {
         analog?.setColors(c)
         accentBar?.setBackgroundColor(c.accent)
+        splitColon?.setTextColor(c.accent)
+        val tileFill = if (c.isLight) 0xE6FFFFFF.toInt() else 0xEB151822.toInt()
+        val tileInk = if (c.isLight) 0xFF12141C.toInt() else Color.WHITE
+        val tileStroke = A2uiBackdropView.withAlpha(c.accent, 0x8C)
+        splitTileBgs.forEach { it.setColor(tileFill); it.setStroke(dp(1f), tileStroke) }
+        splitTiles.forEach { it.setSeamColor(c.divider) }
+        splitTexts.forEach { it.setTextColor(tileInk) }
         primaryTexts.forEach { it.setTextColor(c.onBg) }
         mutedTexts.forEach { it.setTextColor(c.onBgMuted) }
     }
@@ -210,6 +272,19 @@ class A2uiClockHeroView(
                 else -> R.string.good_night
             },
         )
+    }
+
+    private class SplitFlapTile(ctx: Context) : android.widget.FrameLayout(ctx) {
+        private val seamPaint = android.graphics.Paint().apply {
+            color = 0x28FFFFFF
+            strokeWidth = resources.displayMetrics.density
+        }
+        fun setSeamColor(color: Int) { seamPaint.color = color; invalidate() }
+        override fun dispatchDraw(canvas: android.graphics.Canvas) {
+            super.dispatchDraw(canvas)
+            val y = height / 2f
+            canvas.drawLine(0f, y, width.toFloat(), y, seamPaint)
+        }
     }
 }
 

@@ -170,13 +170,13 @@ internal fun HeaderTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
 internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
     val grid = doc.firstOf("AppGrid") ?: return
     val mode = grid.str("mode", "dock")
-    val cols = grid.int("columns", 5).coerceIn(3, 7)
+    val cols = grid.int("columns", 5).coerceIn(2, 7)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ChipSection("App layout mode", A2uiCatalog.GRID_MODES, mode) { m ->
             val style = if (m == "banner") "banner" else grid.str("tileStyle", "glass").let { if (it == "banner") "glass" else it }
             onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withStr("mode", m).withStr("tileStyle", style) })
         }
-        SliderRow("Apps per row", cols.toFloat(), 3f..7f, steps = 3, label = "$cols columns") { v ->
+        SliderRow("Apps per row", cols.toFloat(), 2f..7f, steps = 4, label = "$cols columns") { v ->
             onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withInt("columns", v.roundToInt()) })
         }
         ChipSection("Tile style", A2uiCatalog.TILE_STYLES, grid.str("tileStyle", "glass")) { s ->

@@ -35,7 +35,7 @@ class A2uiAppGridView(
 
     private val density = resources.displayMetrics.density
     val mode: String = node.str("mode", "dock").lowercase().ifEmpty { "dock" }
-    val columns: Int = node.int("columns", Config.columns(act)).coerceIn(3, 7)
+    val columns: Int = node.int("columns", Config.columns(act)).coerceIn(2, 7)
     val tileStyle: String = when {
         mode == "banner" -> "banner"
         else -> node.str("tileStyle", "glass").lowercase().ifEmpty { "glass" }
@@ -98,7 +98,7 @@ class A2uiAppGridView(
             hintLp.topMargin = dp(8f)
             addView(hintText, hintLp)
         } else {
-            val cols = if (tileStyle == "banner") columns.coerceIn(3, 5) else columns
+            val cols = if (tileStyle == "banner") columns.coerceIn(2, 5) else columns
             recycler.layoutManager = GridLayoutManager(act, cols)
             recycler.setPadding(dp(8f), dp(14f), dp(8f), dp(24f))
             addView(recycler, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -111,7 +111,7 @@ class A2uiAppGridView(
     private fun computeTileConfig(): A2uiTileConfig {
         val screenWdp = resources.displayMetrics.widthPixels / density
         val horizontal = mode == "dock" || mode == "rail"
-        val cols = if (tileStyle == "banner") columns.coerceIn(3, 5) else columns
+        val cols = if (tileStyle == "banner") columns.coerceIn(2, 5) else columns
         val estWidthDp = if (spec.components.values.any { it.component == "Row" }) screenWdp * 0.58f else screenWdp - 96f
         val innerDockDp = estWidthDp - 40f
         val cellDp = (innerDockDp / cols).coerceIn(88f, 240f)

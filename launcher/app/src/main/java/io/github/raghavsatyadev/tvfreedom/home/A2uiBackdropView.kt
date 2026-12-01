@@ -39,6 +39,8 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private val topScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val wpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val scrimPaint = Paint()
+    private val patternPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val patternFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val wpMatrix = Matrix()
     private val orb1Matrix = Matrix()
     private val orb2Matrix = Matrix()
@@ -225,15 +227,70 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         else if (isLight) 0xFFEAEFF7.toInt() else 0xFF06070A.toInt()
 
         when (style) {
+            "sunset" -> {
+                val top = if (isLight) 0xFFFFEDE4.toInt() else 0xFF28112B.toInt()
+                val mid = if (isLight) 0xFFFFD8C4.toInt() else 0xFF4A1B2E.toInt()
+                val bot = if (isLight) 0xFFFDF3EA.toInt() else 0xFF120A12.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(top, mid, bot), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.72f, h * 0.25f, maxDim * 0.56f, intArrayOf(0x80FF7A59.toInt(), 0x33F5A623, 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                orb2Paint.shader = null
+            }
+            "ocean" -> {
+                val top = if (isLight) 0xFFE3F4FA.toInt() else 0xFF071D2E.toInt()
+                val mid = if (isLight) 0xFFD0EDF7.toInt() else 0xFF0B2C40.toInt()
+                val bot = if (isLight) 0xFFEDF8FC.toInt() else 0xFF050E17.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(top, mid, bot), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.22f, h * 0.24f, maxDim * 0.52f, intArrayOf(0x6B38BDF8, 0x240EA5E9, 0), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                orb2Paint.shader = RadialGradient(w * 0.86f, h * 0.80f, maxDim * 0.46f, intArrayOf(0x5714B8A6, 0), null, Shader.TileMode.CLAMP)
+            }
+            "forest" -> {
+                val top = if (isLight) 0xFFE5F4EB.toInt() else 0xFF0A221A.toInt()
+                val mid = if (isLight) 0xFFD5ECDF.toInt() else 0xFF103024.toInt()
+                val bot = if (isLight) 0xFFF0F8F3.toInt() else 0xFF06110D.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(top, mid, bot), floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.78f, h * 0.22f, maxDim * 0.54f, intArrayOf(0x6234D399, 0), null, Shader.TileMode.CLAMP)
+                orb2Paint.shader = RadialGradient(w * 0.18f, h * 0.84f, maxDim * 0.44f, intArrayOf(0x4210B981, 0), null, Shader.TileMode.CLAMP)
+            }
+            "aurora_live" -> {
+                val baseTop = if (isLight) 0xFFEDF1FA.toInt() else 0xFF090D1C.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(baseTop, deepEnd), null, Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.20f, h * 0.20f, maxDim * 0.52f, intArrayOf(0x78A78BFA, 0), null, Shader.TileMode.CLAMP)
+                orb2Paint.shader = RadialGradient(w * 0.78f, h * 0.28f, maxDim * 0.56f, intArrayOf(0x662DD4BF, 0), null, Shader.TileMode.CLAMP)
+            }
+            "graphite" -> {
+                val g1 = if (customBgColor != 0) customBgColor else if (isLight) 0xFFECEEF3.toInt() else 0xFF1B1E26.toInt()
+                val g2 = if (isLight) 0xFFDFE3EC.toInt() else 0xFF0F1117.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(g1, g2), null, Shader.TileMode.CLAMP)
+                orb1Paint.shader = null
+                orb2Paint.shader = null
+            }
+            "grid" -> {
+                val gTop = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF2F3F8.toInt() else 0xFF0C081A.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(gTop, blend(gTop, primaryGlow, if (isLight) 0.12f else 0.24f), deepEnd), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.50f, h * 0.34f, maxDim * 0.50f, intArrayOf(withAlpha(primaryGlow, if (isLight) 0x38 else 0x66), 0), null, Shader.TileMode.CLAMP)
+                orb2Paint.shader = null
+            }
+            "bicolor" -> {
+                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF3F1EA.toInt() else 0xFF0F121B.toInt()
+                basePaint.shader = null
+                basePaint.color = canvasBg
+                orb1Paint.shader = null
+                orb2Paint.shader = null
+            }
+            "halo" -> {
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(baseColor, deepEnd), null, Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.50f, h * 0.44f, maxDim * 0.48f, intArrayOf(withAlpha(primaryGlow, if (isLight) 0x52 else 0x84), withAlpha(primaryGlow, 0x24), 0), floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
+                orb2Paint.shader = null
+            }
             "horizon" -> {
                 basePaint.shader = LinearGradient(
                     0f, 0f, 0f, h,
-                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x66 else 0xCC), baseColor, deepEnd),
-                    floatArrayOf(0f, 0.56f, 1f), Shader.TileMode.CLAMP,
+                    intArrayOf(blend(baseColor, primaryGlow, if (isLight) 0.34f else 0.68f), baseColor, deepEnd),
+                    floatArrayOf(0f, 0.54f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb1Paint.shader = RadialGradient(
-                    w * 0.50f, -h * 0.12f, maxDim * 0.62f,
-                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x36 else 0x58), withAlpha(primaryGlow, 0x10), 0),
+                    w * 0.50f, -h * 0.08f, maxDim * 0.62f,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x46 else 0x78), withAlpha(primaryGlow, 0x16), 0),
                     floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = null
@@ -241,39 +298,39 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
             "spotlight" -> {
                 basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(topColor, deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
-                    w * 0.34f, h * 0.28f, maxDim * 0.55f,
-                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x36 else 0x56), withAlpha(secondaryGlow, 0x1E), 0),
+                    w * 0.30f, h * 0.24f, maxDim * 0.55f,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x44 else 0x6E), withAlpha(secondaryGlow, 0x24), 0),
                     floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
-                    w * 0.85f, h * 0.85f, maxDim * 0.42f,
-                    intArrayOf(withAlpha(secondaryGlow, 0x2E), 0), null, Shader.TileMode.CLAMP,
+                    w * 0.85f, h * 0.84f, maxDim * 0.44f,
+                    intArrayOf(withAlpha(secondaryGlow, 0x38), 0), null, Shader.TileMode.CLAMP,
                 )
             }
             "mesh" -> {
                 basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(topColor, baseColor, deepEnd), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.16f, h * 0.20f, maxDim * 0.52f,
-                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x30 else 0x4E), withAlpha(primaryGlow, 0x10), 0),
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x3E else 0x64), withAlpha(primaryGlow, 0x14), 0),
                     floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
                     w * 0.84f, h * 0.68f, maxDim * 0.54f,
-                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x30 else 0x56), withAlpha(secondaryGlow, 0x0E), 0),
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x3E else 0x68), withAlpha(secondaryGlow, 0x12), 0),
                     floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
             }
             "cinema" -> {
-                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(topColor, deepEnd), null, Shader.TileMode.CLAMP)
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(blend(baseColor, primaryGlow, 0.12f), deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
-                    w * 0.5f, h * 0.45f, maxDim * 0.60f,
-                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x2A else 0x4C), withAlpha(primaryGlow, 0x14), 0),
+                    w * 0.5f, h * 0.44f, maxDim * 0.58f,
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x38 else 0x66), withAlpha(secondaryGlow, 0x1A), 0),
                     floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = null
             }
             "minimal" -> {
-                val start = if (customBgColor != 0) customBgColor else blend(baseColor, secondaryGlow, 0.14f)
+                val start = if (customBgColor != 0) customBgColor else blend(baseColor, secondaryGlow, if (isLight) 0.08f else 0.16f)
                 basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(start, deepEnd), null, Shader.TileMode.CLAMP)
                 orb1Paint.shader = null
                 orb2Paint.shader = null
@@ -282,12 +339,12 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
                 basePaint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(topColor, baseColor, deepEnd), floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
                 orb1Paint.shader = RadialGradient(
                     w * 0.80f, h * 0.14f, maxDim * 0.56f,
-                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x34 else 0x5C), withAlpha(secondaryGlow, 0x20), 0),
+                    intArrayOf(withAlpha(primaryGlow, if (isLight) 0x42 else 0x70), withAlpha(secondaryGlow, 0x28), 0),
                     floatArrayOf(0f, 0.46f, 1f), Shader.TileMode.CLAMP,
                 )
                 orb2Paint.shader = RadialGradient(
                     w * 0.14f, h * 0.88f, maxDim * 0.48f,
-                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x2C else 0x4C), withAlpha(primaryGlow, 0x10), 0),
+                    intArrayOf(withAlpha(secondaryGlow, if (isLight) 0x38 else 0x5E), withAlpha(primaryGlow, 0x14), 0),
                     floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP,
                 )
             }
@@ -314,7 +371,48 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         canvas.drawRect(0f, 0f, w, h, basePaint)
         if (orb1Paint.shader != null) canvas.drawRect(0f, 0f, w, h, orb1Paint)
         if (orb2Paint.shader != null) canvas.drawRect(0f, 0f, w, h, orb2Paint)
-        if (vignettePaint.shader != null) canvas.drawRect(0f, h * 0.62f, w, h, vignettePaint)
+        if (!trueBlack) drawProceduralAccent(canvas, w, h)
+        if (vignettePaint.shader != null && style != "bicolor") canvas.drawRect(0f, h * 0.62f, w, h, vignettePaint)
+    }
+
+    private fun drawProceduralAccent(canvas: Canvas, w: Float, h: Float) {
+        when (style) {
+            "graphite" -> {
+                patternPaint.style = Paint.Style.STROKE
+                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x14)
+                patternPaint.strokeWidth = w * 0.14f
+                canvas.drawLine(w * 0.65f, 0f, w * 0.35f, h, patternPaint)
+            }
+            "grid" -> {
+                patternPaint.style = Paint.Style.STROKE
+                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x28 else 0x34)
+                patternPaint.strokeWidth = 1.5f
+                val step = (w / 16f).coerceAtLeast(32f)
+                var x = step
+                while (x < w) { canvas.drawLine(x, 0f, x, h, patternPaint); x += step }
+                var y = step
+                while (y < h) { canvas.drawLine(0f, y, w, y, patternPaint); y += step }
+            }
+            "bicolor" -> {
+                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF3F1EA.toInt() else 0xFF0F121B.toInt()
+                patternFillPaint.style = Paint.Style.FILL
+                patternFillPaint.color = blend(canvasBg, primaryGlow, if (isLight) 0.20f else 0.32f)
+                canvas.drawRect(0f, 0f, w * 0.40f, h, patternFillPaint)
+                patternPaint.style = Paint.Style.STROKE
+                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x62 else 0x7A)
+                patternPaint.strokeWidth = (w * 0.003f).coerceAtLeast(2f)
+                canvas.drawLine(w * 0.40f, 0f, w * 0.40f, h, patternPaint)
+            }
+            "halo" -> {
+                patternPaint.style = Paint.Style.STROKE
+                val r = h * 0.38f
+                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x2E else 0x38)
+                patternPaint.strokeWidth = (w * 0.0025f).coerceAtLeast(1.5f)
+                canvas.drawCircle(w * 0.50f, h * 0.44f, r, patternPaint)
+                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x1A else 0x20)
+                canvas.drawCircle(w * 0.50f, h * 0.44f, r * 1.45f, patternPaint)
+            }
+        }
     }
 
     companion object {
