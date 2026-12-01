@@ -90,19 +90,13 @@ class A2uiTileView(
         val plateLp = FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER)
         card.addView(plate, plateLp)
 
-        val iconSize = if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.68f)
+        val iconSize = if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * 0.64f)
         val iconLp = FrameLayout.LayoutParams(iconSize, if (cfg.tileStyle == "banner") FrameLayout.LayoutParams.MATCH_PARENT else iconSize, Gravity.CENTER)
         iconView.scaleType = if (cfg.tileStyle == "banner") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         if (cfg.tileStyle != "banner" && cfg.tileStyle != "tinted") {
-            val iconRadius = dp(if (cfg.shape == "sharp") 4f else 18f).toFloat()
-            iconView.outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, o: Outline) {
-                    val r = if (cfg.shape == "circle") minOf(v.width, v.height) / 2f else iconRadius
-                    o.setRoundRect(0, 0, v.width, v.height, r)
-                }
-            }
-            iconView.clipToOutline = true
-            iconView.elevation = dp(3f).toFloat()
+            // Keep FIT_CENTER with NO aggressive circular clip so non-round app icons NEVER cut off!
+            iconView.clipToOutline = false
+            iconView.elevation = dp(2f).toFloat()
         }
         plate.addView(iconView, iconLp)
 
@@ -126,9 +120,9 @@ class A2uiTileView(
         labelView.gravity = Gravity.CENTER
         labelView.includeFontPadding = true
         Flex.use(labelView, Flex.MEDIUM)
-        val lblLp = LayoutParams(maxOf(cardW + dp(16f), dp(104f)), LayoutParams.WRAP_CONTENT)
-        lblLp.topMargin = dp(6f)
-        labelView.setPadding(dp(2f), dp(1f), dp(2f), dp(2f))
+        val lblLp = LayoutParams(maxOf(cardW + dp(8f), dp(82f)), LayoutParams.WRAP_CONTENT)
+        lblLp.topMargin = dp(5f)
+        labelView.setPadding(dp(4f), dp(1f), dp(4f), dp(2f))
         addView(labelView, lblLp)
         if (cfg.labels == "off") labelView.visibility = GONE
 
@@ -236,7 +230,7 @@ class A2uiTileView(
     }
 
     private fun showFullColorIcon(item: A2uiApps.AppItem) {
-        val sz = dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * if (cfg.tileStyle == "minimal") 0.74f else 0.68f)
+        val sz = dp(minOf(cfg.cardWidthDp, cfg.cardHeightDp) * if (cfg.tileStyle == "minimal") 0.72f else 0.64f)
         setIconSize(sz, sz, ImageView.ScaleType.FIT_CENTER)
         iconView.clearColorFilter()
         val cached = apps.iconSync(item.pkg)

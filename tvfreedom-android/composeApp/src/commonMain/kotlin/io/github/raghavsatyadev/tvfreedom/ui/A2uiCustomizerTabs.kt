@@ -176,8 +176,11 @@ internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
             val style = if (m == "banner") "banner" else grid.str("tileStyle", "glass").let { if (it == "banner") "glass" else it }
             onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withStr("mode", m).withStr("tileStyle", style) })
         }
-        SliderRow("Apps per row", cols.toFloat(), 2f..7f, steps = 4, label = "$cols columns") { v ->
-            onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withInt("columns", v.roundToInt()) })
+        if (mode != "vrail" && mode != "list") {
+            val safeCols = cols.coerceIn(2, 7)
+            SliderRow("Apps per row", safeCols.toFloat(), 2f..7f, steps = 4, label = "$safeCols columns") { v ->
+                onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withInt("columns", v.roundToInt()) })
+            }
         }
         ChipSection("Tile style", A2uiCatalog.TILE_STYLES, grid.str("tileStyle", "glass")) { s ->
             val m = if (s == "banner") "banner" else if (mode == "banner") "dock" else mode
@@ -192,9 +195,14 @@ internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
         ChipSection("Focus highlight", A2uiCatalog.FOCUS_STYLES, grid.str("focusStyle", "glow")) { f ->
             onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withStr("focusStyle", f) })
         }
-        if (mode == "dock" || mode == "rail") {
+        if (mode == "dock" || mode == "rail" || mode == "vrail") {
             ChipSection("Dock tray style", A2uiCatalog.DOCK_STYLES, grid.str("dockStyle", "floating")) { d ->
                 onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withStr("dockStyle", d) })
+            }
+        }
+        if (mode == "dock" || mode == "rail") {
+            ChipSection("Dock alignment", A2uiCatalog.DOCK_ALIGNS, grid.str("dockAlign", "stretch")) { a ->
+                onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withStr("dockAlign", a) })
             }
         }
     }

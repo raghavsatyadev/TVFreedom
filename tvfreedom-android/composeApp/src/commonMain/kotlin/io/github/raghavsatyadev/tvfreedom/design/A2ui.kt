@@ -135,16 +135,17 @@ object A2uiCatalog {
     val THEME_MODES = listOf("auto", "dark", "light")
     val SURFACES = listOf("glass", "elevated", "outline", "flat")
     val DENSITIES = listOf("airy", "balanced", "compact")
-    val GRID_MODES = listOf("dock", "wall", "banner", "rail")
+    val GRID_MODES = listOf("dock", "wall", "banner", "rail", "vrail", "list")
     val TILE_STYLES = listOf("glass", "color", "banner", "tinted", "minimal")
     val TILE_SHAPES = listOf("squircle", "rounded", "sharp", "circle", "flower", "mixed")
     val LABEL_MODES = listOf("always", "focus", "off")
     val FOCUS_STYLES = listOf("glow", "ring", "elevate", "glass")
     val DOCK_STYLES = listOf("floating", "pill", "edge", "none")
+    val DOCK_ALIGNS = listOf("stretch", "center", "start", "end")
     val CLOCK_VARIANTS = listOf("editorial", "stacked", "splitflap", "analog", "compact")
     val CLOCK_SIZES = listOf("sm", "md", "lg", "xl")
-    val PILL_STYLES = listOf("glass", "tonal", "minimal", "icon")
-    val SPOTLIGHT_VARIANTS = listOf("cinematic", "minimal", "ticker")
+    val PILL_STYLES = listOf("glass", "tonal", "minimal", "icon", "bare", "island")
+    val SPOTLIGHT_VARIANTS = listOf("stage", "cinematic", "corner", "minimal", "ticker")
     val PILLS = listOf("inputs", "wifi", "settings", "apps")
     val ACCENT_SWATCHES = listOf(
         "" to "Auto",
@@ -363,7 +364,7 @@ object A2uiCodec {
         val mode = (props["mode"] as? JsonPrimitive)?.content?.lowercase() ?: "dock"
         require(mode in A2uiCatalog.GRID_MODES) { "$id.mode must be one of ${A2uiCatalog.GRID_MODES.joinToString()}" }
         val cols = (props["columns"] as? JsonPrimitive)?.intOrNull ?: 5
-        props["columns"] = JsonPrimitive(cols.coerceIn(2, 7))
+        props["columns"] = JsonPrimitive(cols.coerceIn(1, 7))
         val style = (props["tileStyle"] as? JsonPrimitive)?.content?.lowercase() ?: if (mode == "banner") "banner" else "glass"
         require(style in A2uiCatalog.TILE_STYLES) { "$id.tileStyle must be one of ${A2uiCatalog.TILE_STYLES.joinToString()}" }
         val shape = (props["shape"] as? JsonPrimitive)?.content?.lowercase() ?: "squircle"

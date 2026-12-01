@@ -7,9 +7,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Flagship A2UI v1.0 TV home screen templates (12 distinct core archetypes + 26 addons + 8 showcase).
- * Covers light & dark palettes, split sidebars, Bento cards, top-dock command decks, wide banners,
- * split-flap & analog clocks, full walls, retro grids, and pure OLED minimalist canvases.
+ * Curated flagship A2UI v1.0 TV home screens (12 core archetypes + 8 showcase/editorial editions = 20 iconic designs).
+ * Guided by 10-foot restraint: zero decorative badges, zero card-in-card clutter, genuine spatial variety
+ * (vertical edge rails, text-first lists, corner docks, top islands, daylight paper, OLED horology, cinema walls).
  */
 object A2uiTemplates {
 
@@ -18,6 +18,8 @@ object A2uiTemplates {
     private fun j(v: Float) = JsonPrimitive(v)
     private fun j(v: Boolean) = JsonPrimitive(v)
     private fun list(vararg s: String) = JsonArray(s.map { JsonPrimitive(it) })
+    private val PILLS = list("inputs", "wifi", "settings")
+
     private fun data(title: String, tagline: String, badge: String, label: String = "", nowPlaying: Boolean = true): Map<String, JsonElement> = mapOf(
         "title" to j(title),
         "tagline" to j(tagline),
@@ -26,238 +28,219 @@ object A2uiTemplates {
         "sections" to buildJsonObject { put("showNowPlaying", nowPlaying) },
     )
 
-    /** 1. Aurora Glass (Default): Dynamic app-reactive aurora pools, Continue Watching strip, frosted floating dock. */
+    /** 1. Atelier Glass (Default): Calm obsidian aurora, bare top icons, editorial clock + compact centered floating pill dock. */
     val AURORA_GLASS = A2uiDocument(
-        theme = A2uiTheme(backdrop = "aurora", accent = "", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 22),
+        theme = A2uiTheme(backdrop = "aurora", accent = "", bgColor = "#0D0F16", surfaceStyle = "glass", density = "airy", cornerRadius = 24),
         components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(38), "gap" to j(12), "children" to list("top", "spacerTop", "spotlight", "watch", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("spacerTop", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("cinematic"), "showHint" to j(true))),
-            A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("glow"), "dockStyle" to j("floating"))),
-        ),
-        dataModel = data("Aurora Glass", "Dynamic app-reactive aurora with Watch Next strip and floating dock", "Dynamic"),
-    )
-
-    /** 2. Editorial Split: Bold two-tone architectural canvas — stacked clock & spotlight left, 3-col app wall right. */
-    val EDITORIAL_SPLIT = A2uiDocument(
-        theme = A2uiTheme(backdrop = "bicolor", accent = "#7CA8F0", bgColor = "#101420", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 20),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(14), "children" to list("top", "split"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("split", "Row", mapOf("weight" to j(1f), "gap" to j(28), "children" to list("leftPane", "rightPane"))),
-            A2uiComponent("leftPane", "Column", mapOf("weight" to j(0.38f), "gap" to j(14), "children" to list("heroClock", "spacerLeft", "spotlightCard"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("stacked"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spacerLeft", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("spotlightCard", "Card", mapOf("style" to j("glass"), "padding" to j(16), "child" to j("spotlight"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(true))),
-            A2uiComponent("rightPane", "Column", mapOf("weight" to j(0.62f), "gap" to j(12), "children" to list("apps"))),
-            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(3), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("glow"))),
-        ),
-        dataModel = data("Editorial Split", "Two-tone architectural split with giant stacked clock left and app wall right", "Split"),
-    )
-
-    /** 3. Daylight Paper: Crisp warm alabaster light theme with Bento 2-card dashboard above an elevated white pill dock. */
-    val DAYLIGHT_PAPER = A2uiDocument(
-        theme = A2uiTheme(backdrop = "minimal", accent = "#C85A32", bgColor = "#F3EFE6", surfaceColor = "#FFFFFF", themeMode = "light", trueBlack = false, surfaceStyle = "elevated", density = "balanced", fontScale = 1f, cornerRadius = 24),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(14), "children" to list("top", "bento", "spacer", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("tonal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("bento", "Row", mapOf("gap" to j(16), "children" to list("clockCard", "spotCard"))),
-            A2uiComponent("clockCard", "Card", mapOf("weight" to j(0.42f), "style" to j("glass"), "bgColor" to j("#FFFFFF"), "padding" to j(20), "child" to j("heroClock"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spotCard", "Card", mapOf("weight" to j(0.58f), "style" to j("tonal"), "padding" to j(20), "child" to j("spotCol"))),
-            A2uiComponent("spotCol", "Column", mapOf("gap" to j(10), "children" to list("badge", "spotlight", "note"))),
-            A2uiComponent("badge", "Badge", mapOf("text" to j("DAYLIGHT STUDIO"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("cinematic"), "showHint" to j(true))),
-            A2uiComponent("note", "Text", mapOf("text" to j("Warm alabaster canvas tuned for sunny living rooms"), "variant" to j("caption"))),
+            A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(14), "children" to list("top", "spacer", "heroRow", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
             A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("color"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("ring"), "dockStyle" to j("pill"))),
+            A2uiComponent("heroRow", "Row", mapOf("gap" to j(24), "gravity" to j("bottom"), "children" to list("heroClock", "midSp", "spotlight"))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("midSp", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("corner"), "align" to j("end"), "showHint" to j(false))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("focus"), "focusStyle" to j("glow"), "dockStyle" to j("pill"), "dockAlign" to j("center"))),
         ),
-        dataModel = data("Daylight Paper", "Warm alabaster light mode with Bento cards and elevated white pill dock", "Light"),
+        dataModel = data("Atelier Glass", "Sculptural clock, open night canvas, and a compact centered floating dock", "Spatial"),
     )
 
-    /** 4. Command Deck: Inverted top-dock layout — apps pinned at top, split-flap clock and spotlight stage below. */
-    val COMMAND_DECK = A2uiDocument(
-        theme = A2uiTheme(backdrop = "halo", accent = "#58C4D8", bgColor = "#0B1320", trueBlack = false, surfaceStyle = "outline", density = "balanced", fontScale = 1f, cornerRadius = 18),
+    /** 2. Vision Rail: Far-left vertical frosted glass edge rail leaving 84% of the screen calm open spatial canvas. */
+    val VISION_RAIL = A2uiDocument(
+        theme = A2uiTheme(backdrop = "spotlight", accent = "#8FA8FF", bgColor = "#0B0D14", surfaceStyle = "glass", density = "balanced", cornerRadius = 26),
         components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(34), "gap" to j(14), "children" to list("top", "apps", "line", "stage"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(6), "tileStyle" to j("glass"), "shape" to j("rounded"), "labels" to j("always"), "focusStyle" to j("ring"), "dockStyle" to j("pill"))),
-            A2uiComponent("line", "Divider", mapOf("orientation" to j("horizontal"))),
-            A2uiComponent("stage", "Row", mapOf("weight" to j(1f), "gap" to j(24), "gravity" to j("center_vertical"), "children" to list("clockCol", "spotCard"))),
-            A2uiComponent("clockCol", "Column", mapOf("weight" to j(0.46f), "gap" to j(8), "children" to list("badge", "heroClock"))),
-            A2uiComponent("badge", "Badge", mapOf("text" to j("TOP DOCK"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("splitflap"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spotCard", "Card", mapOf("weight" to j(0.54f), "style" to j("outline"), "padding" to j(22), "child" to j("spotlight"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("cinematic"), "showHint" to j(true))),
+            A2uiComponent("root", "Row", mapOf("padding" to j(36), "gap" to j(32), "children" to list("rail", "stage"))),
+            A2uiComponent("rail", "AppGrid", mapOf("mode" to j("vrail"), "columns" to j(1), "maxVisible" to j(5), "tileStyle" to j("glass"), "shape" to j("circle"), "labels" to j("off"), "focusStyle" to j("glow"), "dockStyle" to j("pill"))),
+            A2uiComponent("stage", "Column", mapOf("weight" to j(1f), "gap" to j(12), "children" to list("top", "spacer", "spotlight"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("stage"), "align" to j("start"), "showHint" to j(true))),
         ),
-        dataModel = data("Command Deck", "Inverted top-dock layout with split-flap clock and stage card below", "Top Dock"),
+        dataModel = data("Vision Rail", "Vertical frosted edge rail on the left with wide open cinematic focus stage", "Spatial"),
     )
 
-    /** 5. Cinema Marquee: Theatrical burgundy-obsidian canvas, tonal header strip, Watch Next, and wide 16:9 banners. */
-    val CINEMA_BANNERS = A2uiDocument(
-        theme = A2uiTheme(backdrop = "cinema", accent = "#E5484D", bgColor = "#140A0D", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 14),
+    /** 3. Monograph: Editorial text-first vertical app list (Niagara / B&O Hi-Fi style) — zero clunky icon boxes. */
+    val MONOGRAPH = A2uiDocument(
+        theme = A2uiTheme(backdrop = "minimal", accent = "#D8B982", bgColor = "#101012", surfaceStyle = "flat", density = "airy", cornerRadius = 16),
         components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(12), "children" to list("top", "strip", "watch", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("minimal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("strip", "Card", mapOf("style" to j("tonal"), "padding" to j(14), "child" to j("stripRow"))),
-            A2uiComponent("stripRow", "Row", mapOf("gap" to j(18), "gravity" to j("center_vertical"), "children" to list("miniClock", "vdiv", "spotlight"))),
-            A2uiComponent("miniClock", "ClockHero", mapOf("variant" to j("compact"), "size" to j("sm"), "showDate" to j(false))),
-            A2uiComponent("vdiv", "Divider", mapOf("orientation" to j("vertical"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("weight" to j(1f), "variant" to j("ticker"), "showHint" to j(false))),
+            A2uiComponent("root", "Column", mapOf("padding" to j(42), "gap" to j(14), "children" to list("top", "body"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("body", "Row", mapOf("weight" to j(1f), "gap" to j(36), "gravity" to j("center_vertical"), "children" to list("apps", "clockPane"))),
+            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(0.46f), "mode" to j("list"), "columns" to j(1), "maxVisible" to j(6), "labels" to j("always"))),
+            A2uiComponent("clockPane", "Column", mapOf("weight" to j(0.54f), "gravity" to j("end"), "children" to list("sp", "heroClock"))),
+            A2uiComponent("sp", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("xl"), "align" to j("end"), "showDate" to j(true))),
+        ),
+        dataModel = data("Monograph", "Zero-box typographic vertical app list paired with sculptural ivory clock", "List"),
+    )
+
+    /** 4. Kinfolk Paper: Warm Muji/Kinfolk cream linen daylight gallery with compact bottom-left floating white dock. */
+    val KINFOLK_PAPER = A2uiDocument(
+        theme = A2uiTheme(backdrop = "minimal", accent = "#B55D3C", bgColor = "#F4F0E8", surfaceColor = "#FFFFFF", themeMode = "light", surfaceStyle = "elevated", density = "airy", cornerRadius = 24),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(42), "gap" to j(12), "children" to list("top", "heroClock", "spacer", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("color"), "shape" to j("squircle"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("pill"), "dockAlign" to j("start"))),
+        ),
+        dataModel = data("Kinfolk Paper", "Warm cream linen daylight canvas with vast negative space and white corner pill", "Light"),
+    )
+
+    /** 5. Cinematic Stage: Dynamic Island top bar, giant 48sp focused-app stage, Watch Next, and sleek bottom-left dock. */
+    val PS5_STAGE = A2uiDocument(
+        theme = A2uiTheme(backdrop = "cinema", accent = "#6EA8FE", bgColor = "#0A0C12", surfaceStyle = "glass", density = "balanced", cornerRadius = 22),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(12), "children" to list("top", "spacer", "spotlight", "watch", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("island"), "pills" to PILLS)),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("stage"), "align" to j("start"), "showHint" to j(true))),
             A2uiComponent("watch", "ContinueWatching", mapOf("variant" to j("wide"))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("glass"), "shape" to j("rounded"), "labels" to j("focus"), "focusStyle" to j("elevate"), "dockStyle" to j("floating"), "dockAlign" to j("start"))),
+        ),
+        dataModel = data("Cinematic Stage", "Top floating island bar, bold PS5-inspired focus stage, Watch Next, and corner dock", "Cinema"),
+    )
+
+    /** 6. Braun Dial: Dieter Rams warm stone-gray industrial matte, analog watch left, hairline rule, text list right. */
+    val BRAUN_DIAL = A2uiDocument(
+        theme = A2uiTheme(backdrop = "graphite", accent = "#D94E24", bgColor = "#EAE8E2", surfaceColor = "#F7F6F2", themeMode = "light", surfaceStyle = "flat", density = "balanced", cornerRadius = 12),
+        components = listOf(
+            A2uiComponent("root", "Row", mapOf("padding" to j(40), "gap" to j(28), "gravity" to j("center_vertical"), "children" to list("leftPane", "rule", "rightPane"))),
+            A2uiComponent("leftPane", "Column", mapOf("weight" to j(0.46f), "gap" to j(16), "children" to list("sp1", "heroClock", "sp2", "qa"))),
+            A2uiComponent("sp1", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("analog"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("sp2", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("qa", "QuickActions", mapOf("pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("rule", "Divider", mapOf("orientation" to j("vertical"))),
+            A2uiComponent("rightPane", "Column", mapOf("weight" to j(0.54f), "children" to list("apps"))),
+            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("list"), "columns" to j(1), "maxVisible" to j(6), "labels" to j("always"))),
+        ),
+        dataModel = data("Braun Dial", "Dieter Rams stone-gray matte, precision analog dial, hairline rule, and text list", "Light"),
+    )
+
+    /** 7. MUBI Cinema: Pure dark theater with razor-thin header and clean 3-column 16:9 artwork posters. */
+    val MUBI_CINEMA = A2uiDocument(
+        theme = A2uiTheme(backdrop = "minimal", accent = "#E5E7EB", bgColor = "#0A0B0E", surfaceStyle = "flat", density = "balanced", cornerRadius = 12),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(16), "children" to list("top", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(false), "showDate" to j(true), "pillStyle" to j("bare"), "pills" to PILLS)),
             A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("banner"), "columns" to j(3), "tileStyle" to j("banner"), "shape" to j("rounded"), "labels" to j("focus"), "focusStyle" to j("elevate"))),
         ),
-        dataModel = data("Cinema Marquee", "Wide 3-column 16:9 theater banners with crimson marquee bar", "Banners"),
+        dataModel = data("MUBI Cinema", "Distraction-free theater canvas showcasing crisp 16:9 artwork posters", "Cinema"),
     )
 
-    /** 6. Right Studio: Reversed split — wide 2-column cinema banners on left, analog watch sidebar card on right. */
-    val RIGHT_STUDIO = A2uiDocument(
-        theme = A2uiTheme(backdrop = "graphite", accent = "#E8A45C", bgColor = "#161922", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 18),
+    /** 8. Right Edge Rail: Reversed spatial flow — stacked sculptural clock bottom-left, vertical rail far-right. */
+    val RIGHT_RAIL = A2uiDocument(
+        theme = A2uiTheme(backdrop = "forest", accent = "#5CD4A0", bgColor = "#0A1411", surfaceStyle = "glass", density = "balanced", cornerRadius = 24),
         components = listOf(
-            A2uiComponent("root", "Row", mapOf("padding" to j(34), "gap" to j(22), "children" to list("leftMain", "rightCard"))),
-            A2uiComponent("leftMain", "Column", mapOf("weight" to j(0.65f), "gap" to j(12), "children" to list("spotlight", "apps"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(true))),
-            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("banner"), "columns" to j(2), "tileStyle" to j("banner"), "shape" to j("rounded"), "labels" to j("off"), "focusStyle" to j("ring"))),
-            A2uiComponent("rightCard", "Card", mapOf("weight" to j(0.35f), "style" to j("glass"), "bgColor" to j("#1E2433"), "padding" to j(20), "child" to j("sideCol"))),
-            A2uiComponent("sideCol", "Column", mapOf("gap" to j(14), "gravity" to j("center_horizontal"), "children" to list("badge", "heroClock", "div", "spacer", "qa"))),
-            A2uiComponent("badge", "Badge", mapOf("text" to j("STUDIO"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("analog"), "size" to j("md"), "align" to j("center"), "showDate" to j(true))),
-            A2uiComponent("div", "Divider", mapOf("orientation" to j("horizontal"))),
+            A2uiComponent("root", "Row", mapOf("padding" to j(36), "gap" to j(32), "children" to list("stage", "rail"))),
+            A2uiComponent("stage", "Column", mapOf("weight" to j(1f), "gap" to j(12), "children" to list("top", "spacer", "bottomRow"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
             A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("qa", "QuickActions", mapOf("pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
+            A2uiComponent("bottomRow", "Row", mapOf("gap" to j(28), "gravity" to j("bottom"), "children" to list("heroClock", "spotlight"))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("stacked"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("weight" to j(1f), "variant" to j("corner"), "align" to j("start"), "showHint" to j(false))),
+            A2uiComponent("rail", "AppGrid", mapOf("mode" to j("vrail"), "columns" to j(1), "maxVisible" to j(5), "tileStyle" to j("glass"), "shape" to j("squircle"), "labels" to j("off"), "focusStyle" to j("ring"), "dockStyle" to j("pill"))),
         ),
-        dataModel = data("Right Studio", "Cinema banners on the left with a frosted analog watch sidebar on the right", "Sidebar"),
+        dataModel = data("Right Edge Rail", "Far-right vertical frosted rail paired with stacked clock on calm spruce", "Spatial"),
     )
 
-    /** 7. Horology OLED: Pure #000000 OLED canvas, centered oversized analog watch dial, bandless circular icon rail. */
-    val HOROLOGY_OLED = A2uiDocument(
-        theme = A2uiTheme(backdrop = "oled", accent = "#E8C678", trueBlack = true, surfaceStyle = "outline", density = "airy", fontScale = 1f, cornerRadius = 26),
+    /** 9. Departure Board: Inverted top-center floating pill dock above a centered mechanical split-flap clock. */
+    val TOKYO_SPLITFLAP = A2uiDocument(
+        theme = A2uiTheme(backdrop = "halo", accent = "#E8B05C", bgColor = "#111319", surfaceStyle = "glass", density = "balanced", cornerRadius = 22),
         components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(42), "gap" to j(14), "children" to list("top", "spacer1", "watchClock", "spacer2", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("minimal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("spacer1", "Spacer", mapOf("weight" to j(0.55f))),
-            A2uiComponent("watchClock", "ClockHero", mapOf("variant" to j("analog"), "size" to j("xl"), "align" to j("center"), "showDate" to j(true))),
-            A2uiComponent("spacer2", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("rail"), "columns" to j(6), "tileStyle" to j("color"), "shape" to j("circle"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("none"))),
-        ),
-        dataModel = data("Horology OLED", "Pure black OLED canvas with centered champagne watch dial and circular rail", "OLED"),
-    )
-
-    /** 8. Swiss Poster: Crisp Nordic light-blue bicolor grid, giant stacked clock left, sharp rectangular 3-col wall right. */
-    val SWISS_POSTER = A2uiDocument(
-        theme = A2uiTheme(backdrop = "bicolor", accent = "#2454D4", bgColor = "#EEF2F8", surfaceColor = "#FFFFFF", themeMode = "light", trueBlack = false, surfaceStyle = "outline", density = "balanced", fontScale = 1f, cornerRadius = 8),
-        components = listOf(
-            A2uiComponent("root", "Row", mapOf("padding" to j(36), "gap" to j(28), "children" to list("leftCol", "rightCol"))),
-            A2uiComponent("leftCol", "Column", mapOf("weight" to j(0.38f), "gap" to j(12), "children" to list("badge", "heroClock", "spacer", "titleTxt", "qa"))),
-            A2uiComponent("badge", "Badge", mapOf("text" to j("SWISS GRID"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("stacked"), "size" to j("xl"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("titleTxt", "Text", mapOf("text" to j("Clean Swiss typography and sharp architectural tiles"), "variant" to j("caption"))),
-            A2uiComponent("qa", "QuickActions", mapOf("pillStyle" to j("tonal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("rightCol", "Column", mapOf("weight" to j(0.62f), "gap" to j(12), "children" to list("spotlight", "apps"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("ticker"), "showHint" to j(false))),
-            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(3), "tileStyle" to j("tinted"), "shape" to j("sharp"), "labels" to j("always"), "focusStyle" to j("ring"))),
-        ),
-        dataModel = data("Swiss Poster", "Nordic daylight two-tone poster with sharp geometric tiles and giant clock", "Light"),
-    )
-
-    /** 9. Retro Synth Grid: Blueprint neon grid backdrop, split-flap clock, sharp magenta outlines and edge dock. */
-    val RETRO_SYNTH = A2uiDocument(
-        theme = A2uiTheme(backdrop = "grid", accent = "#FF4D94", bgColor = "#0C071B", trueBlack = false, surfaceStyle = "outline", density = "balanced", fontScale = 1f, cornerRadius = 10),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(12), "children" to list("top", "heroRow", "spacer", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("minimal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("heroRow", "Row", mapOf("gap" to j(20), "gravity" to j("center_vertical"), "children" to list("heroClock", "spotCard"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("splitflap"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spotCard", "Card", mapOf("weight" to j(1f), "style" to j("outline"), "padding" to j(16), "child" to j("spotlight"))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(true))),
-            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("glass"), "shape" to j("sharp"), "labels" to j("always"), "focusStyle" to j("ring"), "dockStyle" to j("edge"))),
-        ),
-        dataModel = data("Retro Synth Grid", "Cyberpunk grid canvas, split-flap flip clock, sharp tiles and neon outline dock", "Arcade"),
-    )
-
-    /** 10. Living Gallery: Full 3-row 6-column app wall on vibrant mesh wash — every app immediately visible. */
-    val LIVING_GALLERY = A2uiDocument(
-        theme = A2uiTheme(backdrop = "mesh", accent = "#4CC29B", bgColor = "#0B161A", trueBlack = false, surfaceStyle = "glass", density = "compact", fontScale = 1f, cornerRadius = 20),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(34), "gap" to j(12), "children" to list("top", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(true), "showGreeting" to j(true), "showDate" to j(true), "pillStyle" to j("glass"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(6), "tileStyle" to j("color"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("glow"))),
-        ),
-        dataModel = data("Living Gallery", "Every app at once in a dense 6-column wall on emerald-teal mesh", "Wall"),
-    )
-
-    /** 11. Studio Warm: Cozy espresso-amber palette, expressive M3E scalloped flower badges and floating dock. */
-    val STUDIO_WARM = A2uiDocument(
-        theme = A2uiTheme(backdrop = "horizon", accent = "#E8A45C", bgColor = "#1B120D", trueBlack = false, surfaceStyle = "elevated", density = "balanced", fontScale = 1f, cornerRadius = 24),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(12), "children" to list("top", "heroClock", "spacer", "spotlight", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(true), "showDate" to j(false), "pillStyle" to j("tonal"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
-            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
-            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("minimal"), "showHint" to j(true))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "tileStyle" to j("tinted"), "shape" to j("flower"), "labels" to j("always"), "focusStyle" to j("ring"), "dockStyle" to j("floating"))),
-        ),
-        dataModel = data("Studio Warm", "Warm espresso-amber horizon with expressive M3E flower badges", "Warm"),
-    )
-
-    /** 12. Monolith Clock: Dramatic centered editorial clock inside concentric studio halo + circular pill dock. */
-    val MONOLITH_CLOCK = A2uiDocument(
-        theme = A2uiTheme(backdrop = "halo", accent = "#B594F5", bgColor = "#0C0A18", trueBlack = false, surfaceStyle = "glass", density = "balanced", fontScale = 1f, cornerRadius = 26),
-        components = listOf(
-            A2uiComponent("root", "Column", mapOf("padding" to j(34), "gap" to j(10), "children" to list("top", "spacer1", "heroClock", "spacer2", "spotlight", "apps"))),
-            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("icon"), "pills" to list("inputs", "wifi", "settings"))),
-            A2uiComponent("spacer1", "Spacer", mapOf("weight" to j(0.35f))),
-            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("editorial"), "size" to j("xl"), "align" to j("center"), "showDate" to j(true), "showAmPm" to j(true))),
-            A2uiComponent("spacer2", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("root", "Column", mapOf("padding" to j(36), "gap" to j(14), "children" to list("top", "apps", "line", "sp1", "heroClock", "sp2", "spotlight"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("glass"), "shape" to j("rounded"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("pill"), "dockAlign" to j("center"))),
+            A2uiComponent("line", "Divider", mapOf("orientation" to j("horizontal"))),
+            A2uiComponent("sp1", "Spacer", mapOf("weight" to j(0.7f))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("splitflap"), "size" to j("lg"), "align" to j("center"), "showDate" to j(true))),
+            A2uiComponent("sp2", "Spacer", mapOf("weight" to j(1f))),
             A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("ticker"), "align" to j("center"), "showHint" to j(false))),
-            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(6), "tileStyle" to j("color"), "shape" to j("circle"), "labels" to j("focus"), "focusStyle" to j("glow"), "dockStyle" to j("pill"))),
         ),
-        dataModel = data("Monolith Clock", "Giant centered editorial clock in concentric violet halo over a pill dock", "Clock"),
+        dataModel = data("Departure Board", "Compact top-center dock above a centered mechanical split-flap timepiece", "Spatial"),
+    )
+
+    /** 10. Nordic Studio: Two-tone Scandinavian daylight bicolor plane — stacked clock left, clean 3-col wall right. */
+    val NORDIC_STUDIO = A2uiDocument(
+        theme = A2uiTheme(backdrop = "bicolor", accent = "#2C58B8", bgColor = "#F1F4F8", surfaceColor = "#FFFFFF", themeMode = "light", surfaceStyle = "flat", density = "balanced", cornerRadius = 18),
+        components = listOf(
+            A2uiComponent("root", "Row", mapOf("padding" to j(36), "gap" to j(30), "children" to list("leftCol", "rightCol"))),
+            A2uiComponent("leftCol", "Column", mapOf("weight" to j(0.35f), "gap" to j(12), "children" to list("heroClock", "spacer", "qa"))),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("stacked"), "size" to j("lg"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("qa", "QuickActions", mapOf("pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("rightCol", "Column", mapOf("weight" to j(0.65f), "gap" to j(12), "children" to list("spotlight", "apps"))),
+            A2uiComponent("spotlight", "FocusSpotlight", mapOf("variant" to j("corner"), "showHint" to j(false))),
+            A2uiComponent("apps", "AppGrid", mapOf("weight" to j(1f), "mode" to j("wall"), "columns" to j(3), "tileStyle" to j("color"), "shape" to j("squircle"), "labels" to j("always"), "focusStyle" to j("ring"))),
+        ),
+        dataModel = data("Nordic Studio", "Calm two-tone daylight architecture with stacked typography and airy app wall", "Light"),
+    )
+
+    /** 11. Onyx Horology: Pure #000000 OLED canvas, oversized analog watch dial, bandless centered circular rail. */
+    val HOROLOGY_OLED = A2uiDocument(
+        theme = A2uiTheme(backdrop = "oled", accent = "#E5C687", trueBlack = true, surfaceStyle = "outline", density = "airy", cornerRadius = 26),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(40), "gap" to j(12), "children" to list("top", "sp1", "watchClock", "sp2", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("sp1", "Spacer", mapOf("weight" to j(0.6f))),
+            A2uiComponent("watchClock", "ClockHero", mapOf("variant" to j("analog"), "size" to j("xl"), "align" to j("center"), "showDate" to j(true))),
+            A2uiComponent("sp2", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("rail"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("color"), "shape" to j("circle"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("none"), "dockAlign" to j("center"))),
+        ),
+        dataModel = data("Onyx Horology", "Pure black OLED canvas, centered champagne watch dial, and bandless circular rail", "OLED"),
+    )
+
+    /** 12. Drafting Board: Teenage Engineering inspired off-white technical grid, flip clock top-left, sharp corner dock bottom-right. */
+    val DRAFTING_BOARD = A2uiDocument(
+        theme = A2uiTheme(backdrop = "grid", accent = "#E03E2D", bgColor = "#F3F2EE", surfaceColor = "#FFFFFF", themeMode = "light", surfaceStyle = "outline", density = "balanced", cornerRadius = 8),
+        components = listOf(
+            A2uiComponent("root", "Column", mapOf("padding" to j(38), "gap" to j(12), "children" to list("top", "heroClock", "spacer", "apps"))),
+            A2uiComponent("top", "StatusBar", mapOf("showClock" to j(false), "showGreeting" to j(false), "showDate" to j(false), "pillStyle" to j("bare"), "pills" to PILLS)),
+            A2uiComponent("heroClock", "ClockHero", mapOf("variant" to j("splitflap"), "size" to j("md"), "align" to j("start"), "showDate" to j(true))),
+            A2uiComponent("spacer", "Spacer", mapOf("weight" to j(1f))),
+            A2uiComponent("apps", "AppGrid", mapOf("mode" to j("dock"), "columns" to j(5), "maxVisible" to j(5), "tileStyle" to j("color"), "shape" to j("sharp"), "labels" to j("focus"), "focusStyle" to j("ring"), "dockStyle" to j("floating"), "dockAlign" to j("end"))),
+        ),
+        dataModel = data("Drafting Board", "Off-white millimeter grid, flip clock top-left, sharp vermilion dock bottom-right", "Light"),
     )
 
     val CORE: List<A2uiDocument> = listOf(
         AURORA_GLASS,
-        EDITORIAL_SPLIT,
-        DAYLIGHT_PAPER,
-        COMMAND_DECK,
-        CINEMA_BANNERS,
-        RIGHT_STUDIO,
+        VISION_RAIL,
+        MONOGRAPH,
+        KINFOLK_PAPER,
+        PS5_STAGE,
+        BRAUN_DIAL,
+        MUBI_CINEMA,
+        RIGHT_RAIL,
+        TOKYO_SPLITFLAP,
+        NORDIC_STUDIO,
         HOROLOGY_OLED,
-        SWISS_POSTER,
-        RETRO_SYNTH,
-        LIVING_GALLERY,
-        STUDIO_WARM,
-        MONOLITH_CLOCK,
+        DRAFTING_BOARD,
     )
 
     val ALL: List<A2uiDocument> = CORE + A2uiShowcaseTemplates.ALL + A2uiAddonTemplates.ALL
 
     /** Composition presets offered in the interactive A2UI Studio customizer. */
     val COMPOSITIONS: List<Pair<String, A2uiDocument>> = listOf(
-        "Floating Dock" to AURORA_GLASS,
-        "Editorial Split" to EDITORIAL_SPLIT,
-        "Bento Daylight" to DAYLIGHT_PAPER,
-        "Top Command Deck" to COMMAND_DECK,
-        "Cinema Marquee" to CINEMA_BANNERS,
-        "Right Sidebar" to RIGHT_STUDIO,
-        "Swiss Poster" to SWISS_POSTER,
-        "Full Wall" to LIVING_GALLERY,
-        "Monolith Clock" to MONOLITH_CLOCK,
-        "OLED Rail" to HOROLOGY_OLED,
+        "Floating Island" to AURORA_GLASS,
+        "Left Edge Rail" to VISION_RAIL,
+        "Right Edge Rail" to RIGHT_RAIL,
+        "Editorial List" to MONOGRAPH,
+        "Braun Split List" to BRAUN_DIAL,
+        "Cinematic Stage" to PS5_STAGE,
+        "Top Dock Flip" to TOKYO_SPLITFLAP,
+        "Poster Wall" to MUBI_CINEMA,
+        "Nordic Split" to NORDIC_STUDIO,
+        "OLED Horology" to HOROLOGY_OLED,
     )
 
     /** Convert a legacy 8-field [TvLook] into a clean modern A2UI v1.0 document. */
     fun fromLegacyLook(look: TvLook): A2uiDocument {
         val base = when {
-            look.layout == "banner" -> CINEMA_BANNERS
-            look.layout == "wall" -> LIVING_GALLERY
+            look.layout == "banner" -> MUBI_CINEMA
+            look.layout == "wall" -> A2uiShowcaseTemplates.GALLERY_WALL
             look.clock == "analog" -> HOROLOGY_OLED
-            look.clock == "big" -> MONOLITH_CLOCK
+            look.clock == "big" -> TOKYO_SPLITFLAP
             else -> AURORA_GLASS
         }
         val backdrop = when {

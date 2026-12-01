@@ -51,7 +51,9 @@ class A2uiStatusBarView(
     private var wifiBtn: TextView? = null
     private val pillViews = ArrayList<TextView>()
     private val pillBgs = ArrayList<GradientDrawable>()
-    private val pillStyle = node.str("pillStyle", "glass").lowercase()
+    private val pillStyle = node.str("pillStyle", "bare").lowercase()
+    private val verticalPills = node.str("orientation", "horizontal").lowercase() == "vertical"
+    private var islandBg: GradientDrawable? = null
     private val customLabel = spec.resolveString(node, "label", spec.dataModel.optString("customLabel", "")).trim()
     private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
 
@@ -68,6 +70,48 @@ class A2uiStatusBarView(
         clipChildren = false
         clipToPadding = false
         val fs = spec.theme.fontScale
+        if (pillStyle == "island") {
+            gravity = Gravity.CENTER
+            val bg = GradientDrawable().apply { cornerRadius = dp(24f).toFloat() }
+            islandBg = bg
+            val capsule = LinearLayout(act).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = bg
+                setPadding(dp(18f), dp(6f), dp(14f), dp(6f))
+            }
+            if (node.bool("showClock", true)) {
+                val clk = TextView(act).apply {
+                    setTextColor(Color.WHITE)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f * fs)
+                    includeFontPadding = true
+                    maxLines = 1
+                }
+                clockView = clk
+                clockTicker = Flex.Clock(clk, stacked = false, weightOverride = Flex.MEDIUM)
+                capsule.addView(clk, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12f) })
+            }
+            if (node.bool("showDate", false)) {
+                val dt = TextClock(act).apply {
+                    val fmt = act.getString(R.string.date_format)
+                    format12Hour = fmt
+                    format24Hour = fmt
+                    setTextColor(0xA6FFFFFF.toInt())
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * fs)
+                    isAllCaps = true
+                    includeFontPadding = true
+                    Flex.use(this, Flex.REGULAR)
+                }
+                dateView = dt
+                capsule.addView(dt, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12f) })
+            }
+            val pills = node.strList("pills").filterNot { it.equals("bluetooth", ignoreCase = true) }.ifEmpty { listOf("inputs", "wifi", "settings") }
+            for (p in pills) {
+                val btn = makePill(p, iconsOnly = true, fs = fs) ?: continue
+                capsule.addView(btn, LayoutParams(dp(34f), dp(34f)).apply { marginStart = dp(4f) })
+            }
+            addView(capsule, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        } else {
 
         val left = LinearLayout(act).apply {
             orientation = VERTICAL
@@ -170,20 +214,27 @@ class A2uiStatusBarView(
             .filterNot { it.equals("bluetooth", ignoreCase = true) }
             .ifEmpty { listOf("inputs", "wifi", "settings") }
         val pillRow = LinearLayout(act).apply {
-            orientation = HORIZONTAL
+            orientation = if (verticalPills) VERTICAL else HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false
             clipToPadding = false
         }
-        val iconsOnly = pillStyle == "icon"
+        val iconsOnly = pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island"
         for (p in pills) {
             val btn = makePill(p, iconsOnly, fs) ?: continue
-            val w = if (iconsOnly) dp(42f) else LayoutParams.WRAP_CONTENT
-            pillRow.addView(btn, LayoutParams(w, dp(42f)).apply {
-                marginStart = dp(8f)
+            val sz = if (pillStyle == "bare") dp(36f) else dp(42f)
+            val w = if (iconsOnly) sz else LayoutParams.WRAP_CONTENT
+            pillRow.addView(btn, LayoutParams(w, sz).apply {
+                if (verticalPills) topMargin = dp(8f) else marginStart = dp(8f)
             })
         }
-        addView(pillRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        if (verticalPills) {
+            removeAllViews()
+            addView(pillRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        } else {
+            addView(pillRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        }
         try {
             act.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(netCallback)
         } catch (_: Exception) {}
@@ -236,10 +287,13 @@ class A2uiStatusBarView(
 
     fun setColors(c: A2uiColors) {
         colors = c
-        greetingView.setTextColor(c.onBgMuted)
-        clockView?.setTextColor(c.onBg)
-        ampmView?.setTextColor(c.onBgMuted)
-        dateView?.setTextColor(c.onBgMuted)
+        islandBg?.let { it.setColor(c.dockFill); it.setStroke(dp(1f), c.dockBorder) }
+        val textPrimary = if (pillStyle == "island") c.onSurface else c.onBg
+        val textMuted = if (pillStyle == "island") A2uiBackdropView.withAlpha(c.onSurface, 0xA6) else c.onBgMuted
+        greetingView.setTextColor(textMuted)
+        clockView?.setTextColor(textPrimary)
+        ampmView?.setTextColor(textMuted)
+        dateView?.setTextColor(textMuted)
         dateDivider?.setBackgroundColor(c.divider)
         for (i in pillViews.indices) stylePill(i, pillViews[i].isFocused, animate = false)
     }
@@ -249,17 +303,20 @@ class A2uiStatusBarView(
         val bg = pillBgs[idx]
         val fill = when {
             focused -> colors.pillFocusedFill
+            pillStyle == "bare" || pillStyle == "island" -> 0x00000000
             pillStyle == "minimal" -> if (colors.hasWallpaper) colors.pillFill else 0x00000000
             pillStyle == "tonal" -> A2uiBackdropView.withAlpha(colors.accentContainer, 0xD8)
             else -> colors.pillFill
         }
         val stroke = when {
-            focused -> 0
+            focused || pillStyle == "bare" || pillStyle == "island" -> 0
             pillStyle == "minimal" -> colors.border
             else -> colors.pillStroke
         }
         val ink = when {
             focused -> colors.pillFocusedInk
+            pillStyle == "island" -> A2uiBackdropView.withAlpha(colors.onSurface, 0xD8)
+            pillStyle == "bare" -> A2uiBackdropView.withAlpha(colors.onBg, 0xCC)
             pillStyle == "tonal" -> colors.onAccentContainer
             pillStyle == "minimal" && !colors.hasWallpaper -> colors.onBg
             else -> colors.pillInk
@@ -307,7 +364,7 @@ class A2uiStatusBarView(
     @Suppress("DEPRECATION")
     private fun updateWifi() {
         val btn = wifiBtn ?: return
-        if (pillStyle == "icon") return
+        if (pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island") return
         var label = act.getString(R.string.wifi)
         try {
             val cm = act.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager?

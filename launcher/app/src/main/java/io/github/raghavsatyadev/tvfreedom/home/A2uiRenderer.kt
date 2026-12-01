@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.roundToInt
@@ -82,7 +83,7 @@ class A2uiRenderer(
         root.addView(backdrop, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 
         val visited = HashSet<String>()
-        val content = buildNode(spec.rootId, visited, parentHorizontal = false)
+        val content = buildNode(spec.rootId, visited, parentHorizontal = false, widthFrac = 1f)
             ?: FrameLayout(act)
         root.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         oledCare = OledCare(act, root, content)
@@ -99,21 +100,21 @@ class A2uiRenderer(
         applyPalette(activePalette, immediate = true)
     }
 
-    private fun buildNode(id: String, visited: MutableSet<String>, parentHorizontal: Boolean): View? {
+    private fun buildNode(id: String, visited: MutableSet<String>, parentHorizontal: Boolean, widthFrac: Float = 1f, parentRowFillsH: Boolean = true): View? {
         if (!visited.add(id)) return null
         val node = spec.components[id] ?: return null
         if (!spec.resolveBool(node, "visible", true)) return null
 
         val view: View = when (node.component) {
-            "Column" -> buildContainer(node, vertical = true, visited)
-            "Row" -> buildContainer(node, vertical = false, visited)
-            "Card" -> buildCard(node, visited)
-            "Spacer" -> View(act)
+            "Column" -> buildContainer(node, vertical = true, visited, widthFrac)
+            "Row" -> buildContainer(node, vertical = false, visited, widthFrac)
+            "Card" -> buildCard(node, visited, widthFrac)
+            "Spacer" -> Space(act)
             "StatusBar" -> buildStatusBar(node)
             "ClockHero" -> buildClockHero(node)
             "FocusSpotlight" -> buildSpotlight(node)
             "ContinueWatching" -> buildContinueWatching()
-            "AppGrid" -> buildAppGrid(node)
+            "AppGrid" -> buildAppGrid(node, widthFrac)
             "Text" -> buildText(node)
             "Badge" -> buildBadge(node)
             "Divider" -> buildDivider(node)
@@ -125,8 +126,8 @@ class A2uiRenderer(
         val weight = node.float("weight", 0f)
         val fixedH = node.int("height", 0)
         val fixedW = node.int("width", 0)
-        val defaultFill = node.component == "AppGrid" &&
-            (node.str("mode", "dock") == "wall" || node.str("mode", "dock") == "banner")
+        val gridMode = node.str("mode", "dock")
+        val defaultFill = node.component == "AppGrid" && gridMode in setOf("wall", "banner", "vrail", "list")
 
         val lp = when {
             node.component == "Divider" -> {
@@ -142,7 +143,12 @@ class A2uiRenderer(
                     fixedW > 0 -> dp(fixedW.toFloat())
                     else -> LinearLayout.LayoutParams.WRAP_CONTENT
                 }
-                val h = if (fixedH > 0) dp(fixedH.toFloat()) else LinearLayout.LayoutParams.MATCH_PARENT
+                val h = when {
+                    fixedH > 0 -> dp(fixedH.toFloat())
+                    node.component == "Spacer" -> 0
+                    parentRowFillsH -> LinearLayout.LayoutParams.MATCH_PARENT
+                    else -> LinearLayout.LayoutParams.WRAP_CONTENT
+                }
                 LinearLayout.LayoutParams(w, h, weight)
             }
             else -> {
@@ -165,7 +171,7 @@ class A2uiRenderer(
         return view
     }
 
-    private fun buildContainer(node: A2uiNode, vertical: Boolean, visited: MutableSet<String>): LinearLayout {
+    private fun buildContainer(node: A2uiNode, vertical: Boolean, visited: MutableSet<String>, widthFrac: Float): LinearLayout {
         val ps = spec.padScale()
         val pad = dp(node.int("padding", 0) * ps)
         val padH = dp(node.int("paddingHorizontal", 0) * ps).takeIf { it > 0 } ?: pad
@@ -179,9 +185,13 @@ class A2uiRenderer(
             setPadding(padH, padV, padH, padV)
             gravity = parseGravity(node.str("gravity", ""))
             val kids = node.strList("children")
+            val totalRowW = if (!vertical) kids.mapNotNull { spec.components[it]?.float("weight", 0f)?.takeIf { w -> w > 0f } }.sum().coerceAtLeast(1f) else 1f
+            val rowFillsH = !vertical && (node.float("weight", 0f) > 0f || node.id == spec.rootId)
             var added = 0
             for (cid in kids) {
-                val child = buildNode(cid, visited, parentHorizontal = !vertical) ?: continue
+                val cWeight = spec.components[cid]?.float("weight", 0f) ?: 0f
+                val childFrac = if (!vertical && cWeight > 0f) widthFrac * (cWeight / totalRowW) else widthFrac
+                val child = buildNode(cid, visited, parentHorizontal = !vertical, widthFrac = childFrac, parentRowFillsH = rowFillsH) ?: continue
                 if (added > 0 && gap > 0) {
                     val clp = child.layoutParams as? LinearLayout.LayoutParams
                     if (clp != null) {
@@ -194,7 +204,7 @@ class A2uiRenderer(
         }
     }
 
-    private fun buildCard(node: A2uiNode, visited: MutableSet<String>): FrameLayout {
+    private fun buildCard(node: A2uiNode, visited: MutableSet<String>, widthFrac: Float): FrameLayout {
         val pad = dp(node.int("padding", 18) * spec.padScale())
         val radius = dp(node.int("radius", spec.theme.cornerRadius).toFloat()).toFloat()
         val style = node.str("style", spec.theme.surfaceStyle).lowercase()
@@ -232,7 +242,7 @@ class A2uiRenderer(
         if (childId.isNotEmpty()) {
             val childSpec = spec.components[childId]
             val fillH = childSpec?.component == "Column" || childSpec?.component == "Row" || childSpec?.component == "AppGrid"
-            buildNode(childId, visited, parentHorizontal = false)?.let {
+            buildNode(childId, visited, parentHorizontal = false, widthFrac = widthFrac)?.let {
                 card.addView(
                     it,
                     FrameLayout.LayoutParams(
@@ -295,12 +305,13 @@ class A2uiRenderer(
         return wrap
     }
 
-    private fun buildAppGrid(node: A2uiNode): A2uiAppGridView {
+    private fun buildAppGrid(node: A2uiNode, widthFrac: Float): A2uiAppGridView {
         val grid = A2uiAppGridView(
             act = act,
             node = node,
             spec = spec,
             apps = apps,
+            widthFraction = widthFrac,
             onAppFocused = { item ->
                 spotlights.forEach { it.showApp(item) }
                 val keepWallpaperSeed = wallpaperInfo.hasBitmap && spec.theme.wallpaperPalette

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -39,9 +40,8 @@ import io.github.raghavsatyadev.tvfreedom.design.A2uiDocument
 
 /**
  * Live 16:9 Compose renderer of any [A2uiDocument] — mirrors the native Android TV A2UI renderer 1-to-1:
- * custom wallpaper with WCAG light/dark auto-contrast, full custom color overrides, dynamic backdrops,
- * split-screen Rows, Bento Cards, ClockHero (including split-flap), FocusSpotlight, ContinueWatching,
- * StatusBar, AppGrid, real TV app labels/icons, and explicit proportional line-heights.
+ * supports vertical edge rails, typographic lists, corner-anchored floating docks, island/bare status bars,
+ * light/dark WCAG contrast, split-flap & analog clocks, ContinueWatching, and mathematically zero-cutoff scaling.
  */
 @Composable
 fun A2uiPreview(
@@ -75,8 +75,8 @@ fun A2uiPreview(
                 when {
                     trueBlack -> Color.Black
                     colors.customBg != null -> colors.customBg
-                    colors.isLight -> Color(0xFFF3F5FA)
-                    else -> Color(0xFF07080D)
+                    colors.isLight -> Color(0xFFF4F1EA)
+                    else -> Color(0xFF08090D)
                 },
             ),
     ) {
@@ -123,8 +123,9 @@ private fun RenderNode(
 ) {
     if (node.id in visited || !node.bool("visible", true)) return
     val nextVisited = visited + node.id
-    val padScale = when (doc.theme.density) { "airy" -> 1.15f; "compact" -> 0.82f; else -> 1f }
+    val padScale = when (doc.theme.density) { "airy" -> 1.12f; "compact" -> 0.84f; else -> 1f }
     val fs = doc.theme.fontScale
+    val strokeW = (1.dp * k).coerceAtLeast(0.5.dp)
 
     when (node.component) {
         "Column" -> {
@@ -139,10 +140,15 @@ private fun RenderNode(
                 node.strList("children").forEach { cid ->
                     val child = doc.node(cid) ?: return@forEach
                     val w = child.float("weight", 0f)
-                    val defaultFill = child.component == "AppGrid" &&
-                        (child.str("mode", "dock") == "wall" || child.str("mode", "dock") == "banner")
+                    val mode = child.str("mode", "dock")
+                    val defaultFill = child.component == "AppGrid" && mode in setOf("wall", "banner", "vrail", "list")
                     val effW = if (w > 0f) w else if (defaultFill) 1f else 0f
-                    val cm = if (effW > 0f) Modifier.weight(effW).fillMaxWidth() else Modifier.fillMaxWidth()
+                    val wrapW = child.component == "Badge" || child.component == "QuickActions"
+                    val cm = when {
+                        effW > 0f -> Modifier.weight(effW).fillMaxWidth()
+                        wrapW -> Modifier.wrapContentWidth()
+                        else -> Modifier.fillMaxWidth()
+                    }
                     RenderNode(doc, child, apps, focusedPkg, colors, fallbackCols, k, nextVisited, cm)
                 }
             }
@@ -150,6 +156,7 @@ private fun RenderNode(
         "Row" -> {
             val pad = (node.int("padding", 0) * padScale).dp * k
             val gap = (node.int("gap", 16) * padScale).dp * k
+            val fillsH = node.float("weight", 0f) > 0f || node.id == doc.rootId
             val vAlign = when (node.str("gravity")) {
                 "center", "center_vertical" -> Alignment.CenterVertically
                 "bottom" -> Alignment.Bottom
@@ -160,8 +167,10 @@ private fun RenderNode(
                     val child = doc.node(cid) ?: return@forEach
                     val w = child.float("weight", 0f)
                     val cm = when {
-                        w > 0f -> Modifier.weight(w).fillMaxHeight()
-                        child.component == "Divider" -> Modifier.fillMaxHeight()
+                        w > 0f && fillsH -> Modifier.weight(w).fillMaxHeight()
+                        w > 0f -> Modifier.weight(w)
+                        child.component == "Divider" && fillsH -> Modifier.fillMaxHeight()
+                        child.component == "AppGrid" && child.str("mode") == "vrail" && fillsH -> Modifier.fillMaxHeight()
                         else -> Modifier
                     }
                     RenderNode(doc, child, apps, focusedPkg, colors, fallbackCols, k, nextVisited, cm)
@@ -174,20 +183,20 @@ private fun RenderNode(
             val style = node.str("style", doc.theme.surfaceStyle).lowercase()
             val nodeBg = node.str("bgColor").takeIf { it.isNotEmpty() }?.let { parse(it) }
             val fill = when {
-                nodeBg != null -> nodeBg.copy(alpha = 0.86f)
+                nodeBg != null -> nodeBg.copy(alpha = 0.88f)
                 doc.theme.trueBlack && style == "outline" -> Color.Transparent
-                doc.theme.trueBlack -> Color(0xFF121319)
-                style == "tonal" || style == "elevated" -> colors.accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f)
-                style == "outline" -> if (colors.isLight) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.20f)
+                doc.theme.trueBlack -> Color(0xFF111218)
+                style == "tonal" || style == "elevated" -> colors.accent.copy(alpha = if (colors.isLight) 0.14f else 0.20f)
+                style == "outline" -> if (colors.isLight) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.18f)
                 style == "flat" -> colors.surface.copy(alpha = 0.80f)
                 else -> colors.dockFill
             }
-            val borderCol = if (style == "flat") Color.Transparent else if (style == "outline") colors.accent.copy(alpha = 0.45f) else colors.border
+            val borderCol = if (style == "flat") Color.Transparent else if (style == "outline") colors.accent.copy(alpha = 0.38f) else colors.border
             Box(
                 modifier
                     .clip(RoundedCornerShape(radius))
                     .background(fill)
-                    .border(1.dp, borderCol, RoundedCornerShape(radius))
+                    .border(strokeW, borderCol, RoundedCornerShape(radius))
                     .padding(pad),
             ) {
                 val cid = node.str("child").ifEmpty { node.strList("children").firstOrNull().orEmpty() }
@@ -205,19 +214,19 @@ private fun RenderNode(
         "AppGrid" -> PreviewAppGrid(doc, node, apps, focusedPkg, colors, fallbackCols, k, fs, modifier)
         "Text" -> {
             val txt = node.str("text").ifEmpty { doc.dataStr("customLabel") }
-            if (txt.isNotEmpty()) {
+            if (txt.isNotEmpty() && k >= 0.16f) {
                 val variant = node.str("variant", "body").lowercase()
                 val baseSp = when (variant) {
                     "display" -> 32f
                     "title" -> 21f
-                    "overline" -> 11.5f
+                    "overline" -> 11f
                     "caption" -> 12.5f
                     else -> 15f
                 }
-                val sp = baseSp * k * fs
+                val sp = (baseSp * k * fs).coerceAtLeast(3f)
                 val weight = when (variant) {
                     "display", "title" -> FontWeight.Medium
-                    "overline" -> FontWeight.SemiBold
+                    "overline" -> FontWeight.Medium
                     else -> FontWeight.Normal
                 }
                 val nodeCol = node.str("textColor").takeIf { it.isNotEmpty() }?.let { parse(it) }
@@ -233,7 +242,7 @@ private fun RenderNode(
                     fontSize = sp.sp,
                     lineHeight = (sp * 1.15f).sp,
                     fontWeight = weight,
-                    letterSpacing = if (variant == "overline") (2.0f * k).sp else 0.sp,
+                    letterSpacing = if (variant == "overline") (2.2f * k).sp else 0.sp,
                     textAlign = align,
                     maxLines = node.int("maxLines", 2),
                     overflow = TextOverflow.Ellipsis,
@@ -243,21 +252,22 @@ private fun RenderNode(
         }
         "Badge" -> {
             val txt = node.str("text").ifEmpty { doc.dataStr("badge") }
-            if (txt.isNotEmpty()) {
-                val sp = 11f * k * fs
+            if (txt.isNotEmpty() && k >= 0.18f) {
+                val sp = (10.5f * k * fs).coerceAtLeast(3f)
                 Box(modifier) {
                     Text(
                         txt, color = colors.onAccent, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp, maxLines = 1,
-                        modifier = Modifier.clip(CircleShape).background(colors.accent.copy(alpha = 0.88f)).padding(horizontal = 10.dp * k, vertical = 4.dp * k),
+                        modifier = Modifier.clip(CircleShape).background(colors.accent.copy(alpha = 0.88f)).padding(horizontal = 10.dp * k, vertical = 3.5.dp * k),
                     )
                 }
             }
         }
         "Divider" -> {
+            val hair = (1.dp * k).coerceAtLeast(0.5.dp)
             if (node.str("orientation", "horizontal") == "vertical") {
-                Box(modifier.width(1.dp).background(colors.divider))
+                Box(modifier.width(hair).background(colors.divider))
             } else {
-                Box(modifier.height(1.dp).background(colors.divider))
+                Box(modifier.height(hair).background(colors.divider))
             }
         }
         "QuickActions" -> PreviewPills(node, colors, k, fs)
@@ -267,22 +277,50 @@ private fun RenderNode(
 @Composable
 private fun PreviewStatusBar(doc: A2uiDocument, node: A2uiComponent, colors: PreviewColors, k: Float, fs: Float, modifier: Modifier) {
     val label = doc.dataStr("customLabel")
+    val pillStyle = node.str("pillStyle", "bare")
+    val strokeW = (0.75.dp * k).coerceAtLeast(0.5.dp)
+
+    if (pillStyle == "island") {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(colors.dockFill)
+                    .border(strokeW, colors.dockBorder, CircleShape)
+                    .padding(horizontal = 16.dp * k, vertical = 7.dp * k),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp * k),
+            ) {
+                if (node.bool("showClock", true)) {
+                    val sp = (14f * k * fs).coerceAtLeast(4f)
+                    Text("9:41", color = colors.onSurface, fontSize = sp.sp, lineHeight = (sp * 1.1f).sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+                if (node.bool("showDate", false) && k >= 0.18f) {
+                    val sp = (11.5f * k * fs).coerceAtLeast(3f)
+                    Text("TUE 2 DEC", color = colors.onSurface.copy(alpha = 0.65f), fontSize = sp.sp, lineHeight = (sp * 1.1f).sp, maxLines = 1)
+                }
+                PreviewPills(node.withStr("pillStyle", "bare"), colors, k, fs)
+            }
+        }
+        return
+    }
+
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            if (node.bool("showGreeting", true) || label.isNotEmpty()) {
-                val greet = if (label.isNotEmpty()) "${label.uppercase()} \u00B7 GOOD EVENING" else "GOOD EVENING"
-                val sp = 11f * k * fs
-                Text(greet, color = colors.onBgMuted, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp, letterSpacing = (2.0f * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if ((node.bool("showGreeting", true) || label.isNotEmpty()) && k >= 0.18f) {
+                val greet = if (label.isNotEmpty()) label.uppercase() else "GOOD EVENING"
+                val sp = (10.5f * k * fs).coerceAtLeast(3f)
+                Text(greet, color = colors.onBgMuted, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp, letterSpacing = (2.2f * k).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (node.bool("showClock", true) || node.bool("showDate", true)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp * k)) {
                     if (node.bool("showClock", true)) {
-                        val sp = 36f * k * fs
-                        Text("9:41", color = colors.onBg, fontSize = sp.sp, lineHeight = (sp * 1.08f).sp, fontWeight = FontWeight.Light, maxLines = 1)
+                        val sp = (32f * k * fs).coerceAtLeast(5f)
+                        Text("9:41", color = colors.onBg, fontSize = sp.sp, lineHeight = (sp * 1.05f).sp, fontWeight = FontWeight.Light, maxLines = 1)
                     }
-                    if (node.bool("showDate", true)) {
-                        val sp = 12f * k * fs
-                        Text("MON 30 NOV", color = colors.onBgMuted, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp * k))
+                    if (node.bool("showDate", true) && k >= 0.18f) {
+                        val sp = (11.5f * k * fs).coerceAtLeast(3f)
+                        Text("TUE 2 DEC", color = colors.onBgMuted, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp * k))
                     }
                 }
             }
@@ -293,44 +331,62 @@ private fun PreviewStatusBar(doc: A2uiDocument, node: A2uiComponent, colors: Pre
 
 @Composable
 private fun PreviewPills(node: A2uiComponent, colors: PreviewColors, k: Float, fs: Float) {
-    val pillStyle = node.str("pillStyle", "glass")
+    val pillStyle = node.str("pillStyle", "bare")
+    val vertical = node.str("orientation", "horizontal") == "vertical"
     val pills = node.strList("pills").filterNot { it == "bluetooth" }.ifEmpty { listOf("inputs", "wifi", "settings") }
+    val strokeW = (0.75.dp * k).coerceAtLeast(0.5.dp)
     val fill = when (pillStyle) {
+        "bare" -> Color.Transparent
         "minimal" -> if (colors.hasWallpaper) colors.pillFill else Color.Transparent
-        "tonal" -> colors.accent.copy(alpha = 0.28f)
+        "tonal" -> colors.accent.copy(alpha = if (colors.isLight) 0.18f else 0.24f)
         else -> colors.pillFill
     }
-    val ink = if (pillStyle == "minimal" && !colors.hasWallpaper) colors.onBg else colors.pillInk
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp * k)) {
-        pills.take(4).forEach { id ->
-            if (pillStyle == "icon") {
-                val vec = when (id) {
-                    "inputs" -> Icons.Tv
-                    "wifi" -> Icons.Wifi
-                    "apps" -> Icons.Apps
-                    else -> Icons.Settings
-                }
-                Box(
-                    Modifier.size(36.dp * k).clip(CircleShape).background(fill).border(0.75.dp, colors.pillStroke, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(vec, id, tint = ink, modifier = Modifier.size(18.dp * k))
-                }
-            } else {
-                val sp = 11.5f * k * fs
-                Text(
-                    id.replaceFirstChar { it.uppercase() },
-                    color = ink,
-                    fontSize = sp.sp,
-                    lineHeight = (sp * 1.15f).sp,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(fill)
-                        .border(0.75.dp, colors.pillStroke, CircleShape)
-                        .padding(horizontal = 12.dp * k, vertical = 5.dp * k),
-                )
+    val ink = when (pillStyle) {
+        "bare" -> colors.onBg.copy(alpha = 0.78f)
+        "minimal" -> if (!colors.hasWallpaper) colors.onBg else colors.pillInk
+        "tonal" -> if (colors.isLight) colors.onBg else colors.pillInk
+        else -> colors.pillInk
+    }
+
+    @Composable
+    fun OnePill(id: String) {
+        if (pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island") {
+            val vec = when (id) {
+                "inputs" -> Icons.Tv
+                "wifi" -> Icons.Wifi
+                "apps" -> Icons.Apps
+                else -> Icons.Settings
             }
+            val boxSz = (if (pillStyle == "bare") 28f else 34f).dp * k
+            val icSz = (if (pillStyle == "bare") 17f else 16f).dp * k
+            val bgMod = if (pillStyle == "bare") Modifier else Modifier.clip(CircleShape).background(fill).border(strokeW, colors.pillStroke, CircleShape)
+            Box(Modifier.size(boxSz).then(bgMod), contentAlignment = Alignment.Center) {
+                Icon(vec, id, tint = ink, modifier = Modifier.size(icSz))
+            }
+        } else {
+            val sp = (11f * k * fs).coerceAtLeast(3f)
+            Text(
+                id.replaceFirstChar { it.uppercase() },
+                color = ink,
+                fontSize = sp.sp,
+                lineHeight = (sp * 1.15f).sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(strokeW, colors.pillStroke, CircleShape)
+                    .padding(horizontal = 11.dp * k, vertical = 4.5.dp * k),
+            )
+        }
+    }
+
+    if (vertical) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp * k), horizontalAlignment = Alignment.CenterHorizontally) {
+            pills.take(4).forEach { OnePill(it) }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp * k), verticalAlignment = Alignment.CenterVertically) {
+            pills.take(4).forEach { OnePill(it) }
         }
     }
 }
@@ -351,7 +407,4 @@ private val SAMPLE_APPS = listOf(
     "org.xbmc.kodi",
     "com.google.android.videos",
     "com.teamsmart.videomanager.tv",
-    "com.vimeo.android.videoapp",
-    "com.crunchyroll.crunchyroid",
-    "com.hbo.hbonow",
 )

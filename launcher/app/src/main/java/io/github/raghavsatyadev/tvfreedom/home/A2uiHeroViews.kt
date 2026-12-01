@@ -108,7 +108,7 @@ class A2uiClockHeroView(
                     col.addView(date)
                     row.addView(col)
                 }
-                addView(row)
+                addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }
             "splitflap" -> {
                 val baseSp = when (size) {
@@ -214,6 +214,7 @@ class A2uiClockHeroView(
                         setTextColor(0x9EFFFFFF.toInt())
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, (baseSp * 0.22f).coerceIn(14f, 22f) * fs)
                         isAllCaps = true
+                        maxLines = 1
                         includeFontPadding = true
                         Flex.use(this, Flex.MEDIUM)
                     }
@@ -222,7 +223,7 @@ class A2uiClockHeroView(
                         marginStart = dp(8f); bottomMargin = dp(baseSp * 0.14f)
                     })
                 }
-                addView(row)
+                addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 if (node.bool("showDate", true)) addDateLine(ctx, fs)
             }
         }
@@ -299,11 +300,13 @@ class A2uiFocusSpotlightView(
 ) : LinearLayout(ctx) {
 
     private val density = resources.displayMetrics.density
-    private val variant = node.str("variant", "cinematic").lowercase()
-    private val accentBar = View(ctx)
+    private val variant = node.str("variant", "stage").lowercase()
+    private var overlineView: TextView? = null
     private val titleView = TextView(ctx)
+    private val subRow = LinearLayout(ctx)
+    private val accentDot = View(ctx)
     private val subView = TextView(ctx)
-    private val barBg = GradientDrawable()
+    private val dotBg = GradientDrawable().apply { shape = GradientDrawable.OVAL }
 
     init {
         orientation = VERTICAL
@@ -317,51 +320,60 @@ class A2uiFocusSpotlightView(
         }
         gravity = grav
 
-        val titleRow = LinearLayout(ctx).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or grav
-            clipChildren = false
-        }
-        barBg.cornerRadius = dp(3f).toFloat()
-        barBg.setColor(0xFFB3C5FF.toInt())
-        accentBar.background = barBg
-        if (variant != "ticker") {
-            titleRow.addView(accentBar, LayoutParams(dp(4f), dp(if (variant == "minimal") 24f else 34f)).apply {
-                marginEnd = dp(12f)
-            })
+        if (variant == "corner") {
+            val ov = TextView(ctx).apply {
+                text = "SELECTED"
+                setTextColor(0x99FFFFFF.toInt())
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * fs)
+                letterSpacing = 0.22f
+                includeFontPadding = true
+                Flex.use(this, Flex.MEDIUM)
+            }
+            overlineView = ov
+            addView(ov, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2f) })
         }
 
         val titleSp = when (variant) {
-            "ticker" -> 22f
-            "minimal" -> 28f
-            else -> 36f
+            "stage" -> 48f
+            "cinematic" -> 36f
+            "corner" -> 28f
+            "minimal" -> 24f
+            else -> 19f
+        }
+        val titleWeight = when (variant) {
+            "stage" -> Flex.LIGHT
+            "cinematic", "corner" -> Flex.MEDIUM
+            else -> Flex.REGULAR
         }
         titleView.setTextColor(Color.WHITE)
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSp * fs)
-        titleView.letterSpacing = -0.02f
+        titleView.letterSpacing = -0.025f
         titleView.maxLines = 1
         titleView.ellipsize = TextUtils.TruncateAt.END
         titleView.includeFontPadding = true
-        Flex.use(titleView, Flex.MEDIUM)
-        titleRow.addView(titleView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        addView(titleRow)
+        Flex.use(titleView, titleWeight)
+        addView(titleView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
 
-        if (node.bool("showHint", variant != "ticker")) {
+        if (node.bool("showHint", variant == "stage")) {
+            subRow.orientation = HORIZONTAL
+            subRow.gravity = Gravity.CENTER_VERTICAL or grav
+            dotBg.setColor(0xFFB3C5FF.toInt())
+            accentDot.background = dotBg
+            subRow.addView(accentDot, LayoutParams(dp(6f), dp(6f)).apply { marginEnd = dp(8f) })
+
             subView.setTextColor(0x88FFFFFF.toInt())
-            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * fs)
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f * fs)
             subView.maxLines = 1
             subView.ellipsize = TextUtils.TruncateAt.END
             subView.includeFontPadding = true
             Flex.use(subView, Flex.REGULAR)
-            addView(subView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-                marginStart = if (variant == "ticker") 0 else dp(16f)
-                topMargin = dp(2f)
-            })
+            subRow.addView(subView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(subRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
         }
     }
 
     fun showApp(item: A2uiApps.AppItem) {
-        val nextTitle = if (item.isAdd) "Add favourite app" else item.label
+        val nextTitle = if (item.isAdd) "Add app" else item.label
         if (!titleView.text.contentEquals(nextTitle)) {
             titleView.animate().cancel()
             titleView.alpha = 0.25f
@@ -370,14 +382,15 @@ class A2uiFocusSpotlightView(
             titleView.animate().alpha(1f).translationY(0f).setDuration(180L).start()
         }
         subView.text = when {
-            item.isAdd -> "Choose apps to pin to your home dock"
-            item.isFavourite -> "Pinned favourite \u00B7 Press OK to open \u00B7 Hold for options"
-            else -> "Press OK to open \u00B7 Hold OK to pin"
+            item.isAdd -> "Pin an app to home"
+            item.isFavourite -> "Pinned \u00B7 Press OK to open"
+            else -> "Ready to launch"
         }
     }
 
     fun setColors(c: A2uiColors) {
-        barBg.setColor(c.accent)
+        dotBg.setColor(c.accent)
+        overlineView?.setTextColor(c.onBgMuted)
         titleView.setTextColor(c.onBg)
         subView.setTextColor(c.onBgMuted)
     }

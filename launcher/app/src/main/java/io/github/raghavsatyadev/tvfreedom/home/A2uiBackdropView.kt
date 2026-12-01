@@ -265,13 +265,13 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
                 orb2Paint.shader = null
             }
             "grid" -> {
-                val gTop = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF2F3F8.toInt() else 0xFF0C081A.toInt()
-                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(gTop, blend(gTop, primaryGlow, if (isLight) 0.12f else 0.24f), deepEnd), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-                orb1Paint.shader = RadialGradient(w * 0.50f, h * 0.34f, maxDim * 0.50f, intArrayOf(withAlpha(primaryGlow, if (isLight) 0x38 else 0x66), 0), null, Shader.TileMode.CLAMP)
+                val gTop = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF3F2EE.toInt() else 0xFF0D0F15.toInt()
+                basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(gTop, blend(gTop, deepEnd, 0.45f)), null, Shader.TileMode.CLAMP)
+                orb1Paint.shader = null
                 orb2Paint.shader = null
             }
             "bicolor" -> {
-                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF3F1EA.toInt() else 0xFF0F121B.toInt()
+                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF2F4F8.toInt() else 0xFF0F1117.toInt()
                 basePaint.shader = null
                 basePaint.color = canvasBg
                 orb1Paint.shader = null
@@ -279,7 +279,7 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
             }
             "halo" -> {
                 basePaint.shader = LinearGradient(0f, 0f, 0f, h, intArrayOf(baseColor, deepEnd), null, Shader.TileMode.CLAMP)
-                orb1Paint.shader = RadialGradient(w * 0.50f, h * 0.44f, maxDim * 0.48f, intArrayOf(withAlpha(primaryGlow, if (isLight) 0x52 else 0x84), withAlpha(primaryGlow, 0x24), 0), floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP)
+                orb1Paint.shader = RadialGradient(w * 0.50f, h * 0.48f, maxDim * 0.48f, intArrayOf(withAlpha(primaryGlow, if (isLight) 0x26 else 0x3D), 0), null, Shader.TileMode.CLAMP)
                 orb2Paint.shader = null
             }
             "horizon" -> {
@@ -379,38 +379,38 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
         when (style) {
             "graphite" -> {
                 patternPaint.style = Paint.Style.STROKE
-                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x14)
-                patternPaint.strokeWidth = w * 0.14f
-                canvas.drawLine(w * 0.65f, 0f, w * 0.35f, h, patternPaint)
+                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x0C)
+                patternPaint.strokeWidth = w * 0.16f
+                canvas.drawLine(w * 0.68f, 0f, w * 0.36f, h, patternPaint)
             }
             "grid" -> {
                 patternPaint.style = Paint.Style.STROKE
-                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x28 else 0x34)
-                patternPaint.strokeWidth = 1.5f
-                val step = (w / 16f).coerceAtLeast(32f)
+                patternPaint.color = withAlpha(if (isLight) 0xFF18191D.toInt() else primaryGlow, if (isLight) 0x14 else 0x1D)
+                patternPaint.strokeWidth = 1f
+                val step = (w / 18f).coerceAtLeast(32f)
                 var x = step
                 while (x < w) { canvas.drawLine(x, 0f, x, h, patternPaint); x += step }
                 var y = step
                 while (y < h) { canvas.drawLine(0f, y, w, y, patternPaint); y += step }
             }
             "bicolor" -> {
-                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF3F1EA.toInt() else 0xFF0F121B.toInt()
+                val canvasBg = if (customBgColor != 0) customBgColor else if (isLight) 0xFFF2F4F8.toInt() else 0xFF0F1117.toInt()
                 patternFillPaint.style = Paint.Style.FILL
-                patternFillPaint.color = blend(canvasBg, primaryGlow, if (isLight) 0.20f else 0.32f)
-                canvas.drawRect(0f, 0f, w * 0.40f, h, patternFillPaint)
+                patternFillPaint.color = blend(canvasBg, primaryGlow, if (isLight) 0.12f else 0.18f)
+                canvas.drawRect(0f, 0f, w * 0.36f, h, patternFillPaint)
                 patternPaint.style = Paint.Style.STROKE
-                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x62 else 0x7A)
-                patternPaint.strokeWidth = (w * 0.003f).coerceAtLeast(2f)
-                canvas.drawLine(w * 0.40f, 0f, w * 0.40f, h, patternPaint)
+                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x1A)
+                patternPaint.strokeWidth = 1.5f
+                canvas.drawLine(w * 0.36f, 0f, w * 0.36f, h, patternPaint)
             }
             "halo" -> {
                 patternPaint.style = Paint.Style.STROKE
-                val r = h * 0.38f
-                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x2E else 0x38)
-                patternPaint.strokeWidth = (w * 0.0025f).coerceAtLeast(1.5f)
-                canvas.drawCircle(w * 0.50f, h * 0.44f, r, patternPaint)
-                patternPaint.color = withAlpha(primaryGlow, if (isLight) 0x1A else 0x20)
-                canvas.drawCircle(w * 0.50f, h * 0.44f, r * 1.45f, patternPaint)
+                val r = h * 0.36f
+                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x18)
+                patternPaint.strokeWidth = 1.5f
+                canvas.drawCircle(w * 0.50f, h * 0.48f, r, patternPaint)
+                patternPaint.color = withAlpha(if (isLight) Color.BLACK else Color.WHITE, 0x0E)
+                canvas.drawCircle(w * 0.50f, h * 0.48f, r * 1.48f, patternPaint)
             }
         }
     }
