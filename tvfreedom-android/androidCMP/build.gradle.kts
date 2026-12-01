@@ -24,11 +24,24 @@ android {
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "io.github.raghavsatyadev.tvfreedom"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
         versionCode = libs.versions.versionCode.get().toInt()
         versionName = libs.versions.versionName.get()
+    }
+
+    flavorDimensions += "isPlayStoreVersion"
+    productFlavors {
+        create("Prod") {
+            dimension = "isPlayStoreVersion"
+            applicationId = "io.github.raghavsatyadev.tvfreedom"
+            resValue("string", "app_name", "TVFreedom")
+        }
+        create("Dev") {
+            dimension = "isPlayStoreVersion"
+            applicationId = "io.github.raghavsatyadev.tvfreedom.debug"
+            resValue("string", "app_name", "TVFreedom [D]")
+        }
     }
 
     signingConfigs {
@@ -47,11 +60,25 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        resValues = true
+    }
     sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("generated/tvfreedomAssets").get().asFile.path)
     packaging {
         resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES",
             "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST")
+    }
+}
+
+androidComponents {
+    beforeVariants { variant ->
+        if (
+            (variant.flavorName == "Dev" && variant.buildType != "debug") ||
+                (variant.flavorName == "Prod" && variant.buildType == "debug")
+        ) {
+            variant.enable = false
+        }
     }
 }
 
