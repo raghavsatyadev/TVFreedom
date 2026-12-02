@@ -3,6 +3,8 @@ package io.github.raghavsatyadev.tvfreedom
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import io.github.raghavsatyadev.tvfreedom.store.SettingsTransfer
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,6 +20,10 @@ class TvFreedomApp : Application() {
     override fun onCreate() {
         super.onCreate()
         platform = AndroidPlatform(this, open)
+        val transfer = SettingsTransfer(platform.storage)
+        registerActivityLifecycleCallbacks(
+            AgentSettingsDrop(this, MainScope(), { transfer.exportJson() }, { transfer.importJson(it) }),
+        )
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { started.value++ }
             override fun onActivityStopped(a: Activity) { started.value-- }

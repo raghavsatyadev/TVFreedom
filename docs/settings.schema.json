@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/main/docs/settings.schema.json",
+  "title": "TVFreedom phone app settings",
+  "description": "Every TVFreedom phone app setting. Import is a patch: only the fields present change; a bad field is reported and skipped.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "app": {
+      "const": "tvfreedom"
+    },
+    "ai": {
+      "enum": [
+        "TERMUX",
+        "NANO",
+        "CLAUDE",
+        "NONE"
+      ],
+      "description": "Which AI plans the debloat: Claude in Termux, Gemini Nano on the phone, the Claude API, or no AI (built-in lists)."
+    },
+    "termuxModel": {
+      "enum": [
+        "OPUS",
+        "SONNET"
+      ],
+      "description": "Claude Code model used in Termux."
+    },
+    "claudeKey": {
+      "type": "string",
+      "description": "Claude API key used when ai is CLAUDE; \"\" for none. Exported in plain text."
+    },
+    "claudeModel": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Claude API model id."
+    },
+    "uninstallUserApps": {
+      "type": "boolean",
+      "description": "Also uninstall apps the user installed on the TV."
+    },
+    "stopUpdates": {
+      "type": "boolean",
+      "description": "Turn off the TV's firmware update services when the model's list names them."
+    },
+    "brandColor": {
+      "type": "string",
+      "pattern": "^(#[0-9A-Fa-f]{6})?$",
+      "description": "TV home background color from the company logo; \"\" for plain black."
+    },
+    "onboarded": {
+      "type": "boolean",
+      "description": "The first-run introduction was finished."
+    },
+    "lastAddress": {
+      "type": "string",
+      "description": "Last TV address connected to; \"\" for none."
+    },
+    "customListUrl": {
+      "type": "string",
+      "pattern": "^(https://.*)?$",
+      "description": "Where the custom debloat list is downloaded from; \"\" for none."
+    },
+    "remoteHaptics": {
+      "type": "boolean",
+      "description": "Vibrate on Remote key presses."
+    },
+    "remoteShortcuts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+      },
+      "maxItems": 3,
+      "description": "Package names for the Remote's streaming shortcuts."
+    },
+    "checkUpdates": {
+      "type": "boolean",
+      "description": "Check GitHub for a newer TVFreedom release every 30 minutes."
+    },
+    "knownClients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "LAN IP addresses marked as the user's own on the Who Has Access screen."
+    },
+    "ignoredApps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+      },
+      "description": "TV apps never to remove."
+    },
+    "customList": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Text of a custom debloat list (.lst or JSON); null removes it."
+    }
+  }
+}

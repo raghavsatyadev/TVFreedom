@@ -65,6 +65,8 @@ No computer, no root, no technical setup. Review every change before it runs, an
 2. On the TV, check **Always allow** on *Allow debugging?* and press **OK**.
 3. Review the plan, type **GO** to confirm, and wait for the TV to reboot. To undo later, tap **Restore**.
 
+**Set up by an AI agent:** every phone app setting reads and writes as one JSON file over adb; see [docs/agent-settings.md](docs/agent-settings.md).
+
 ## Good to Know
 
 - Works with most Android TV / Google TV brands (Xiaomi, TCL, Sony, Philips, Nvidia Shield) and Fire TV.

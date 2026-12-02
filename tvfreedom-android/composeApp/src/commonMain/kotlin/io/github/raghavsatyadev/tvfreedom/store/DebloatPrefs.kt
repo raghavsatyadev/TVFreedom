@@ -23,6 +23,7 @@ class IgnoredAppsStore(private val fs: FileSystem, private val file: Path) {
     fun add(pkg: String): Set<String> = write(all() + pkg)
     fun remove(pkg: String): Set<String> = write(all() - pkg)
     fun clear(): Set<String> = write(emptySet())
+    fun replace(pkgs: Set<String>): Set<String> = write(pkgs)
 
     private fun write(set: Set<String>): Set<String> {
         val sorted = set.sorted()
@@ -53,6 +54,9 @@ class CustomListStore(private val fs: FileSystem, private val file: Path) {
     }
 
     fun hasCustom(): Boolean = fs.isFile(file)
+
+    /** The list exactly as it was saved, or null when there is none. */
+    fun raw(): String? = runCatching { if (fs.isFile(file)) fs.readText(file) else null }.getOrNull()
 
     companion object {
         /** Parse either TVFreedom `.lst` format or a JSON device list into a [Community]. */

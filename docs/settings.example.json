@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/main/docs/settings.schema.json",
+  "schemaVersion": 1,
+  "app": "tvfreedom",
+  "ai": "CLAUDE",
+  "claudeKey": "sk-ant-...",
+  "claudeModel": "claude-opus-5-5",
+  "termuxModel": "OPUS",
+  "uninstallUserApps": false,
+  "stopUpdates": true,
+  "brandColor": "",
+  "onboarded": true,
+  "lastAddress": "192.168.1.20",
+  "customListUrl": "",
+  "remoteHaptics": true,
+  "remoteShortcuts": [
+    "com.netflix.ninja",
+    "com.google.android.youtube.tv"
+  ],
+  "checkUpdates": true,
+  "knownClients": [],
+  "ignoredApps": [
+    "com.example.keepme"
+  ],
+  "customList": null
+}
