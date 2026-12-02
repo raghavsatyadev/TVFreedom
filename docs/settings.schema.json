@@ -7,12 +7,15 @@
   "additionalProperties": false,
   "properties": {
     "$schema": {
+      "description": "Optional link to this schema; the app ignores it.",
       "type": "string"
     },
     "schemaVersion": {
+      "description": "Format version of this file; 1.",
       "const": 1
     },
     "app": {
+      "description": "Which app the file is for; must be \"tvfreedom\" when present.",
       "const": "tvfreedom"
     },
     "ai": {

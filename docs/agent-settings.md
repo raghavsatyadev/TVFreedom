@@ -1,8 +1,15 @@
 # Settings for AI agents
 
 Every TVFreedom setting lives in one JSON file. The format is
-[settings.schema.json](settings.schema.json); [settings.example.json](settings.example.json) is a
-full example. TVFreedom has no account, so this file is the whole phone app configuration.
+[settings.schema.json](settings.schema.json); [settings.example.json](settings.example.json) is an
+example. TVFreedom has no account, so this file is the whole phone app configuration.
+
+The schema describes every setting: what it does, its allowed values and its default.
+[settings.defaults.json](settings.defaults.json) has the settings at their fresh-install values, a
+starting point to fill in. Importing a file overwrites every setting it lists, so use the defaults
+file whole only on a fresh install; on an install already in use, start from `settings.current.json`
+or send only the settings to change. On a fresh install, open the app once first so its settings
+folder exists.
 
 The file covers the phone app: AI choice, the Claude API key (exported in plain text), debloat
 options, Remote shortcuts, apps to keep, and a custom debloat list. Saved TVs, run history and home

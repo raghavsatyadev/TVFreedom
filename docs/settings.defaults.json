@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/main/docs/settings.schema.json",
+  "schemaVersion": 1,
+  "app": "tvfreedom",
+  "ai": "NONE",
+  "termuxModel": "OPUS",
+  "claudeKey": "",
+  "claudeModel": "claude-opus-5-5",
+  "uninstallUserApps": false,
+  "stopUpdates": true,
+  "brandColor": "",
+  "onboarded": false,
+  "lastAddress": "",
+  "customListUrl": "",
+  "remoteHaptics": true,
+  "remoteShortcuts": [],
+  "checkUpdates": true,
+  "knownClients": [],
+  "ignoredApps": [],
+  "customList": null
+}
