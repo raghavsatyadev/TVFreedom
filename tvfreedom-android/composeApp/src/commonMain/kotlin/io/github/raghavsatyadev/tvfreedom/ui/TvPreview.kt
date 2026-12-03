@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,38 +57,54 @@ fun HomePreview(logo: ImageBitmap?, color: String, favourites: List<String>, col
     BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(parse(color))) {
         val k = maxWidth / 960.dp
         val wide = logo != null && isWide(logo)
-        Column(Modifier.fillMaxSize().padding(start = 56.dp * k, end = 56.dp * k, top = 26.dp * k)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    if (logo != null && !wide) LogoImage(logo, 96.dp * k, 200.dp * k, Modifier.padding(end = 20.dp * k))
-                    Column {
-                        if (wide) LogoImage(logo!!, 60.dp * k, 480.dp * k, Modifier.padding(bottom = 6.dp * k))
-                        else Text("GOOD AFTERNOON", color = Color.White.copy(alpha = 0.55f), fontSize = (12 * k).sp,
-                            letterSpacing = (2.6 * k).sp, maxLines = 1)
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("9:41", color = Color.White, fontSize = (52 * k).sp, lineHeight = (56 * k).sp, maxLines = 1)
-                            Text(" PM", color = Color.White.copy(alpha = 0.7f), fontSize = (15 * k).sp,
-                                modifier = Modifier.padding(bottom = 8.dp * k), maxLines = 1)
-                            // The launcher drops the date when a logo leaves it no room before the buttons.
-                            if (logo == null || wide) Text("   TUESDAY 20 OCTOBER", color = Color.White.copy(alpha = 0.65f),
-                                fontSize = (14 * k).sp, letterSpacing = (2 * k).sp, maxLines = 1, overflow = TextOverflow.Clip,
-                                modifier = Modifier.padding(bottom = 9.dp * k))
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp * k), modifier = Modifier.padding(bottom = 6.dp * k)) {
-                    listOf("Inputs", "Wi-Fi", "Settings").forEach {
-                        Text(it, color = Color.White, fontSize = (14 * k).sp, maxLines = 1,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp * k, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 14.dp * k, vertical = 8.dp * k))
+        val dock = favourites.take(columns * 2)
+        ConstraintLayout(Modifier.fillMaxSize()) {
+            val (clock, buttons, dockName, dockTiles) = createRefs()
+            // The logo and clock sit at the top left, the buttons at the top right on the clock's bottom line.
+            Row(Modifier.constrainAs(clock) {
+                start.linkTo(parent.start, 56.dp * k)
+                top.linkTo(parent.top, 26.dp * k)
+                end.linkTo(buttons.start)
+                width = Dimension.fillToConstraints
+            }, verticalAlignment = Alignment.CenterVertically) {
+                if (logo != null && !wide) LogoImage(logo, 96.dp * k, 200.dp * k, Modifier.padding(end = 20.dp * k))
+                Column {
+                    if (wide) LogoImage(logo!!, 60.dp * k, 480.dp * k, Modifier.padding(bottom = 6.dp * k))
+                    else Text("GOOD AFTERNOON", color = Color.White.copy(alpha = 0.55f), fontSize = (12 * k).sp,
+                        letterSpacing = (2.6 * k).sp, maxLines = 1)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("9:41", color = Color.White, fontSize = (52 * k).sp, lineHeight = (56 * k).sp, maxLines = 1)
+                        Text(" PM", color = Color.White.copy(alpha = 0.7f), fontSize = (15 * k).sp,
+                            modifier = Modifier.padding(bottom = 8.dp * k), maxLines = 1)
+                        // The launcher drops the date when a logo leaves it no room before the buttons.
+                        if (logo == null || wide) Text("   TUESDAY 20 OCTOBER", color = Color.White.copy(alpha = 0.65f),
+                            fontSize = (14 * k).sp, letterSpacing = (2 * k).sp, maxLines = 1, overflow = TextOverflow.Clip,
+                            modifier = Modifier.padding(bottom = 9.dp * k))
                     }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            val dock = favourites.take(columns * 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp * k), modifier = Modifier.constrainAs(buttons) {
+                end.linkTo(parent.end, 56.dp * k)
+                bottom.linkTo(clock.bottom, 6.dp * k)
+            }) {
+                listOf("Inputs", "Wi-Fi", "Settings").forEach {
+                    Text(it, color = Color.White, fontSize = (14 * k).sp, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp * k, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.10f)).padding(horizontal = 14.dp * k, vertical = 8.dp * k))
+                }
+            }
+            // The dock sits at the bottom; the first favourite's name sits just above it.
             if (dock.isNotEmpty()) Text(appName(dock[0]), color = Color.White, fontSize = (40 * k).sp, maxLines = 1,
-                modifier = Modifier.padding(start = 6.dp * k, bottom = 14.dp * k))
-            Column(Modifier.padding(bottom = 30.dp * k), verticalArrangement = Arrangement.spacedBy(14.dp * k)) {
+                modifier = Modifier.constrainAs(dockName) {
+                    start.linkTo(parent.start, 62.dp * k)
+                    bottom.linkTo(dockTiles.top, 14.dp * k)
+                })
+            Column(Modifier.constrainAs(dockTiles) {
+                start.linkTo(parent.start, 56.dp * k)
+                end.linkTo(parent.end, 56.dp * k)
+                bottom.linkTo(parent.bottom, 30.dp * k)
+                width = Dimension.fillToConstraints
+            }, verticalArrangement = Arrangement.spacedBy(14.dp * k)) {
                 (if (dock.isEmpty()) List(columns) { "" } else dock).chunked(columns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp * k)) {
                         for (i in 0 until columns) {

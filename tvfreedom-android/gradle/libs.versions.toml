@@ -7,6 +7,7 @@ compose-material3-mp = "1.13.0-rc01"
 lifecycle-mp = "2.11.0"
 navigation3-mp = "1.2.0"
 navigationevent-mp = "1.1.0"
+constraintlayout-mp = "0.8.3"
 
 compileSdk = "37"
 minSdk = "26"
@@ -37,6 +38,7 @@ compose-foundation-mp = { module = "org.jetbrains.compose.foundation:foundation"
 compose-material3-mp = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-mp" }
 compose-ui-tooling-preview-mp = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-multiplatform" }
 compose-components-resources-mp = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
+constraintlayout-compose-mp = { module = "tech.annexflow.compose:constraintlayout-compose-multiplatform", version.ref = "constraintlayout-mp" }
 lifecycle-viewmodel-compose-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle-mp" }
 lifecycle-runtime-compose-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle-mp" }
 lifecycle-viewmodel-navigation3-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle-mp" }

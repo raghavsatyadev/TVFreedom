@@ -26,6 +26,7 @@ kotlin {
             implementation(libs.compose.foundation.mp)
             implementation(libs.compose.material3.mp)
             implementation(libs.compose.components.resources.mp)
+            implementation(libs.constraintlayout.compose.mp)
             implementation(libs.compose.ui.tooling.preview.mp)
             implementation(libs.lifecycle.viewmodel.compose.mp)
             implementation(libs.lifecycle.runtime.compose.mp)
