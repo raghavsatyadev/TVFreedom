@@ -13,7 +13,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.NavigationBackHandler
+import androidx.navigation3.scene.SinglePaneSceneStrategy
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
 
 /**
@@ -63,24 +68,16 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
         backStack.clear()
         backStack.addAll(desired)
     }
-    NavDisplay(
+    val onBack: () -> Unit = {
+        if (s.screen == Screen.TV) vm.disconnect()
+        else backStack.getOrNull(backStack.size - 2)?.let(vm::go)
+    }
+    val decoratedEntries = rememberDecoratedNavEntries(
         backStack = backStack,
-        onBack = {
-            if (s.screen == Screen.TV) vm.disconnect()
-            else backStack.getOrNull(backStack.size - 2)?.let(vm::go)
-        },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        transitionSpec = {
-            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
-                fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
-                    fadeOut(tween(180)))
-        },
-        popTransitionSpec = { tvFreedomPopTransition() },
-        predictivePopTransitionSpec = { tvFreedomPopTransition() },
         entryProvider = entryProvider {
             entry<Screen> { screen ->
                 when (screen) {
@@ -106,5 +103,25 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                 }
             }
         },
+    )
+    val sceneState = rememberSceneState(
+        entries = decoratedEntries,
+        sceneStrategies = listOf(SinglePaneSceneStrategy()),
+        onBack = onBack,
+    )
+    val backEventState = rememberNavigationEventState(sceneState)
+    val idleNavEventState = rememberNavigationEventState(sceneState)
+    NavigationBackHandler(sceneState, backEventState, onBackCompleted = onBack)
+    NavDisplay(
+        sceneState = sceneState,
+        navigationEventState = idleNavEventState,
+        transitionSpec = {
+            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
+                fadeIn(tween(200))) togetherWith
+                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
+                    fadeOut(tween(180)))
+        },
+        popTransitionSpec = { tvFreedomPopTransition() },
+        predictivePopTransitionSpec = { tvFreedomPopTransition() },
     )
 }
