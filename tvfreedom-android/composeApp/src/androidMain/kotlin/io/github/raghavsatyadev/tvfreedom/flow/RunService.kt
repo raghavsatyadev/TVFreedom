@@ -25,7 +25,18 @@ class RunService : Service() {
         val n = build(this, last)
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(ID, n)
+        started = true
+        // The job ended before the service got here: it has now kept Android's startForeground promise, so stop.
+        if (!running) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        started = false
+        super.onDestroy()
     }
 
     companion object {
@@ -36,6 +47,8 @@ class RunService : Service() {
         private const val ASK_NAME = "Open TVFreedom to go on"
         private var last = Progress("TVFreedom", "Working")
         private var running = false
+        /** True once onStartCommand has called startForeground; stopping before that crashes the app. */
+        private var started = false
 
         /** Start (or update) the service; called from the foreground when a job begins. */
         fun start(ctx: Context, p: Progress) {
@@ -54,7 +67,8 @@ class RunService : Service() {
         fun stop(ctx: Context) {
             running = false
             manager(ctx).cancel(ASK_ID)
-            ctx.stopService(Intent(ctx, RunService::class.java))
+            // Not in the foreground yet: onStartCommand sees running == false and stops itself.
+            if (started) ctx.stopService(Intent(ctx, RunService::class.java))
         }
 
         private fun manager(ctx: Context): NotificationManager {
