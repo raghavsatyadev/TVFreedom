@@ -20,6 +20,8 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventTransitionState
 
 /**
  * The screen back leads to from [screen], or null where back leaves the app.
@@ -112,9 +114,14 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
     val backEventState = rememberNavigationEventState(sceneState)
     val idleNavEventState = rememberNavigationEventState(sceneState)
     NavigationBackHandler(sceneState, backEventState, onBackCompleted = onBack)
+    val isEdgeSwipe =
+        (backEventState.transitionState as? NavigationEventTransitionState.InProgress)
+            ?.latestEvent
+            ?.swipeEdge
+            ?.let { it != NavigationEvent.EDGE_NONE } == true
     NavDisplay(
         sceneState = sceneState,
-        navigationEventState = idleNavEventState,
+        navigationEventState = if (isEdgeSwipe) backEventState else idleNavEventState,
         transitionSpec = {
             (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
                 fadeIn(tween(200))) togetherWith
