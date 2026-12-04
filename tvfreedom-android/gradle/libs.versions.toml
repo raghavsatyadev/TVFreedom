@@ -2,6 +2,7 @@
 # Plugin set shared with SCUS (SimpleCricketUmpireScorer), proven together on this machine.
 agp = "9.6.0-alpha07"
 kotlin = "2.5.0-RC2"
+hotswan = "2.4.0"
 compose-multiplatform = "1.13.0-rc01"
 compose-material3-mp = "1.13.0-rc01"
 lifecycle-mp = "2.11.0"
@@ -73,4 +74,5 @@ kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref 
 kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+hotswan-compiler = { id = "com.github.skydoves.compose.hotswan.compiler", version.ref = "hotswan" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

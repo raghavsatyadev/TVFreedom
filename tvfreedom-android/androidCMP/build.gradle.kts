@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.hotswan.compiler)
 }
 
 // Release signing comes from tvfreedom-android/secret.properties (gitignored): storeFile, storePassword, keyAlias, keyPassword.
