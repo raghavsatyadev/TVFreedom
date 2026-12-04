@@ -12,8 +12,8 @@ import java.util.Calendar
 import java.util.Date
 
 /**
- * Ultra-lightweight font manager using our 56 KB Outfit font (res/font/outfit.ttf) + static weight cache.
- * Zero 3.9 MB bundled font bloat and zero per-frame SkTypeface allocations on low-RAM Android TVs.
+ * Font manager using Google Sans Flex (`res/font/gflex_variable.ttf`) + static weight cache
+ * so Android TV renders crisp M3 Expressive typography with zero per-frame allocations.
  */
 object Flex {
 
@@ -42,7 +42,7 @@ object Flex {
             initialized = true
             val app = ctx.applicationContext
             val base = try {
-                app.resources.getFont(R.font.outfit)
+                app.resources.getFont(R.font.gflex_variable)
             } catch (_: Exception) {
                 Typeface.SANS_SERIF
             }
@@ -107,6 +107,7 @@ object Flex {
 
         init {
             use(view, if (weightOverride > 0) weightOverride else clockWeight())
+            view.fontFeatureSettings = "tnum"
         }
 
         fun start() {

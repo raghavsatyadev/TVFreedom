@@ -193,6 +193,30 @@ fun GroupLabel(text: String) {
         modifier = Modifier.padding(start = 4.dp, top = 8.dp))
 }
 
+/** Semantic pill badge for Safe / Caution / Blocked TV package classifications. */
+@Composable
+fun PackageSafetyBadge(kind: PackageSafetyKind, label: String, modifier: Modifier = Modifier) {
+    val tones = LocalPackageBadgeTones.current
+    val tone = when (kind) {
+        PackageSafetyKind.SAFE -> tones.safe
+        PackageSafetyKind.CAUTION -> tones.caution
+        PackageSafetyKind.BLOCKED -> tones.blocked
+    }
+    Surface(
+        modifier = modifier,
+        color = tone.container,
+        contentColor = tone.onContainer,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tone.onContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
 /** Shapes for item [i] of [n] in a segmented (connected) list. */
 @Composable
 fun seg(i: Int, n: Int) = ListItemDefaults.segmentedShapes(i, n)

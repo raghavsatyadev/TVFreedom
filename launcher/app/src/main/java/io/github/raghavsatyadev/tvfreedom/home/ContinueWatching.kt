@@ -189,7 +189,7 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
             title.textSize = 13f
             title.isSingleLine = true
             title.ellipsize = android.text.TextUtils.TruncateAt.END
-            title.typeface = ctx.resources.getFont(R.font.outfit)
+            Flex.use(title, Flex.MEDIUM)
             box.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { topMargin = dp(8) })
             poster.setOnFocusChangeListener { _, on -> focus.set(on) }

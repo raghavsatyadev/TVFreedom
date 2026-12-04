@@ -60,6 +60,10 @@ kotlin {
     }
 }
 
+compose.resources {
+    packageOfResClass = "io.github.raghavsatyadev.tvfreedom.resources"
+}
+
 // The tests read data/, lists/ and the goldens from the repo, the same inputs tools/make_golden.py uses.
 tasks.withType<Test>().configureEach { systemProperty("tvfreedom.repo", repoRoot.path) }
 

@@ -1,23 +1,28 @@
 <div align="center">
 
-# 📺 TVFreedom
+# TVFreedom
 
-**Clean up ads, tracking, and unwanted apps on your Android TV or Fire TV right from your phone over Wi-Fi.**
+**Turn off ads, tracking, and unwanted apps on your Android TV, Google TV, or Fire TV from your phone over Wi-Fi.**
 
-No computer, no root, no technical setup. Review every change before it runs, and undo everything in one tap.
+Everything runs from your phone without a computer or root access. You check the list before anything changes, and one tap puts everything back.
 
-[![Latest Release](https://img.shields.io/github/v/release/raghavsatyadev/TVFreedom?style=flat-square&label=Release&color=2563eb)](https://github.com/raghavsatyadev/TVFreedom/releases/latest)
-[![Works With](https://img.shields.io/badge/TVs-Android%20TV%20%7C%20Google%20TV%20%7C%20Fire%20TV-0f766e?style=flat-square)](#good-to-know)
-[![Safety](https://img.shields.io/badge/Restore-One--Tap%20Undo-16a34a?style=flat-square)](#what-it-improves)
-[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/raghavsatyadev/TVFreedom?style=flat-square&label=Release&color=3b4cca)](https://github.com/raghavsatyadev/TVFreedom/releases/latest)
+[![Works With](https://img.shields.io/badge/TVs-Android%20TV%20%7C%20Google%20TV%20%7C%20Fire%20TV-1b6b46?style=flat-square)](#good-to-know)
+[![License: MIT](https://img.shields.io/badge/License-MIT-d97706?style=flat-square)](LICENSE)
 
 [Download APK](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk) · [All Releases](https://github.com/raghavsatyadev/TVFreedom/releases/latest) · [Developer Notes](docs/tvfreedom-android.md)
 
 </div>
 
-| Set up | Pick your TV | Connecting | Approve on TV |
-| :---: | :---: | :---: | :---: |
-| ![Setup screen](docs/screenshots/setup.png) | ![Pick your TV](docs/screenshots/pick-tv.jpg) | ![Connecting to the TV](docs/screenshots/connecting.jpg) | ![Allow debugging on the TV](docs/screenshots/tv-allow-debugging.jpg) |
+<p align="center">
+  <img src="docs/screenshots/setup.png" width="30%" alt="Setup screen on your phone">
+  <img src="docs/screenshots/pick-tv.jpg" width="30%" alt="Picking your TV on Wi-Fi">
+  <img src="docs/screenshots/connecting.jpg" width="30%" alt="Connecting from your phone to the TV">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/tv-allow-debugging.jpg" width="68%" alt="Allow debugging prompt on the TV screen">
+</p>
 
 ---
 
@@ -26,22 +31,22 @@ No computer, no root, no technical setup. Review every change before it runs, an
 <table>
   <tr>
     <td width="50%">
-      <strong>⚡ Faster, Cleaner TV</strong><br>
-      Turns off background bloatware and promo apps so menus open faster and free up memory — plus an optional clean home screen and screensaver.
+      <strong>Quicker Menus and More Free Memory</strong><br>
+      Switches off preinstalled promo apps that run in the background, and includes an optional clean home screen and clock screensaver.
     </td>
     <td width="50%">
-      <strong>🛡️ Fewer Ads &amp; Less Tracking</strong><br>
-      Disables manufacturer ad, recommendation, telemetry, and auto-install services (and optionally blocks pushy firmware updates).
+      <strong>Fewer Ads and Less Tracking</strong><br>
+      Turns off manufacturer ad banners, telemetry, and silent app installers, with an option to pause pushy system updates.
     </td>
   </tr>
   <tr>
     <td>
-      <strong>✅ Built-In Safety Guard</strong><br>
-      Never touches critical TV parts (system, Wi-Fi, remote, HDMI inputs, Cast, or voice). You review every change and confirm with <strong>GO</strong>.
+      <strong>Built-In Safety Guard</strong><br>
+      Leaves essential TV parts alone (system core, Wi-Fi, remote, HDMI inputs, Cast, and voice search). Nothing runs until you review the list and type <strong>GO</strong>.
     </td>
     <td>
-      <strong>↩️ One-Tap Restore</strong><br>
-      Saves a backup before changing anything. Open TVFreedom anytime, pick your TV, and tap <strong>Restore</strong> to put everything back.
+      <strong>One-Tap Restore</strong><br>
+      Saves a backup before making any change. Open TVFreedom anytime, select your TV, and tap <strong>Restore</strong> to undo everything.
     </td>
   </tr>
 </table>
@@ -51,37 +56,41 @@ No computer, no root, no technical setup. Review every change before it runs, an
 ## How to Use
 
 ### 1. Install on your phone
-1. Download **[TVFreedom.apk](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk)** and install it.
-2. Allow local network access when asked so it can find your TV on Wi-Fi.
-3. Choose how it builds recommendations (changeable anytime): **No AI** (built-in safety lists — works great for most TVs), **Gemini Nano** (free, on-device on supported phones), **Claude in Termux**, or **Claude API**.
+1. Download **[TVFreedom.apk](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk)** on your Android phone and open it to install.
+2. Allow local network access when asked so your phone can spot your TV on Wi-Fi.
+3. Pick how app suggestions are chosen (you can change this later): **No AI** uses the built-in community lists for 131+ TV models and works offline for most TVs. Supported phones can also use **Gemini Nano** on-device, **Claude in Termux**, or **Claude API**.
 
-### 2. Enable debugging on your TV *(one time only)*
-1. **Enable Developer options:** Settings → System → About → click **Android TV OS build** 7 times *(older TVs: Device Preferences → About → Build; Fire TV: My Fire TV → About → device name)*.
-2. **Enable network debugging:** In Developer options, turn on **Wireless debugging** (Android 11+) or **USB + Network debugging** *(Fire TV: ADB debugging)*.
-3. Keep both your phone and TV on the **same Wi-Fi**.
+### 2. Turn on debugging on your TV (one time)
+1. **Unlock Developer options on your TV:**
+   - **Google TV / Android TV:** Open `Settings > System > About` and click **Android TV OS build** 7 times until it says you are a developer.
+   - **Older Android TVs:** Open `Settings > Device Preferences > About > Build` and click it 7 times.
+   - **Amazon Fire TV:** Open `Settings > My Fire TV > About`, select your Fire TV's name, and click it 7 times.
+2. **Switch on network debugging:** Go back one screen into **Developer options** and turn on **Wireless debugging** or **Network debugging** (on Fire TV, turn on **ADB debugging**).
+3. Make sure your phone and TV are connected to the **same home Wi-Fi**.
 
-### 3. Clean up
-1. Tap **Find my TV** on your phone and pick your TV.
-2. On the TV, check **Always allow** on *Allow debugging?* and press **OK**.
-3. Review the plan, type **GO** to confirm, and wait for the TV to reboot. To undo later, tap **Restore**.
-
-**Set up by an AI agent:** every phone app setting reads and writes as one JSON file over adb; see [docs/agent-settings.md](docs/agent-settings.md).
+### 3. Clean up your TV
+1. Open TVFreedom on your phone, tap **Find my TV**, and tap your TV's name.
+2. Look at your TV screen: when *Allow debugging?* appears, tick **Always allow from this computer** and press **OK** on your TV remote.
+3. Check the suggested list on your phone, untick anything you want to keep, type **GO**, and wait for the TV to restart. To put everything back later, open the app and tap **Restore**.
 
 ## Good to Know
 
-- Works with most Android TV / Google TV brands (Xiaomi, TCL, Sony, Philips, Nvidia Shield) and Fire TV.
-- Changes only affect the TV's user profile; both **Restore** and a factory reset bring everything back. You can turn debugging back off when done.
+- Works with Xiaomi, TCL, Sony, Philips, Hisense, Nvidia Shield, Chromecast with Google TV, Fire TV, and most other Android TV boxes.
+- Disabled apps are only switched off for the TV's user profile, never erased from the factory partition. Both **Restore** and a TV factory reset bring them back. You can turn Developer options or debugging off again once you finish.
 
 <details>
 <summary>For developers</summary>
 
-The Android app lives in `tvfreedom-android/` (see [docs/tvfreedom-android.md](docs/tvfreedom-android.md)) and the optional clean TV launcher lives in `launcher/`. Build the Android app with:
+The Android companion app lives in `tvfreedom-android/` (see [docs/tvfreedom-android.md](docs/tvfreedom-android.md)) and the optional TV home screen and screensaver live in `launcher/`.
+
+Build the Android companion APK:
 
 ```bash
-bash scripts/gradle-agent.sh :androidCMP:assembleRelease
+cd tvfreedom-android
+./gradlew :androidCMP:assembleDebug
 ```
 
-`tvfreedom.py` provides the same cleanup flow over `adb` from a PC.
+`tvfreedom.py` runs the same cleanup and localhost Web Studio (`127.0.0.1:8765`) over `adb` from a computer. Every phone app setting can also be read or written as one JSON file over `adb`; see [docs/agent-settings.md](docs/agent-settings.md).
 
 </details>
 

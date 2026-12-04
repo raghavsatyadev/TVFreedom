@@ -133,14 +133,27 @@ fun ManualAppPickerDialog(
                             colors = segColors(),
                             enabled = !protected,
                             trailingContent = {
-                                if (protected) Icon(Icons.Shield, "Protected", tint = MaterialTheme.colorScheme.outline)
+                                if (protected) Icon(Icons.Shield, "Protected", tint = LocalPackageBadgeTones.current.blocked.accent)
                                 else Checkbox(checked = checked, onCheckedChange = { vm.toggleManualApp(pkg) })
                             },
                             supportingContent = {
-                                Column {
-                                    Text(pkg, style = MaterialTheme.typography.bodySmall)
-                                    if (protected) Text("Protected: $guardWhy", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                    else if (warn != null) Text(warn, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        val badgeKind = when {
+                                            protected -> PackageSafetyKind.BLOCKED
+                                            warn != null -> PackageSafetyKind.CAUTION
+                                            else -> PackageSafetyKind.SAFE
+                                        }
+                                        val badgeLabel = when {
+                                            protected -> "Blocked"
+                                            warn != null -> "Caution"
+                                            else -> "Safe"
+                                        }
+                                        PackageSafetyBadge(kind = badgeKind, label = badgeLabel)
+                                        Text(pkg, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    if (protected) Text("Protected: $guardWhy", color = LocalPackageBadgeTones.current.blocked.onContainer, style = MaterialTheme.typography.bodySmall)
+                                    else if (warn != null) Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
                                 }
                             },
                         ) { Text(appName(pkg), style = MaterialTheme.typography.bodyMedium) }

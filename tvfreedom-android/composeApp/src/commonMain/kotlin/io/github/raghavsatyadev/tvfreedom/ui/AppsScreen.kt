@@ -273,10 +273,23 @@ private fun TvAppRow(
         },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(app.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val badgeKind = when {
+                        app.isProtected -> PackageSafetyKind.BLOCKED
+                        app.breakageWarning != null -> PackageSafetyKind.CAUTION
+                        else -> PackageSafetyKind.SAFE
+                    }
+                    val badgeLabel = when {
+                        app.isProtected -> "Blocked"
+                        app.breakageWarning != null -> "Caution"
+                        else -> "Safe"
+                    }
+                    PackageSafetyBadge(kind = badgeKind, label = badgeLabel)
+                    Text(app.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                }
                 if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 if (app.breakageWarning != null && expanded) {
-                    Text(app.breakageWarning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(app.breakageWarning, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
                 }
                 AnimatedVisibility(expanded) {
                     FlowRow(

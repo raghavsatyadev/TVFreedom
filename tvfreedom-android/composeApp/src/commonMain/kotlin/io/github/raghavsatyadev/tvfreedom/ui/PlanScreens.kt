@@ -170,14 +170,20 @@ private fun LazyListScope.group(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
                         }
                     },
                     supportingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(r.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PackageSafetyBadge(
+                                    kind = if (warn != null) PackageSafetyKind.CAUTION else PackageSafetyKind.SAFE,
+                                    label = if (warn != null) "Caution" else "Safe",
+                                )
+                                Text(r.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                            }
                             if (r.action == UNINSTALL || r.pkg in plan.userApps) {
                                 Text(listOfNotNull("Removed".takeIf { r.action == UNINSTALL },
                                     "Someone installed it".takeIf { r.pkg in plan.userApps }).joinToString(" · "))
                             }
                             if (warn != null) {
-                                Text(warn, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     },
@@ -200,9 +206,15 @@ private fun LazyListScope.manualGroup(vm: TvFreedomViewModel) {
                 enabled = !vm.state.busy,
                 trailingContent = { IconButton(onClick = { vm.toggleManualApp(pkg) }) { Icon(Icons.Close, "Remove") } },
                 supportingContent = {
-                    Column {
-                        Text(pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                        if (warn != null) Text(warn, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PackageSafetyBadge(
+                                kind = if (warn != null) PackageSafetyKind.CAUTION else PackageSafetyKind.SAFE,
+                                label = if (warn != null) "Caution" else "Safe",
+                            )
+                            Text(pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (warn != null) Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
                     }
                 },
             ) { Text(appName(pkg), style = MaterialTheme.typography.bodyMedium) }

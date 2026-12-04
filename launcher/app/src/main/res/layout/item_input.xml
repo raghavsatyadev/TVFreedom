@@ -28,8 +28,8 @@
         android:textColor="@drawable/pill_text"
         android:duplicateParentState="true"
         android:textSize="15sp"
-        android:fontFamily="@font/outfit"
-        android:fontVariationSettings="'wght' 500"
+        android:fontFamily="@font/gflex_variable"
+        android:fontVariationSettings="'wght' 500, 'opsz' 16, 'ROND' 40, 'GRAD' -25"
         android:singleLine="true" />
 
     <View
@@ -46,6 +46,8 @@
         android:textColor="@drawable/pill_text_dim"
         android:duplicateParentState="true"
         android:textSize="11sp"
-        android:fontFamily="@font/outfit"
+        android:fontFamily="@font/gflex_variable"
+        android:fontVariationSettings="'wght' 500, 'opsz' 12, 'GRAD' -25"
+        android:fontFeatureSettings="tnum"
         android:letterSpacing="0.04" />
 </LinearLayout>
