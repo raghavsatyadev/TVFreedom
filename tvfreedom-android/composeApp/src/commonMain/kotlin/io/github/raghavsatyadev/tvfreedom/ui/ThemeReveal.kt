@@ -28,8 +28,12 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
@@ -59,13 +63,17 @@ internal constructor(
     private val progress = Animatable(0f)
     private var job: Job? = null
 
+    /** Where the host sits in its window: triggers report window positions, so a control in a
+     * sheet or popup still marks the right spot. */
+    internal var hostOffset = Offset.Zero
+
     /** The theme now on screen, to compare with the one a change will show. */
     val currentKey: Any
         get() = themeKey()
 
     /**
      * Takes a still of the screen, runs [change], and once the new theme is on screen uncovers it
-     * from [center] (root coordinates). A change that never reaches the screen drops the still
+     * from [center] (window coordinates). A change that never reaches the screen drops the still
      * after a short wait.
      */
     fun start(center: Offset, change: () -> Unit) {
@@ -77,7 +85,7 @@ internal constructor(
                 change()
                 return@launch
             }
-            origin = center
+            origin = center - hostOffset
             progress.snapTo(0f)
             still = image
             try {
@@ -129,7 +137,7 @@ fun ThemeRevealHost(themeKey: Any, content: @Composable () -> Unit) {
     val reveal = remember(scope, layer) { ThemeReveal(scope, layer) { key } }
     CompositionLocalProvider(LocalThemeReveal provides reveal) {
         Box(
-            modifier = Modifier.drawWithContent {
+            modifier = Modifier.onGloballyPositioned { reveal.hostOffset = it.positionInWindow() }.drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
                 with(reveal) { drawStill() }
@@ -150,8 +158,25 @@ class ThemeRevealTrigger internal constructor(
     private val animate: Boolean,
 ) {
     private var center = Offset.Zero
+    private var topLeft = Offset.Zero
+    private var press: Offset? = null
 
-    val modifier: Modifier = Modifier.onGloballyPositioned { center = it.boundsInRoot().center }
+    /** Marks the control: the circle starts where it was pressed, or at its centre for keys. */
+    val modifier: Modifier =
+        Modifier.onGloballyPositioned {
+            topLeft = it.positionInWindow()
+            center = it.boundsInWindow().center
+        }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.type == PointerEventType.Press) {
+                        press = topLeft + event.changes.first().position
+                    }
+                }
+            }
+        }
 
     /**
      * Runs [change] behind a circle from this control. Switches at once outside a host, with
@@ -159,8 +184,10 @@ class ThemeRevealTrigger internal constructor(
      * screen (dark to "follow device" on a dark device): there is nothing to reveal then.
      */
     fun run(targetKey: Any, change: () -> Unit) {
+        val from = press ?: center
+        press = null
         if (reveal == null || !animate || reveal.currentKey == targetKey) change()
-        else reveal.start(center, change)
+        else reveal.start(from, change)
     }
 }
 

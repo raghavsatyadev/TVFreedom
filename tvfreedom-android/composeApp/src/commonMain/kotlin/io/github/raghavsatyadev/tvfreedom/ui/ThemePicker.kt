@@ -39,10 +39,9 @@ fun ThemePicker(selected: ThemeMode, onPick: (ThemeMode) -> Unit) {
             val reveal = rememberThemeRevealTrigger()
             SegmentedListItem(
                 onClick = { if (mode != selected) reveal.run(mode.isDark(systemDark)) { onPick(mode) } },
-                modifier = reveal.modifier,
                 shapes = seg(i, modes.size),
                 colors = segColors(),
-                trailingContent = { RadioButton(mode == selected, null) },
+                trailingContent = { RadioButton(mode == selected, null, modifier = reveal.modifier) },
             ) { Text(mode.label) }
         }
     }
