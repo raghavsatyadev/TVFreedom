@@ -147,6 +147,8 @@ private fun UninstallSwitch(s: Settings) {
 fun SettingsScreen(vm: TvFreedomViewModel) {
     val ignored = vm.state.ignoredApps.sorted()
     Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
+        item(key = "theme:label") { GroupLabel("Theme") }
+        item(key = "theme:picker") { ThemePicker(vm.themeMode, vm::pickThemeMode) }
         aiSettings(vm)
         item(key = "lists:label") { GroupLabel("Debloat lists") }
         item(key = "lists:custom") { CustomListCard(vm) }

@@ -58,6 +58,14 @@ class Settings(private val prefs: Prefs) {
         get() = prefs.string("custom_list_url", "")
         set(v) = prefs.putString("custom_list_url", v.trim())
 
+    /** Light, dark or the phone's setting. Dark by default: the app's look before the choice existed. */
+    var themeMode: ThemeMode
+        get() = runCatching { ThemeMode.valueOf(prefs.string("theme_mode", ThemeMode.DARK.name)) }
+            .getOrDefault(ThemeMode.DARK)
+        set(v) = prefs.putString("theme_mode", v.name)
+
+    enum class ThemeMode(val label: String) { SYSTEM("Follow phone"), LIGHT("Light"), DARK("Dark") }
+
     var remoteHaptics: Boolean
         get() = prefs.bool("remote_haptics", true)
         set(v) = prefs.putBool("remote_haptics", v)

@@ -7,6 +7,9 @@ import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -39,9 +42,17 @@ class MainActivity : ComponentActivity() {
                 if (s.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            TvFreedomTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    TvFreedomNav(vm)
+            val dark = vm.themeMode.isDark(isSystemInDarkTheme())
+            // status and nav bar icons follow the app's colours, not the phone's
+            LaunchedEffect(dark) {
+                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            }
+            ThemeRevealHost(themeKey = dark) {
+                TvFreedomTheme(darkTheme = dark) {
+                    Surface(Modifier.fillMaxSize()) {
+                        TvFreedomNav(vm)
+                    }
                 }
             }
         }

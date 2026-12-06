@@ -52,6 +52,15 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     /** The Connect screen's address box. Kept here, so a failed connect or a list redraw keeps what was typed. */
     var typedAddress by mutableStateOf(settings.lastAddress)
 
+    /** Light, dark or follow phone; the app root redraws in the new colours when it changes. */
+    var themeMode by mutableStateOf(settings.themeMode)
+        private set
+
+    fun pickThemeMode(mode: Settings.ThemeMode) {
+        settings.themeMode = mode
+        themeMode = mode
+    }
+
     internal fun update(f: UiState.() -> UiState) {
         state = state.f()
     }
