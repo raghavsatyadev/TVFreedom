@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.Toast
 
@@ -43,6 +44,19 @@ class MainActivity : Activity() {
         castKeepAlive = CastKeepAlive(this).also { it.start() }
         mountSurface()
         handleMarketLaunch(intent)
+        reportFullyDrawnAfterFirstDraw()
+    }
+
+    /** Tells the system (and Macrobenchmark's startup metric) the launcher content is on screen: once the mounted surface has been laid out and drawn. */
+    private fun reportFullyDrawnAfterFirstDraw() {
+        root.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                root.viewTreeObserver.removeOnPreDrawListener(this)
+                // Posted so it fires after this frame has been drawn.
+                root.post { reportFullyDrawn() }
+                return true
+            }
+        })
     }
 
     override fun onNewIntent(intent: Intent) {

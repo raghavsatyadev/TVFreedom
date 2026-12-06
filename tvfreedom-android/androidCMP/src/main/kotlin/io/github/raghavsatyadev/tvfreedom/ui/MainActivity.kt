@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +34,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            // The first screen (Setup or Connect) is chosen synchronously from saved settings, so
+            // its content is ready as soon as this composes; report it drawn after the first frame.
+            val firstContentLoaded = true
+            ReportDrawnWhen { firstContentLoaded }
             val s = vm.state
             // a run can take minutes (30 s save wait, reboot): keep the screen on so the phone doesn't sleep mid-run
             LaunchedEffect(s.busy) {
