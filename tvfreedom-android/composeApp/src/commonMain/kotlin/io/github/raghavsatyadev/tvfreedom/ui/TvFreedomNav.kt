@@ -102,30 +102,30 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                 metadata = { screen -> if (screen == Screen.DESIGN_PREVIEW) growsFromCard else emptyMap() },
             ) { screen ->
                 CompositionLocalProvider(LocalEntryVisibilityScope provides LocalNavAnimatedContentScope.current) {
-                when (screen) {
-                    Screen.SETUP -> SetupScreen(vm)
-                    Screen.CONNECT -> ConnectScreen(vm)
-                    Screen.TV -> TvScreen(vm)
-                    Screen.PLAN -> PlanScreen(vm)
-                    Screen.RUN -> RunScreen(vm)
-                    Screen.RESTORE -> RestoreScreen(vm)
-                    Screen.SETTINGS -> SettingsScreen(vm)
-                    Screen.HOME -> HomeScreen(vm)
-                    Screen.DESIGNS -> DesignsScreen(vm)
-                    Screen.DESIGN_PREVIEW -> {
-                        val container = remember { openedDesignKey(vm.state.designs) }
-                        Box(Modifier.sharedContainer(container, fullScreen = true)) { A2uiFullPreviewScreen(vm) }
+                    when (screen) {
+                        Screen.SETUP -> SetupScreen(vm)
+                        Screen.CONNECT -> ConnectScreen(vm)
+                        Screen.TV -> TvScreen(vm)
+                        Screen.PLAN -> PlanScreen(vm)
+                        Screen.RUN -> RunScreen(vm)
+                        Screen.RESTORE -> RestoreScreen(vm)
+                        Screen.SETTINGS -> SettingsScreen(vm)
+                        Screen.HOME -> HomeScreen(vm)
+                        Screen.DESIGNS -> DesignsScreen(vm)
+                        Screen.DESIGN_PREVIEW -> {
+                            val container = remember { openedDesignKey(vm.state.designs) }
+                            Box(Modifier.sharedContainer(container, fullScreen = true)) { A2uiFullPreviewScreen(vm) }
+                        }
+                        Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
+                        Screen.MONITOR -> MonitorScreen(vm)
+                        Screen.APPS -> AppsScreen(vm)
+                        Screen.REMOTE -> RemoteScreen(vm)
+                        Screen.FILES -> FilesScreen(vm)
+                        Screen.TWEAKS -> TweaksScreen(vm)
+                        Screen.SHELL -> ShellScreen(vm)
+                        Screen.ACCESS -> AccessScreen(vm)
+                        Screen.CHANGELOG -> ChangelogScreen(vm)
                     }
-                    Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
-                    Screen.MONITOR -> MonitorScreen(vm)
-                    Screen.APPS -> AppsScreen(vm)
-                    Screen.REMOTE -> RemoteScreen(vm)
-                    Screen.FILES -> FilesScreen(vm)
-                    Screen.TWEAKS -> TweaksScreen(vm)
-                    Screen.SHELL -> ShellScreen(vm)
-                    Screen.ACCESS -> AccessScreen(vm)
-                    Screen.CHANGELOG -> ChangelogScreen(vm)
-                }
                 }
             }
         },
