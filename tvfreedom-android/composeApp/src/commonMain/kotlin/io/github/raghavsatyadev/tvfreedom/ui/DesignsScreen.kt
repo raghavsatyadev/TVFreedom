@@ -2,29 +2,21 @@
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -97,6 +89,14 @@ fun DesignsContent(
     }
     val appHint = if (d.apps.isNotEmpty()) "Previewed with your ${d.apps.size} TV apps" else "Dynamic, lightweight TV launchers"
 
+    // One thumbnail per design name holds the container the full preview grows out of: the AI
+    // design first, then saved presets, then templates.
+    val aiName = d.ai?.name
+    val presetNames = d.presets.map { it.name }.toSet()
+    fun aiKey(design: Design) = designContainerKey(design.name)
+    fun presetKey(design: Design) = designContainerKey(design.name).takeIf { design.name != aiName }
+    fun templateKey(design: Design) =
+        designContainerKey(design.name).takeIf { design.name != aiName && design.name !in presetNames }
     Page("A2UI Designs", state, subtitle = appHint, onBack = onBack) {
         if (d.shot != null) item { TvScreenshot(d.shot) }
 
@@ -125,6 +125,7 @@ fun DesignsContent(
                     onCustomize = { onCustomize(d.ai) },
                     onDelete = {},
                     modifier = Modifier.animateItem(),
+                    sharedKey = aiKey(d.ai),
                 )
             }
         }
@@ -144,6 +145,7 @@ fun DesignsContent(
                         onPreview = { onPreview(preset) },
                         onCustomize = { onCustomize(preset) },
                         onDelete = { onDeletePreset(preset.name) },
+                        sharedKey = presetKey(preset),
                     )
                 }
             }
@@ -229,6 +231,7 @@ fun DesignsContent(
                     onPreview = { onPreview(design) },
                     onCustomize = { onCustomize(design) },
                     onDelete = {},
+                    sharedKey = templateKey(design),
                 )
             }
         }
@@ -271,135 +274,6 @@ fun DesignsContent(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onUndo,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LookEntry(
-    design: Design,
-    d: DesignsUi,
-    listView: Boolean,
-    picked: Boolean,
-    enabled: Boolean,
-    deletable: Boolean,
-    onClick: () -> Unit,
-    onPreview: () -> Unit,
-    onCustomize: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (listView) {
-        LookListRow(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete, modifier)
-    } else {
-        LookCard(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete, modifier)
-    }
-}
-
-@Composable
-private fun LookListRow(
-    design: Design,
-    d: DesignsUi,
-    picked: Boolean,
-    enabled: Boolean,
-    deletable: Boolean,
-    onClick: () -> Unit,
-    onPreview: () -> Unit,
-    onCustomize: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = MaterialTheme.colorScheme
-    Card(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.fillMaxWidth(),
-        border = if (picked) BorderStroke(2.dp, c.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = if (picked) c.primaryContainer else c.surfaceContainerHigh),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(Modifier.width(126.dp).clickable(enabled = enabled, onClick = onPreview)) {
-                A2uiPreview(design.a2ui, d.apps, d.columns, 0, d.appLabels, d.appIcons, d.wallpaperBytes, d.wallpaperLight, d.wallpaperSeed, cornerRadiusDp = 10)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(design.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (design.badge.isNotEmpty()) {
-                        Surface(shape = MaterialTheme.shapes.small, color = if (picked) c.primary else c.secondaryContainer) {
-                            Text(design.badge, style = MaterialTheme.typography.labelSmall, color = if (picked) c.onPrimary else c.onSecondaryContainer, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
-                        }
-                    }
-                }
-                Text(design.about, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilledTonalIconButton(onClick = onPreview, enabled = enabled, modifier = Modifier.size(34.dp)) { Icon(Icons.Fullscreen, "Zoom & horizontal view", Modifier.size(18.dp)) }
-                Row {
-                    IconButton(onClick = onCustomize, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Tune, "Customize", Modifier.size(18.dp)) }
-                    if (deletable) IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Delete, "Delete preset", tint = c.error, modifier = Modifier.size(18.dp)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LookCard(
-    design: Design, d: DesignsUi, picked: Boolean, enabled: Boolean, deletable: Boolean,
-    onClick: () -> Unit, onPreview: () -> Unit, onCustomize: () -> Unit, onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = MaterialTheme.colorScheme
-    Card(
-        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
-        border = if (picked) BorderStroke(2.5.dp, c.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = if (picked) c.primaryContainer else c.surfaceContainerHigh),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onPreview)) {
-                A2uiPreview(design.a2ui, d.apps, d.columns, 0, d.appLabels, d.appIcons, d.wallpaperBytes, d.wallpaperLight, d.wallpaperSeed)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(design.name, style = MaterialTheme.typography.titleMedium)
-                        if (design.badge.isNotEmpty()) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = if (picked) c.primary else c.secondaryContainer,
-                            ) {
-                                Text(
-                                    design.badge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (picked) c.onPrimary else c.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                    Text(design.about, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                }
-                if (deletable) {
-                    IconButton(onClick = onDelete, enabled = enabled) {
-                        Icon(Icons.Delete, "Delete preset", tint = c.error)
-                    }
-                }
-                FilledTonalIconButton(onClick = onPreview, enabled = enabled) {
-                    Icon(Icons.Fullscreen, "Zoom & horizontal view")
-                }
-                FilledTonalButton(
-                    onClick = onCustomize,
-                    enabled = enabled,
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Tune, null, Modifier.padding(end = 4.dp))
-                    Text("Edit")
-                }
             }
         }
     }

@@ -1,6 +1,8 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,9 +10,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
@@ -19,7 +24,9 @@ import androidx.navigation3.scene.NavigationBackHandler
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import io.github.raghavsatyadev.tvfreedom.design.Looks
 
 /**
  * The screen back leads to from [screen], or null where back leaves the app.
@@ -54,6 +61,18 @@ private fun tvFreedomPopTransition(): ContentTransform =
         (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
             fadeOut(tween(200)))
 
+/**
+ * The full preview grows out of the design thumbnail it was opened from and shrinks back into it,
+ * for the back arrow, the Back key and the edge swipe alike. The scenes themselves hold still: all
+ * the moving happens in the shared bounds (see [sharedContainer]).
+ */
+private fun containerTransition(): ContentTransform =
+    EnterTransition.None togetherWith fadeOut(tween(400), targetAlpha = 1f)
+
+/** The container of the design the preview was opened with, fixed for the life of the screen. */
+private fun openedDesignKey(designs: DesignsUi): String =
+    designContainerKey((designs.picked ?: designs.allDesigns.ifEmpty { Looks.ALL }.first()).name)
+
 /** Shows the view model's screen with Navigation 3 and full edge-aware predictive-back motion. */
 @Composable
 fun TvFreedomNav(vm: TvFreedomViewModel) {
@@ -79,7 +98,10 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<Screen> { screen ->
+            entry<Screen>(
+                metadata = { screen -> if (screen == Screen.DESIGN_PREVIEW) growsFromCard else emptyMap() },
+            ) { screen ->
+                CompositionLocalProvider(LocalEntryVisibilityScope provides LocalNavAnimatedContentScope.current) {
                 when (screen) {
                     Screen.SETUP -> SetupScreen(vm)
                     Screen.CONNECT -> ConnectScreen(vm)
@@ -90,7 +112,10 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     Screen.SETTINGS -> SettingsScreen(vm)
                     Screen.HOME -> HomeScreen(vm)
                     Screen.DESIGNS -> DesignsScreen(vm)
-                    Screen.DESIGN_PREVIEW -> A2uiFullPreviewScreen(vm)
+                    Screen.DESIGN_PREVIEW -> {
+                        val container = remember { openedDesignKey(vm.state.designs) }
+                        Box(Modifier.sharedContainer(container, fullScreen = true)) { A2uiFullPreviewScreen(vm) }
+                    }
                     Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
                     Screen.MONITOR -> MonitorScreen(vm)
                     Screen.APPS -> AppsScreen(vm)
@@ -100,6 +125,7 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                     Screen.SHELL -> ShellScreen(vm)
                     Screen.ACCESS -> AccessScreen(vm)
                     Screen.CHANGELOG -> ChangelogScreen(vm)
+                }
                 }
             }
         },
@@ -113,16 +139,25 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
     NavigationBackHandler(sceneState, backEventState, onBackCompleted = onBack)
     // One state object for every back (edge swipe, back key, in-app button):
     // swapping it mid-gesture stops the screen following the finger.
-    NavDisplay(
-        sceneState = sceneState,
-        navigationEventState = backEventState,
-        transitionSpec = {
-            (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
-                fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
-                    fadeOut(tween(180)))
-        },
-        popTransitionSpec = { tvFreedomPopTransition() },
-        predictivePopTransitionSpec = { tvFreedomPopTransition() },
-    )
+    // Predictive back keeps the shared bounds: the preview shrinks back into its thumbnail under the finger.
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            NavDisplay(
+                sceneState = sceneState,
+                navigationEventState = backEventState,
+                transitionSpec = {
+                    if (targetState.grows()) containerTransition()
+                    else
+                        (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 4 } +
+                            fadeIn(tween(200))) togetherWith
+                            (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } +
+                                fadeOut(tween(180)))
+                },
+                popTransitionSpec = { if (initialState.grows()) containerTransition() else tvFreedomPopTransition() },
+                predictivePopTransitionSpec = {
+                    if (initialState.grows()) containerTransition() else tvFreedomPopTransition()
+                },
+            )
+        }
+    }
 }
