@@ -91,6 +91,7 @@ fun A2uiPreview(
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to edge.copy(alpha = edgeA), 0.28f to Color.Transparent, 0.60f to Color.Transparent, 1f to edge.copy(alpha = edgeA))))
         } else if (!trueBlack) {
             BackdropLayer(doc.theme.backdrop, colors)
+            Box(Modifier.fillMaxSize().focusedDuskWash(colors.accent, colors.isLight))
         }
         val root = doc.node(doc.rootId)
         if (root != null) {

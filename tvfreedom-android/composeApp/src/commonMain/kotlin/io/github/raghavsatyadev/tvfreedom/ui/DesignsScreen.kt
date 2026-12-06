@@ -124,6 +124,7 @@ fun DesignsContent(
                     onPreview = { onPreview(d.ai) },
                     onCustomize = { onCustomize(d.ai) },
                     onDelete = {},
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -287,11 +288,12 @@ private fun LookEntry(
     onPreview: () -> Unit,
     onCustomize: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (listView) {
-        LookListRow(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete)
+        LookListRow(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete, modifier)
     } else {
-        LookCard(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete)
+        LookCard(design, d, picked, enabled, deletable, onClick, onPreview, onCustomize, onDelete, modifier)
     }
 }
 
@@ -306,12 +308,13 @@ private fun LookListRow(
     onPreview: () -> Unit,
     onCustomize: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         border = if (picked) BorderStroke(2.dp, c.primary) else null,
         colors = CardDefaults.cardColors(containerColor = if (picked) c.primaryContainer else c.surfaceContainerHigh),
     ) {
@@ -349,10 +352,11 @@ private fun LookListRow(
 private fun LookCard(
     design: Design, d: DesignsUi, picked: Boolean, enabled: Boolean, deletable: Boolean,
     onClick: () -> Unit, onPreview: () -> Unit, onCustomize: () -> Unit, onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     Card(
-        onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(),
         border = if (picked) BorderStroke(2.5.dp, c.primary) else null,
         colors = CardDefaults.cardColors(containerColor = if (picked) c.primaryContainer else c.surfaceContainerHigh),
     ) {
@@ -404,49 +408,70 @@ private fun LookCard(
 @Composable
 private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, onOpenSettings: () -> Unit) {
     var text by remember { mutableStateOf("") }
+    val c = MaterialTheme.colorScheme
     if (!aiReady) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "AI A2UI launchers need Claude (in Termux or with an API key). You can still customize every A2UI template below.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onOpenSettings) {
-                Icon(Icons.Settings, null, Modifier.padding(end = 8.dp))
-                Text("Pick Claude in Settings")
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = c.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().luminousAiSweep(active = false, seedColor = c.primary),
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "AI A2UI launchers need Claude (in Termux or with an API key). You can still customize every A2UI template below.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                )
+                TextButton(onClick = onOpenSettings) {
+                    Icon(Icons.Settings, null, Modifier.padding(end = 8.dp))
+                    Text("Pick Claude in Settings")
+                }
             }
         }
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            minLines = 2,
-            label = { Text("Describe your TV home screen") },
-            placeholder = { Text("Split screen OLED with big clock left, frosted apps right") },
-            supportingText = { Text("Generates an editable A2UI layout. Customize any part before sending to TV.") },
-            shape = MaterialTheme.shapes.extraLarge,
-            trailingIcon = {
-                FilledIconButton(
-                    onClick = { onAsk(text) },
-                    enabled = !busy && text.isNotBlank(),
-                    modifier = Modifier.padding(end = 4.dp),
-                ) { Icon(Icons.Next, "Generate A2UI") }
-            },
-        )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            A2uiPrompt.SUGGESTIONS.forEach { idea ->
-                AssistChip(
-                    onClick = { text = idea },
-                    enabled = !busy,
-                    label = { Text(idea, maxLines = 1) },
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = c.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().luminousAiSweep(active = busy, seedColor = c.primary, cornerRadius = 28.dp),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (busy) {
+                Text(
+                    "Arranging TV tiles and layout…",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
+            }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+                minLines = 2,
+                label = { Text("Describe your TV home screen") },
+                placeholder = { Text("Split screen OLED with big clock left, frosted apps right") },
+                supportingText = { Text("Generates an editable A2UI layout. Customize any part before sending to TV.") },
+                shape = MaterialTheme.shapes.extraLarge,
+                trailingIcon = {
+                    FilledIconButton(
+                        onClick = { onAsk(text) },
+                        enabled = !busy && text.isNotBlank(),
+                        modifier = Modifier.padding(end = 4.dp),
+                    ) { Icon(Icons.Next, "Generate A2UI") }
+                },
+            )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                A2uiPrompt.SUGGESTIONS.forEach { idea ->
+                    AssistChip(
+                        onClick = { text = idea },
+                        enabled = !busy,
+                        label = { Text(idea, maxLines = 1) },
+                    )
+                }
             }
         }
     }
