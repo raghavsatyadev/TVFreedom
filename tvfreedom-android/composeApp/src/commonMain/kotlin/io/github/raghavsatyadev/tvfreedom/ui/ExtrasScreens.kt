@@ -131,7 +131,11 @@ fun ChangelogScreen(vm: TvFreedomViewModel) {
     ChangelogContent(
         state = vm.state,
         appVersion = vm.platform.appVersionName,
-        onBack = { vm.go(Screen.SETTINGS) },
+        // Opened from the hub's update card, back returns there (and the screen shrinks into the card).
+        onBack = {
+            val s = vm.state
+            vm.go(backTarget(Screen.CHANGELOG, s.info != null, vm.settings.onboarded, s.containerOrigins) ?: Screen.SETTINGS)
+        },
         onRefresh = { vm.checkUpdates(force = true) },
         onOpenUrl = openUrl,
     )

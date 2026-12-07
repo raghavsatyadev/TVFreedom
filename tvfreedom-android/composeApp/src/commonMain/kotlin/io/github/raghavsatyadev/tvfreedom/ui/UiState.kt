@@ -94,6 +94,10 @@ data class UiState(
     val shell: ShellUi = ShellUi(),
     val access: AccessUi = AccessUi(),
     val updates: UpdatesUi = UpdatesUi(),
+    /** The card or row each open screen grew out of; a screen with none slides. See [settleOrigins]. */
+    val containerOrigins: Map<Screen, ContainerOrigin> = emptyMap(),
+    /** The card the next switch to its screen grows out of, set by [openFrom] before an open that may be a job. */
+    val pendingOrigin: Pair<Screen, ContainerOrigin>? = null,
 )
 
 /**

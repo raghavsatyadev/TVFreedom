@@ -17,7 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,8 +44,37 @@ internal fun Scene<*>.grows(): Boolean = entries.size == 1 && entries.single().m
 /** The container of design [name]: its thumbnail on the designs list, its full preview and its customizer. */
 internal fun designContainerKey(name: String): String = "design-$name"
 
-private const val DURATION = 400
-private val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+/** Length of every container transform, in ms; the nav host's hold fade ends exactly with it. */
+internal const val CONTAINER_DURATION = 400
+
+/** M3 emphasized easing, shared by the container transform and the screen slide. */
+internal val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * The card or row a screen was opened from: its shared container [key] and its corner radius, so the
+ * screen grows out of that exact card and shrinks back into it.
+ */
+data class ContainerOrigin(val key: String, val cornerDp: Float)
+
+// One key per source composable: the hub shows the Monitor, Remote, Apps and Files targets twice
+// (a card or quick button plus a tool row), and two live containers may never share a key.
+internal const val HUB_VITALS_KEY = "hub-vitals"
+internal const val HUB_UPDATE_KEY = "hub-update"
+internal const val HUB_QUICK_REMOTE_KEY = "hub-quick-remote"
+internal const val HUB_QUICK_APPS_KEY = "hub-quick-apps"
+internal const val HUB_QUICK_FILES_KEY = "hub-quick-files"
+
+/** The hub's tool row that opens [screen]. */
+internal fun hubRowKey(screen: Screen): String = "hub-row-${screen.name}"
+
+/** A saved TV's row on the connect screen, which the TV hub grows out of. */
+internal fun savedTvContainerKey(id: String): String = "saved-tv-$id"
+
+/** Corner radii of the source shapes: extraLarge card, large card, 52 dp pill, segmented row (average). */
+internal const val VITALS_CORNER = 28f
+internal const val UPDATE_CORNER = 16f
+internal const val PILL_CORNER = 26f
+internal const val ROW_CORNER = 12f
 
 /**
  * A container transform: the design thumbnail and the preview screen mark their containers with the
@@ -71,27 +100,50 @@ internal fun Modifier.sharedContainer(
     val exit = if (fullScreen) fadeOut(tween(90, delayMillis = 240)) else fadeOut(tween(90))
     val corner by
         visibility.transition.animateDp(
-            transitionSpec = { tween(DURATION, easing = Emphasized) },
+            transitionSpec = { tween(CONTAINER_DURATION, easing = Emphasized) },
             label = "container corner",
         ) {
             if (fullScreen && it == EnterExitState.Visible) 0.dp else cardCorner
         }
-    val shape = RoundedCornerShape(corner)
+    // Not `shape`: inside graphicsLayer that name is GraphicsLayerScope.shape and would shadow it.
+    val containerShape = RoundedCornerShape(corner)
     val backdrop = MaterialTheme.colorScheme.surface
     return with(transition) {
+        val content = rememberSharedContentState(key = key)
         this@sharedContainer.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = key),
+            sharedContentState = content,
             animatedVisibilityScope = visibility,
             enter = enter,
             exit = exit,
-            boundsTransform = BoundsTransform { _, _ -> tween(DURATION, easing = Emphasized) },
+            boundsTransform = BoundsTransform { _, _ -> tween(CONTAINER_DURATION, easing = Emphasized) },
             resizeMode =
                 SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopCenter),
-            clipInOverlayDuringTransition = OverlayClip(shape),
+            clipInOverlayDuringTransition = OverlayClip(containerShape),
         )
             .skipToLookaheadSize()
             // A screen shrinking into its card stays an opaque, crisply rounded surface the whole
             // way, so the list behind never shows through and nothing inside draws past its corners.
-            .then(if (fullScreen) Modifier.clip(shape).background(backdrop) else Modifier)
+            // Clips only while matched and rounded: a grown screen that slides away under a plain push
+            // (Settings over the hub) keeps its square corners. Read in the layer phase, not composition.
+            .then(
+                if (fullScreen) {
+                    Modifier.graphicsLayer {
+                        val shouldClip = content.isMatchFound && corner > 0.dp
+                        shape = containerShape
+                        clip = shouldClip
+                    }.background(backdrop)
+                } else {
+                    Modifier
+                },
+            )
     }
 }
+
+/**
+ * The source side of a container transform: always tags this card or row with [origin]. The shared
+ * bounds must already be placed before an open's first frame, or the screen starts full size instead
+ * of growing out of the card; an unmatched source is skipped by sharedBounds, and every key is unique.
+ */
+@Composable
+internal fun Modifier.containerSource(origin: ContainerOrigin): Modifier =
+    sharedContainer(origin.key, cardCorner = origin.cornerDp.dp)

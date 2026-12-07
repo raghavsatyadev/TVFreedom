@@ -151,10 +151,17 @@ fun NetworkChartCard(points: List<NetPoint>, rxKbps: Float, txKbps: Float) {
 
 /** Compact at-a-glance vitals card for TvScreen; shows cached values immediately and updates live. */
 @Composable
-fun TvVitalsSummaryCard(vitals: TvVitals?, onClick: () -> Unit) {
+fun TvVitalsSummaryCard(
+    vitals: TvVitals?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
     val c = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
     ) {

@@ -68,12 +68,15 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
             item(key = "saved:label") { GroupLabel("Saved TVs") }
             s.savedTvs.forEachIndexed { i, saved ->
                 item(key = "saved:${saved.id}") {
+                    // The TV hub grows out of this row once connected, and shrinks back into it on disconnect.
+                    val origin = ContainerOrigin(savedTvContainerKey(saved.id), ROW_CORNER)
                     SavedTvRow(
                         saved = saved,
                         index = i,
                         total = s.savedTvs.size,
                         enabled = !s.busy,
-                        onConnect = { vm.connectSaved(saved) },
+                        modifier = Modifier.containerSource(origin),
+                        onConnect = { vm.openFrom(Screen.TV, origin) { connectSaved(saved) } },
                         onRename = { renaming = saved },
                         onForget = { forgetting = saved },
                     )
@@ -154,6 +157,7 @@ private fun SavedTvRow(
     onConnect: () -> Unit,
     onRename: () -> Unit,
     onForget: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val age = formatAge(saved.lastSeenMs)
     val cacheNote = buildList {
@@ -170,6 +174,7 @@ private fun SavedTvRow(
     SegmentedListItem(
         onClick = onConnect,
         shapes = seg(index, total),
+        modifier = modifier,
         colors = segColors(),
         enabled = enabled,
         leadingContent = { Icon(Icons.Tv, null) },

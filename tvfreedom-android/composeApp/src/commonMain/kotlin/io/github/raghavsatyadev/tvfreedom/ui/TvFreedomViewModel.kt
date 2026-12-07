@@ -62,7 +62,10 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     }
 
     internal fun update(f: UiState.() -> UiState) {
-        state = state.f()
+        val prev = state
+        val next = prev.f()
+        // Most updates (log lines, progress) neither switch screen nor carry a pending card origin.
+        state = if (next.screen == prev.screen && next.pendingOrigin == null) next else next.settleOrigins(prev, settings.onboarded)
     }
 
     internal fun log(line: String) = update { copy(log = (log + line).takeLast(400), status = line) }
