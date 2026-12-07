@@ -36,14 +36,13 @@ __pycache__/
 PLAN.md
 DECISIONS.md
 HISTORY.md
+
 # >>> agent-workflow project kit (scripts/link-project.sh) >>>
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
 /.agents/
 /.claude/
 /.gemini/
 /tmp/
 # <<< agent-workflow project kit <<<
-
-# Private agent rules and notes: never commit
-/AGENTS.md
-/CLAUDE.md
-/GEMINI.md
