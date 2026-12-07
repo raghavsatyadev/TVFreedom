@@ -38,7 +38,7 @@ internal val growsFromCard: Map<String, Any> = mapOf(GROWS to true)
 /** True for a single-pane scene whose screen grows out of a card (its own shared bounds do the moving). */
 internal fun Scene<*>.grows(): Boolean = entries.size == 1 && entries.single().metadata[GROWS] == true
 
-/** The container of design [name]: its thumbnail on the designs list and its full preview screen. */
+/** The container of design [name]: its thumbnail on the designs list, its full preview and its customizer. */
 internal fun designContainerKey(name: String): String = "design-$name"
 
 private const val DURATION = 400

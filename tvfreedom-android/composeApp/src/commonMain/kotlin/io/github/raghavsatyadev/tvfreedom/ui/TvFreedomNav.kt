@@ -62,7 +62,8 @@ private fun tvFreedomPopTransition(): ContentTransform =
             fadeOut(tween(200)))
 
 /**
- * The full preview grows out of the design thumbnail it was opened from and shrinks back into it,
+ * The full preview and the customizer grow out of the design thumbnail they were opened from and
+ * shrink back into it,
  * for the back arrow, the Back key and the edge swipe alike. The scenes themselves hold still: all
  * the moving happens in the shared bounds (see [sharedContainer]).
  */
@@ -99,7 +100,10 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
         ),
         entryProvider = entryProvider {
             entry<Screen>(
-                metadata = { screen -> if (screen == Screen.DESIGN_PREVIEW) growsFromCard else emptyMap() },
+                metadata = { screen ->
+                    if (screen == Screen.DESIGN_PREVIEW || screen == Screen.CUSTOMIZE_DESIGN) growsFromCard
+                    else emptyMap()
+                },
             ) { screen ->
                 CompositionLocalProvider(LocalEntryVisibilityScope provides LocalNavAnimatedContentScope.current) {
                     when (screen) {
@@ -116,7 +120,10 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
                             val container = remember { openedDesignKey(vm.state.designs) }
                             Box(Modifier.sharedContainer(container, fullScreen = true)) { A2uiFullPreviewScreen(vm) }
                         }
-                        Screen.CUSTOMIZE_DESIGN -> A2uiCustomizerScreen(vm)
+                        Screen.CUSTOMIZE_DESIGN -> {
+                            val container = remember { openedDesignKey(vm.state.designs) }
+                            Box(Modifier.sharedContainer(container, fullScreen = true)) { A2uiCustomizerScreen(vm) }
+                        }
                         Screen.MONITOR -> MonitorScreen(vm)
                         Screen.APPS -> AppsScreen(vm)
                         Screen.REMOTE -> RemoteScreen(vm)
