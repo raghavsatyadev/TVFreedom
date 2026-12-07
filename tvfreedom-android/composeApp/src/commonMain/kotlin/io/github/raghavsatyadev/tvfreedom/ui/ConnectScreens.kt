@@ -60,6 +60,7 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
     }
 
     Page("Your TVs", s, actions = {
+        ThemeToggleButton(vm.themeMode, vm::pickThemeMode)
         IconButton(onClick = vm::discover, enabled = !s.busy) { Icon(Icons.Refresh, "Rescan") }
         IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
     }) {
