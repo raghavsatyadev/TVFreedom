@@ -2,7 +2,7 @@ name: Baseline profile
 
 # Regenerates the baseline + startup profiles on a Gradle Managed Device (a fresh AOSP emulator,
 # no phone attached). Runs on version tags, nightly, and by hand. The profiles are uploaded as an
-# artifact; copy them into tvfreedom-android/androidCMP/src/main (baseline-prof.txt, startup-prof.txt) to ship them.
+# artifact; commit them under tvfreedom-android/androidCMP/src/main/generated/baselineProfiles/ to ship them.
 on:
   workflow_dispatch:
   push:
@@ -45,7 +45,7 @@ jobs:
       # useConnectedDevices = false in :baselineprofile, so this boots pixel6Api34 itself.
       - name: Generate the profiles
         run: >
-          chmod +x gradlew && ./gradlew :androidCMP:generateProdReleaseBaselineProfile
+          chmod +x gradlew && ./gradlew :androidCMP:generateBaselineProfile
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
           -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
           --no-daemon --console=plain
