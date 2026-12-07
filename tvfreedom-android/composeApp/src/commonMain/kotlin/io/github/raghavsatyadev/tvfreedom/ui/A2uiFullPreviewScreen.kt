@@ -176,7 +176,7 @@ fun A2uiFullPreviewContent(
                         Text(design.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${curIdx + 1} of ${designs.size} \u00B7 ${previewApps.size} TV apps",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

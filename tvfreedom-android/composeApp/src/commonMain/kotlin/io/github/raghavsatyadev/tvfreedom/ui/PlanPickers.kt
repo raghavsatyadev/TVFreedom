@@ -64,7 +64,7 @@ fun BrandListPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (filtered.isEmpty()) {
-                    Text("No matching lists.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No matching lists. Try only the brand name or the model number.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(filtered, key = { _, m -> "${m.brand}:${m.id}" }) { i, m ->

@@ -51,6 +51,8 @@ Everything runs from your phone without a computer or root access. You check the
   </tr>
 </table>
 
+A sun/moon button on the TV list switches light or dark at once with a circular reveal, and design cards grow into their preview screens.
+
 ---
 
 ## How to Use

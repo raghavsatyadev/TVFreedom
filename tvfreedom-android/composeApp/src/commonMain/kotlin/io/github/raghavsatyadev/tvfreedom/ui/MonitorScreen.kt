@@ -214,7 +214,7 @@ fun MonitorContent(
                             val jank = b.jankPercent?.let { "${it.roundToInt()}% jank (${b.jankyFrames}/${b.totalFrames})" } ?: "no frames yet"
                             Text(
                                 "Launcher RAM: ${b.launcherPssMb?.let { "$it MB" } ?: "—"} · $jank",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             )
                             b.warnings.forEach { w ->
                                 Text("• $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

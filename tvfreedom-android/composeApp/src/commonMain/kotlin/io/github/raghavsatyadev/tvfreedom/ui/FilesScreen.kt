@@ -176,7 +176,7 @@ fun FilesContent(
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(file.name, style = MaterialTheme.typography.titleLarge)
                 Text("${MonitorParse.formatBytes(file.sizeBytes)} · ${file.path}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val openable = file.kind in setOf(TvFileKind.VIDEO, TvFileKind.AUDIO, TvFileKind.IMAGE, TvFileKind.APK)
                 val n = if (openable) 3 else 2
                 var idx = 0

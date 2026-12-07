@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,10 +97,10 @@ private fun LookListRow(
                 Text(design.about, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilledTonalIconButton(onClick = onPreview, enabled = enabled, modifier = Modifier.size(34.dp)) { Icon(Icons.Fullscreen, "Zoom & horizontal view", Modifier.size(18.dp)) }
+                FilledTonalIconButton(onClick = onPreview, enabled = enabled, modifier = Modifier.minimumInteractiveComponentSize().size(34.dp)) { Icon(Icons.Fullscreen, "Zoom & horizontal view", Modifier.size(18.dp)) }
                 Row {
-                    IconButton(onClick = onCustomize, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Tune, "Customize", Modifier.size(18.dp)) }
-                    if (deletable) IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Delete, "Delete preset", tint = c.error, modifier = Modifier.size(18.dp)) }
+                    IconButton(onClick = onCustomize, enabled = enabled, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) { Icon(Icons.Tune, "Customize", Modifier.size(18.dp)) }
+                    if (deletable) IconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) { Icon(Icons.Delete, "Delete preset", tint = c.error, modifier = Modifier.size(18.dp)) }
                 }
             }
         }
