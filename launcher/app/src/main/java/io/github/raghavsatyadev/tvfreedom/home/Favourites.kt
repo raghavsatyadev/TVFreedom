@@ -13,6 +13,16 @@ class Favourites(private val ctx: Context) {
     private val list = ArrayList<String>()
 
     init {
+        reload()
+    }
+
+    /**
+     * Re-reads the saved list, dropping what is in memory. Called once the user unlocks after a Direct Boot
+     * start, so the defaults shown before unlock are swapped for the migrated favourites and a later save
+     * never writes those defaults over them.
+     */
+    fun reload() {
+        list.clear()
         val saved = prefs().getString(KEY, null)
         if (saved == null) list.addAll(ctx.resources.getStringArray(R.array.dock_apps))
         else if (saved.isNotEmpty()) list.addAll(saved.split(","))

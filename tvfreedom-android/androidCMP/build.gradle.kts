@@ -167,6 +167,7 @@ baselineProfile {
 dependencies {
     implementation(projects.composeApp)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.core.splashscreen)
     "baselineProfile"(project(":baselineprofile"))
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)

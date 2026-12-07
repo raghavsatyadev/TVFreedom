@@ -30,6 +30,7 @@ class BaselineProfileGenerator {
         ) {
             pressHome()
             startActivityAndWait()
+            awaitAppWindow()
             settle()
         }
 
@@ -44,6 +45,7 @@ class BaselineProfileGenerator {
         ) {
             pressHome()
             startActivityAndWait()
+            awaitAppWindow()
             settle()
 
             // CUJ 1: first-run setup (only on the first launch after a data clear): scroll the

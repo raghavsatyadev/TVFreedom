@@ -3,10 +3,14 @@ package io.github.raghavsatyadev.tvfreedom.home
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -25,6 +29,10 @@ class MainActivity : Activity() {
     private var loadedStamp: Long = -1L
     private var lastMuteMs: Long = 0L
     private var lastHdmiToggle: Int = 2
+    private var resumed = false
+    /** Started during Direct Boot (before unlock): settings and favourites so far are the built-in defaults. */
+    private var lockedStart = false
+    private var unlockReceiver: BroadcastReceiver? = null
     private val stopStickyBg = Runnable { stopStickyBackgroundApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +48,8 @@ class MainActivity : Activity() {
         }
         setContentView(root)
 
+        lockedStart = !isUserUnlocked()
+        if (lockedStart) registerUnlockReceiver()
         apps = A2uiApps(this)
         castKeepAlive = CastKeepAlive(this).also { it.start() }
         mountSurface()
@@ -97,7 +107,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         forceOpaque()
+        // Unlocked while paused (the broadcast only acts on a resumed Home): swap the defaults now.
+        refreshAfterUnlock()
         // If phone updated a2ui.json or wallpaper.jpg while launcher was paused, remount smoothly.
         val a2uiFile = LogoProvider.a2uiFile(this)
         val wpFile = LogoProvider.wallpaperFile(this)
@@ -114,6 +127,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         root.removeCallbacks(stopStickyBg)
         renderer.onPause()
     }
@@ -126,9 +140,51 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         root.removeCallbacks(stopStickyBg)
+        unregisterUnlockReceiver()
         castKeepAlive.stop()
         AudioAndLightExtras.release()
         renderer.onDestroy()
+    }
+
+    private fun isUserUnlocked(): Boolean =
+        runCatching { getSystemService(UserManager::class.java)?.isUserUnlocked != false }.getOrDefault(true)
+
+    private fun registerUnlockReceiver() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                // Not resumed: onResume() picks it up, so a paused or stopped Home never remounts.
+                if (resumed && refreshAfterUnlock()) renderer.onResume()
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        else registerReceiver(receiver, filter)
+        unlockReceiver = receiver
+    }
+
+    private fun unregisterUnlockReceiver() {
+        val receiver = unlockReceiver ?: return
+        unlockReceiver = null
+        runCatching { unregisterReceiver(receiver) }
+    }
+
+    /**
+     * After a Direct Boot start, once the user unlocks: folds the old credential-encrypted settings into
+     * device storage, re-reads favourites and the app list, and remounts with the real columns and look.
+     * Without this the Direct Boot defaults would stay on screen, and the next favourites change would
+     * save them over the migrated list. Returns true when it remounted.
+     */
+    private fun refreshAfterUnlock(): Boolean {
+        if (!lockedStart || !isUserUnlocked()) return false
+        lockedStart = false
+        unregisterUnlockReceiver()
+        Config.prefs(this) // runs the one-time migration now that CE storage is readable
+        apps.favourites.reload()
+        apps.reloadIfNeeded(force = true)
+        // Started in onCreate against the defaults: honour a migrated opt-out (start() is a no-op if bound).
+        if (Config.castKeepAlive(this)) castKeepAlive.start() else castKeepAlive.stop()
+        mountSurface() // reloads Look and COLUMNS too
+        return true
     }
 
     override fun onTrimMemory(level: Int) {

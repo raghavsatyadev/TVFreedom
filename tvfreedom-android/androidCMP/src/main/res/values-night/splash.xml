@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode: a deep ink so the splash does not flash bright before a dark app. The theme itself
+         comes from values (or values-v31), which read this color. -->
+    <color name="splash_background">#FF0F0C2E</color>
+</resources>

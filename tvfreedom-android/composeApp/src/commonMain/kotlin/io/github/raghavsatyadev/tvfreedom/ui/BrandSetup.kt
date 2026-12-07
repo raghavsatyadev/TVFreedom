@@ -25,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /** Exact TV menu steps per brand so non-technical users don't hunt for Developer options. */
@@ -85,7 +87,15 @@ fun BrandSetupGuide(fingerprint: String = "") {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BRAND_GUIDES.forEachIndexed { i, b ->
-                FilterChip(selected = i == picked, onClick = { picked = i }, label = { Text(b.name) })
+                // The chip names itself: one cut off at the screen edge has no visible label for
+                // TalkBack to read, and would otherwise be announced as just "Button".
+                val description = "${b.name} setup steps"
+                FilterChip(
+                    selected = i == picked,
+                    onClick = { picked = i },
+                    label = { Text(b.name) },
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
             }
         }
         Column {
