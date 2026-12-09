@@ -53,6 +53,12 @@ kotlin {
             implementation(libs.anthropic)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.okhttp)
+            // Android runs ahead of CMP: androidx Navigation 3 alpha and Compose Animation alpha bring
+            // SharedContentConfig / DeferredTransitionBehavior.SeekToTarget for predictive back.
+            implementation(libs.navigation3.ui)
+            implementation(libs.navigation3.runtime)
+            implementation(libs.lifecycle.viewmodel.navigation3)
+            implementation(libs.compose.animation)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
@@ -69,3 +75,19 @@ tasks.withType<Test>().configureEach { systemProperty("tvfreedom.repo", repoRoot
 
 // Lets Android Studio and the android CLI render the @Previews in commonMain.
 dependencies { androidRuntimeClasspath(libs.compose.ui.tooling) }
+
+// CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions
+// crash R8 builds (NoClassDefFoundError: ComposeUiFlags). Android configurations only, so other
+// targets keep the Compose Multiplatform versions they expect.
+val composeUi: String = libs.versions.compose.ui.get()
+val alignedComposeGroups =
+    setOf("androidx.compose.animation", "androidx.compose.foundation", "androidx.compose.runtime", "androidx.compose.ui")
+configurations.matching { it.name.startsWith("android", ignoreCase = true) }.configureEach {
+    resolutionStrategy.eachDependency {
+        val alignRipple = requested.group == "androidx.compose.material" && requested.name.startsWith("material-ripple")
+        if (requested.group in alignedComposeGroups || alignRipple) {
+            useVersion(composeUi)
+            because("one androidx Compose version across CMP and androidx tooling")
+        }
+    }
+}

@@ -175,3 +175,18 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.lifecycle.viewmodel.compose)
 }
+
+// CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions
+// crash R8 builds (NoClassDefFoundError: ComposeUiFlags), so keep every androidx Compose core group on one.
+val composeUi: String = libs.versions.compose.ui.get()
+val alignedComposeGroups =
+    setOf("androidx.compose.animation", "androidx.compose.foundation", "androidx.compose.runtime", "androidx.compose.ui")
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        val alignRipple = requested.group == "androidx.compose.material" && requested.name.startsWith("material-ripple")
+        if (requested.group in alignedComposeGroups || alignRipple) {
+            useVersion(composeUi)
+            because("one androidx Compose version across CMP and androidx tooling")
+        }
+    }
+}
