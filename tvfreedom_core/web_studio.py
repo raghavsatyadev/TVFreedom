@@ -127,6 +127,17 @@ textarea {
 .tv-empty svg { width: 52px; height: 52px; color: var(--primary); margin-bottom: 8px; }
 .tv-empty h3 { margin: 0 0 4px; color: var(--ink); font-size: 1rem; font-variation-settings: "opsz" 28, "ROND" 55; }
 .tv-empty p { margin: 0; font-size: 0.82rem; }
+/* Light/dark switch: old theme stays still, new theme is revealed by a soft-edged circle growing from the
+   toggle (toggleTheme writes the keyframes and animates --vt-r). */
+@property --vt-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+::view-transition-group(root), ::view-transition-image-pair(root), ::view-transition-old(root) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) {
+  mix-blend-mode: normal; height: 100%; width: 100%;
+  object-fit: none; object-position: top left; overflow: clip;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+.theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 </style>
 </head>
 <body>
@@ -141,7 +152,7 @@ textarea {
     </div>
     <div class="header-controls">
       <span id="jsonBadge" class="pill-badge tnum">Valid JSON</span>
-      <button type="button" class="btn-tonal" id="themeBtn" onclick="toggleTheme()">Light theme</button>
+      <button type="button" class="btn-tonal" id="themeBtn" onclick="toggleTheme(event)">Light theme</button>
     </div>
   </header>
 
@@ -260,11 +271,85 @@ function shot() {
   img.onerror = () => { frameMeta.textContent = "Screenshot unavailable"; };
   img.src = "/api/screenshot?t=" + Date.now();
 }
-function toggleTheme() {
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const REVEAL_MS = 1000;
+const REVEAL_FEATHER = 36;   // px width of the blurred seam between the two themes
+const GROW_TO = 0.10, EASE_BACK = 0.02, GROW_END = 0.30, BACK_END = 0.55;
+function revealEase(n = 96) {
+  const out = (u) => Math.sin((u * Math.PI) / 2);
+  const io = (u) => (1 - Math.cos(u * Math.PI)) / 2;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const p = i / n;
+    const v = p < GROW_END ? GROW_TO * out(p / GROW_END)
+      : p < BACK_END ? GROW_TO - EASE_BACK * io((p - GROW_END) / (BACK_END - GROW_END))
+      : (GROW_TO - EASE_BACK) + (1 - GROW_TO + EASE_BACK) * io((p - BACK_END) / (1 - BACK_END));
+    pts.push((i === n ? 1 : v).toFixed(4));
+  }
+  return "linear(" + pts.join(",") + ")";
+}
+function applyTheme(next) {
+  document.documentElement.setAttribute("data-theme", next);
+  document.getElementById("themeBtn").textContent = next === "dark" ? "Light theme" : "Dark theme";
+}
+let activeVt = null;
+let fallbackTimer = 0;
+function endSwitch() {
+  activeVt = null;
+  clearTimeout(fallbackTimer);
+  document.documentElement.classList.remove("theme-switching");
+  const st = document.getElementById("vt-origin");
+  if (st) st.remove();
+}
+function toggleTheme(ev) {
   const root = document.documentElement;
   const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  root.setAttribute("data-theme", next);
-  document.getElementById("themeBtn").textContent = next === "dark" ? "Light theme" : "Dark theme";
+  clearTimeout(fallbackTimer);
+  if (activeVt) {
+    try { activeVt.skipTransition(); } catch (e) {}
+    activeVt = null;
+  }
+  if (!document.startViewTransition || reducedMotion.matches) {
+    root.classList.remove("theme-switching");
+    const stale = document.getElementById("vt-origin");
+    if (stale) stale.remove();
+    applyTheme(next);
+    return;
+  }
+  const btn = document.getElementById("themeBtn");
+  const r = btn.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const viewH = Math.max(innerHeight, root.clientHeight);
+  const viewW = Math.max(innerWidth, root.clientWidth);
+  const radius = Math.ceil(Math.hypot(Math.max(x, viewW - x), Math.max(y, viewH - y)));
+  const cx = Math.round(x), cy = Math.round(y);
+  let st = document.getElementById("vt-origin");
+  if (!st) {
+    st = document.createElement("style");
+    st.id = "vt-origin";
+    document.head.appendChild(st);
+  }
+  // A radial mask (not clip-path) so the light/dark seam is a soft, blurred band.
+  const end = radius + REVEAL_FEATHER;
+  const grad = "radial-gradient(circle at " + cx + "px " + cy + "px,#000 calc(var(--vt-r) - " + REVEAL_FEATHER + "px),transparent var(--vt-r))";
+  st.textContent = "@keyframes theme-reveal{from{--vt-r:0px}to{--vt-r:" + end + "px}}::view-transition-new(root){--vt-r:0px;-webkit-mask-image:" + grad + ";mask-image:" + grad + ";animation:theme-reveal " + REVEAL_MS + "ms " + revealEase() + " both}";
+  root.classList.add("theme-switching");
+  // A transition that never starts (hidden tab) must not leave the toggle dead.
+  let applied = false;
+  const applyOnce = () => {
+    if (applied) return;
+    applied = true;
+    clearTimeout(fallbackTimer);
+    applyTheme(next);
+  };
+  const vt = document.startViewTransition(applyOnce);
+  activeVt = vt;
+  fallbackTimer = setTimeout(() => {
+    if (!applied && activeVt === vt) { applyOnce(); endSwitch(); }
+  }, REVEAL_MS + 400);
+  vt.finished.catch(() => {}).then(() => {
+    if (activeVt === vt) endSwitch();   // a newer switch owns the class and style now
+  });
 }
 editor.addEventListener("input", inspectJson);
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); push(); } });

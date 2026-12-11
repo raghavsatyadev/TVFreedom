@@ -1,8 +1,9 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.EaseOutSine
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,22 +21,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -48,8 +53,10 @@ val LocalThemeReveal = staticCompositionLocalOf<ThemeReveal?> { null }
 
 /**
  * Changes the theme behind a still of the old frame, then uncovers the new theme with a circle
- * that grows from where the user tapped. Every frame is recorded into [layer], so a still is ready
- * the moment a change starts.
+ * centred on the toggle that was tapped. The circle's edge is a 36dp blurred band, and nothing
+ * under it is scaled or faded. The host records into [layer] only when a change asks for a still:
+ * on desktop a recorded layer is a fixed picture, so recording every frame would freeze child
+ * redraws (tickers, streams) until some input redrew the whole window.
  */
 @Stable
 class ThemeReveal
@@ -61,7 +68,13 @@ internal constructor(
     private var still by mutableStateOf<ImageBitmap?>(null)
     private var origin by mutableStateOf(Offset.Zero)
     private val progress = Animatable(0f)
+    private val layerPaint = Paint()
     private var job: Job? = null
+    private var generation = 0L
+
+    /** Set while a change waits for the host to record the next frame into [layer]. Read in draw,
+     * so setting it redraws the host. */
+    internal var captureRequest by mutableStateOf<CompletableDeferred<Unit>?>(null)
 
     /** Where the host sits in its window: triggers report window positions, so a control in a
      * sheet or popup still marks the right spot. */
@@ -74,37 +87,50 @@ internal constructor(
     /**
      * Takes a still of the screen, runs [change], and once the new theme is on screen uncovers it
      * from [center] (window coordinates). A change that never reaches the screen drops the still
-     * after a short wait.
+     * after a short wait. Called again mid-reveal, it drops the running reveal and captures a fresh
+     * frame, so a half-masked frame is never baked into the next reveal.
      */
     fun start(center: Offset, change: () -> Unit) {
+        val gen = ++generation
         job?.cancel()
+        still = null
+        captureRequest = null
         job = scope.launch {
-            val before = themeKey()
-            val image = runCatching { layer.toImageBitmap() }.getOrNull()
-            if (image == null) {
-                change()
-                return@launch
-            }
-            origin = center - hostOffset
-            progress.snapTo(0f)
-            still = image
             try {
+                val before = themeKey()
+                val request = CompletableDeferred<Unit>()
+                captureRequest = request
+                val recorded = withTimeoutOrNull(CAPTURE_WAIT_MILLIS) { request.await() } != null
+                captureRequest = null
+                val image = if (recorded) runCatching { layer.toImageBitmap() }.getOrNull() else null
+                if (image == null) {
+                    change()
+                    return@launch
+                }
+                origin = center - hostOffset
+                progress.snapTo(0f)
+                still = image
                 change()
                 val shown = withTimeoutOrNull(THEME_WAIT_MILLIS) {
                     snapshotFlow { themeKey() }.first { it != before }
                 }
                 if (shown != null) {
-                    progress.animateTo(1f, tween(REVEAL_DURATION_MILLIS, easing = RevealEasing))
+                    progress.animateTo(1f, RevealSpec)
                 }
             } finally {
-                still = null
+                // A cancelled job must never clear the state of the reveal that replaced it.
+                if (generation == gen) {
+                    captureRequest = null
+                    still = null
+                }
             }
         }
     }
 
     internal fun DrawScope.drawStill() {
         val image = still ?: return
-        // The circle reaches the farthest corner when the reveal ends.
+        val featherPx = REVEAL_FEATHER_DP.toPx()
+        // The circle, soft band included, has cleared the farthest corner when the reveal ends.
         val farthest = max(
             max(hypot(origin.x, origin.y), hypot(size.width - origin.x, origin.y)),
             max(
@@ -112,16 +138,57 @@ internal constructor(
                 hypot(size.width - origin.x, size.height - origin.y),
             ),
         )
-        val hole = Path().apply { addOval(Rect(origin, farthest * progress.value)) }
-        clipPath(hole, ClipOp.Difference) { drawImage(image) }
+        val totalRadius = farthest + featherPx
+        val r = totalRadius * progress.value
+        drawContext.canvas.withSaveLayer(Rect(Offset.Zero, size), layerPaint) {
+            drawImage(image)
+            if (r > 0f) {
+                val brush = if (r <= featherPx) {
+                    val centerAlpha = (r / featherPx).coerceIn(0f, 1f)
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Black.copy(alpha = centerAlpha),
+                            1f to Color.Transparent,
+                        ),
+                        center = origin,
+                        radius = r,
+                    )
+                } else {
+                    val innerStop = ((r - featherPx) / r).coerceIn(0f, 1f)
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Black,
+                            innerStop to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        center = origin,
+                        radius = r,
+                    )
+                }
+                drawCircle(
+                    brush = brush,
+                    radius = r,
+                    center = origin,
+                    blendMode = BlendMode.DstOut,
+                )
+            }
+        }
     }
 
     private companion object {
         const val THEME_WAIT_MILLIS = 1_000L
+        const val CAPTURE_WAIT_MILLIS = 250L
 
-        /** A timed curve with a soft start, so the eye can follow the circle. */
-        const val REVEAL_DURATION_MILLIS = 520
-        val RevealEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+        /** Width of the blurred band at the circle's edge. */
+        val REVEAL_FEATHER_DP = 36.dp
+
+        /** Grow to 10%, ease back to 8%, sweep to the corner: three sine legs, no overshoot. */
+        val RevealSpec = keyframes<Float> {
+            durationMillis = 1000
+            0.10f at 300 using EaseOutSine
+            0.08f at 550 using EaseInOutSine
+            1f at 1000 using EaseInOutSine
+        }
     }
 }
 
@@ -138,8 +205,14 @@ fun ThemeRevealHost(themeKey: Any, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalThemeReveal provides reveal) {
         Box(
             modifier = Modifier.onGloballyPositioned { reveal.hostOffset = it.positionInWindow() }.drawWithContent {
-                layer.record { this@drawWithContent.drawContent() }
-                drawLayer(layer)
+                val request = reveal.captureRequest
+                if (request != null) {
+                    layer.record { this@drawWithContent.drawContent() }
+                    drawLayer(layer)
+                    request.complete(Unit)
+                } else {
+                    drawContent()
+                }
                 with(reveal) { drawStill() }
             }
         ) {
@@ -161,7 +234,7 @@ class ThemeRevealTrigger internal constructor(
     private var topLeft = Offset.Zero
     private var press: Offset? = null
 
-    /** Marks the control: the circle starts where it was pressed, or at its centre for keys. */
+    /** Marks the control: the circle is centred on it. A press position is only a fallback. */
     val modifier: Modifier =
         Modifier.onGloballyPositioned {
             topLeft = it.positionInWindow()
@@ -179,12 +252,12 @@ class ThemeRevealTrigger internal constructor(
         }
 
     /**
-     * Runs [change] behind a circle from this control. Switches at once outside a host, with
-     * animations off (reduced motion, animator scale 0), or when [targetKey] matches the theme on
-     * screen (dark to "follow device" on a dark device): there is nothing to reveal then.
+     * Runs [change] behind a circle centred on this control. Switches at once, with no reveal,
+     * outside a host, with animations off (reduced motion, animator scale 0), or when [targetKey]
+     * matches the theme on screen (dark to "follow device" on a dark device).
      */
     fun run(targetKey: Any, change: () -> Unit) {
-        val from = press ?: center
+        val from = if (center != Offset.Zero) center else press ?: Offset.Zero
         press = null
         if (reveal == null || !animate || reveal.currentKey == targetKey) change()
         else reveal.start(from, change)
