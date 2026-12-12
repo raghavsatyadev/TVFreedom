@@ -62,6 +62,8 @@ kotlin {
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)
+            // PlannerTest parses JSON; commonMain's implementation deps don't reach this test set.
+            implementation(libs.serialization.json)
         }
     }
 }

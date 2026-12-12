@@ -46,8 +46,14 @@ class AdbKeys(dir: File) {
     /** Colon-separated uppercase MD5 fingerprint shown on the TV's "Allow debugging?" prompt. */
     val fingerprint: String
 
+    /** A key or certificate cut short by a crash would throw on every start, so make a new pair instead. */
+    private fun readable(): Boolean = runCatching {
+        KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
+        certFile.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
+    }.isSuccess
+
     init {
-        if (!keyFile.exists() || !certFile.exists()) generate()
+        if (!keyFile.exists() || !certFile.exists() || !readable()) generate()
         privateKey = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
         certificate = certFile.inputStream().use { CertificateFactory.getInstance("X.509").generateCertificate(it) }
         val adbPub = encodeAndroidRsaPublicKey(certificate.publicKey as RSAPublicKey)

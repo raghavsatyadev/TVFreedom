@@ -9,6 +9,7 @@ import io.github.raghavsatyadev.tvfreedom.tv.STREAMING_CATALOG
 import io.github.raghavsatyadev.tvfreedom.tv.StreamingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,12 +25,20 @@ data class RemoteUi(
 
 private var activeRemote: RemoteSession? = null
 
+/** Mouse and gamepad packets carry absolute button state: one consumer runs them in arrival order. */
+private var remoteEvents: Channel<suspend () -> Unit>? = null
+
 internal fun TvFreedomViewModel.setRemote(f: RemoteUi.() -> RemoteUi) = update { copy(remote = remote.f()) }
 
 fun TvFreedomViewModel.openRemote() {
     update { copy(screen = Screen.REMOTE, notice = "", remote = RemoteUi(haptics = settings.remoteHaptics)) }
+    remoteEvents?.close()
+    val events = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    remoteEvents = events
+    viewModelScope.launch(Dispatchers.IO) { for (event in events) runCatching { event() } }
     viewModelScope.launch {
         val t = ensureConnected() ?: return@launch tell("Lost connection to the TV.")
+        if (remoteEvents !== events) return@launch // closed while the connection was being made
         val session = RemoteSession(t)
         activeRemote?.close()
         activeRemote = session
@@ -65,6 +74,8 @@ fun TvFreedomViewModel.openRemote() {
 }
 
 fun TvFreedomViewModel.closeRemote() {
+    remoteEvents?.close()
+    remoteEvents = null
     val session = activeRemote ?: return
     activeRemote = null
     viewModelScope.launch(Dispatchers.IO) { session.close() }
@@ -104,15 +115,11 @@ fun TvFreedomViewModel.remoteText(text: String) {
 }
 
 fun TvFreedomViewModel.remoteMouse(buttons: Int, dx: Int, dy: Int, wheel: Int = 0) {
-    viewModelScope.launch(Dispatchers.IO) {
-        activeRemote?.sendMouse(buttons, dx, dy, wheel)
-    }
+    remoteEvents?.trySend { activeRemote?.sendMouse(buttons, dx, dy, wheel) }
 }
 
 fun TvFreedomViewModel.remoteGamepad(buttonMask: Int, hat: Int, lx: Int, ly: Int) {
-    viewModelScope.launch(Dispatchers.IO) {
-        activeRemote?.sendGamepad(buttonMask, hat, lx, ly)
-    }
+    remoteEvents?.trySend { activeRemote?.sendGamepad(buttonMask, hat, lx, ly) }
 }
 
 fun TvFreedomViewModel.toggleRemoteHaptics() {

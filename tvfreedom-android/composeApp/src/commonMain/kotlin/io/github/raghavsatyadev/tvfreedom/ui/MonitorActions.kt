@@ -69,9 +69,12 @@ fun TvFreedomViewModel.refreshMonitorFacts() {
 /** Sample live vitals once; updates TvVitals, 1-minute network chart, and SavedTv cache. */
 suspend fun TvFreedomViewModel.sampleMonitorOnce() {
     val t = tv?.takeIf { it.connected } ?: return
+    val sampledSaved = state.savedTv
     val result = runCatching {
         withContext(Dispatchers.IO) { MonitorOps(t).sampleVitals(lastCpuSnap, lastNetSnap) }
     }.getOrNull() ?: return
+    // The user may have switched TVs during the sample: then these numbers belong to the old TV.
+    if (tv !== t) return
     val (vitals, cpuSnap, netSnap) = result
     lastCpuSnap = cpuSnap
     lastNetSnap = netSnap
@@ -81,7 +84,7 @@ suspend fun TvFreedomViewModel.sampleMonitorOnce() {
             netHistory = (netHistory + NetPoint(vitals.rxKbps, vitals.txKbps)).takeLast(30),
         )
     }
-    state.savedTv?.let { saved ->
+    sampledSaved?.let { saved ->
         if (vitals.ramTotalMb > 0 || vitals.storageTotalMb > 0L) {
             val updated = withContext(Dispatchers.IO) {
                 storage.savedTvs.updateCache(

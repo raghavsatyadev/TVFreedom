@@ -80,15 +80,16 @@ class LanWebBridge(
         main.postDelayed(idleShutdown, IDLE_TIMEOUT_MS)
     }
 
+    /** Stops for this socket only: after a quick stop and start, [running] is true again for the new session. */
     private fun acceptLoop(sock: ServerSocket) {
-        while (running.get()) {
+        while (running.get() && !sock.isClosed) {
             try {
                 val client = sock.accept()
                 client.soTimeout = 10_000
                 resetIdleTimer()
                 handleClient(client)
             } catch (_: Exception) {
-                if (!running.get()) break
+                if (!running.get() || sock.isClosed) break
             }
         }
     }
@@ -140,6 +141,11 @@ class LanWebBridge(
                 val n = input.read(body, read, contentLen - read)
                 if (n <= 0) break
                 read += n
+            }
+            if (read < contentLen) {
+                // The client dropped mid-body: never save or act on a zero-padded body.
+                respond(out, 400, "text/plain", "Upload cut short")
+                return
             }
             when {
                 method == "POST" && path == "/api/ical" -> {

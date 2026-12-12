@@ -52,32 +52,37 @@ data class SavedTv(
 /** Persistent list of TVs connected from this phone, newest first. */
 class SavedTvStore(private val fs: FileSystem, private val file: Path) {
 
-    fun all(): List<SavedTv> = runCatching {
+    fun all(): List<SavedTv> = parse() ?: emptyList()
+
+    /** The saved list, or null when the file exists but cannot be parsed. */
+    private fun parse(): List<SavedTv>? {
         if (!fs.isFile(file)) return emptyList()
-        Json.parseToJsonElement(fs.readText(file)).jsonArray.mapNotNull { el ->
-            val o = el as? JsonObject ?: return@mapNotNull null
-            val host = o.str("host").ifEmpty { return@mapNotNull null }
-            SavedTv(
-                id = o.str("id").ifEmpty { host },
-                name = o.str("name"),
-                brand = o.str("brand"),
-                model = o.str("model"),
-                device = o.str("device"),
-                android = o.str("android"),
-                sdk = o.str("sdk"),
-                serial = o.str("serial"),
-                host = host,
-                port = o.int("port") ?: 5555,
-                lastSeenMs = o.long("lastSeenMs") ?: 0L,
-                cachedRamUsedMb = o.int("cachedRamUsedMb"),
-                cachedRamTotalMb = o.int("cachedRamTotalMb"),
-                cachedStorageUsedMb = o.long("cachedStorageUsedMb"),
-                cachedStorageTotalMb = o.long("cachedStorageTotalMb"),
-                cachedAppsCount = o.int("cachedAppsCount"),
-                cachedDisabledCount = o.int("cachedDisabledCount"),
-            )
-        }.sortedByDescending { it.lastSeenMs }
-    }.getOrDefault(emptyList())
+        return runCatching {
+            Json.parseToJsonElement(fs.readText(file)).jsonArray.mapNotNull { el ->
+                val o = el as? JsonObject ?: return@mapNotNull null
+                val host = o.str("host").ifEmpty { return@mapNotNull null }
+                SavedTv(
+                    id = o.str("id").ifEmpty { host },
+                    name = o.str("name"),
+                    brand = o.str("brand"),
+                    model = o.str("model"),
+                    device = o.str("device"),
+                    android = o.str("android"),
+                    sdk = o.str("sdk"),
+                    serial = o.str("serial"),
+                    host = host,
+                    port = o.int("port") ?: 5555,
+                    lastSeenMs = o.long("lastSeenMs") ?: 0L,
+                    cachedRamUsedMb = o.int("cachedRamUsedMb"),
+                    cachedRamTotalMb = o.int("cachedRamTotalMb"),
+                    cachedStorageUsedMb = o.long("cachedStorageUsedMb"),
+                    cachedStorageTotalMb = o.long("cachedStorageTotalMb"),
+                    cachedAppsCount = o.int("cachedAppsCount"),
+                    cachedDisabledCount = o.int("cachedDisabledCount"),
+                )
+            }.sortedByDescending { it.lastSeenMs }
+        }.getOrNull()
+    }
 
     fun find(info: TvInfo): SavedTv? {
         val list = all()
@@ -89,7 +94,12 @@ class SavedTvStore(private val fs: FileSystem, private val file: Path) {
     fun upsert(info: TvInfo, host: String, port: Int, nowMs: Long = Clock.System.now().toEpochMilliseconds()): SavedTv {
         val list = all().toMutableList()
         val id = idFor(info, host)
-        val idx = list.indexOfFirst { (info.serial.isNotEmpty() && it.serial == info.serial) || it.id == id || it.host == host }
+        // Same host alone is not enough: another TV may now hold an old address, so only merge into an entry
+        // whose serial is unknown or the same.
+        val idx = list.indexOfFirst { e ->
+            (info.serial.isNotEmpty() && e.serial == info.serial) || e.id == id ||
+                (e.host == host && (e.serial.isEmpty() || info.serial.isEmpty() || e.serial == info.serial))
+        }
         val prev = list.getOrNull(idx)
         val entry = SavedTv(
             id = prev?.id ?: id,
@@ -155,6 +165,10 @@ class SavedTvStore(private val fs: FileSystem, private val file: Path) {
     }
 
     private fun write(list: List<SavedTv>) {
+        // An unreadable file would be replaced by this list and every other saved TV lost: keep a copy first.
+        if (fs.isFile(file) && parse() == null) {
+            runCatching { fs.copy(file, file.parent!! / "saved_tvs.unreadable.json") }
+        }
         fs.writeText(file, buildJsonArray {
             list.forEach { t ->
                 add(buildJsonObject {

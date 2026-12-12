@@ -40,8 +40,10 @@ class Discovery(private val ctx: Context) {
         val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
         val lock = wifi?.createMulticastLock("tvfreedom-mdns")?.apply { setReferenceCounted(false); acquire() }
         val found = ConcurrentHashMap<String, Candidate>()
-        val listeners = SERVICES.keys.map { type -> browse(type, found) }
+        val listeners = mutableListOf<NsdManager.DiscoveryListener>()
+        synchronized(resolveQueue) { resolveQueue.clear(); resolveBusy = false }
         try {
+            SERVICES.keys.forEach { type -> listeners += browse(type, found) }
             delay(ms)
         } finally {
             listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } }
@@ -64,6 +66,26 @@ class Discovery(private val ctx: Context) {
         return listener
     }
 
+    /** Before API 34, NsdManager resolves one service at a time: start the next one only when the last is done. */
+    private fun enqueueResolve(start: () -> Unit) {
+        synchronized(resolveQueue) { resolveQueue.addLast(start) }
+        resolveNext()
+    }
+
+    private fun resolveNext() {
+        val next = synchronized(resolveQueue) {
+            if (resolveBusy) return
+            resolveQueue.pollFirst()?.also { resolveBusy = true }
+        } ?: return
+        next()
+    }
+
+    private fun resolveDone() {
+        synchronized(resolveQueue) { resolveBusy = false }
+        resolveNext()
+    }
+
+    @Suppress("DEPRECATION")
     private fun resolve(info: NsdServiceInfo, type: String, found: MutableMap<String, Candidate>) {
         val kind = SERVICES.getValue(type)
         fun add(host: String?, port: Int) {
@@ -80,11 +102,17 @@ class Discovery(private val ctx: Context) {
                 override fun onServiceInfoCallbackUnregistered() = Unit
             })
         } else {
-            @Suppress("DEPRECATION")
-            nsd.resolveService(info, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(s: NsdServiceInfo, code: Int) = Unit
-                override fun onServiceResolved(s: NsdServiceInfo) = add(s.host?.hostAddress, s.port)
-            })
+            enqueueResolve {
+                runCatching {
+                    nsd.resolveService(info, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(s: NsdServiceInfo, code: Int) = resolveDone()
+                        override fun onServiceResolved(s: NsdServiceInfo) {
+                            add(s.host?.hostAddress, s.port)
+                            resolveDone()
+                        }
+                    })
+                }.onFailure { resolveDone() }
+            }
         }
     }
 
@@ -131,5 +159,7 @@ class Discovery(private val ctx: Context) {
     companion object {
         val SERVICES = mapOf("_adb-tls-connect._tcp" to "tls", "_adb._tcp" to "connect", "_adb-tls-pairing._tcp" to "pairing")
         private val executor = Executors.newSingleThreadExecutor()
+        private val resolveQueue = java.util.ArrayDeque<() -> Unit>()
+        private var resolveBusy = false
     }
 }

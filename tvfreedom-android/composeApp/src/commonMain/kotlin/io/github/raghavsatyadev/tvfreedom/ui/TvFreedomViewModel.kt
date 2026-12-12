@@ -181,7 +181,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
 
     private suspend fun open(address: String) {
         val (host, port) = TvLink.parseAddress(address) ?: return tell("\"$address\" is not an address. Use ip:port, e.g. 192.168.1.20:5555.")
-        tv?.close()
+        // The current TV stays open until the new one connects (finishConnect closes it then).
         val t = link.tv(host, port)
         val fp = state.keyFingerprint.takeIf { it.isNotEmpty() }?.let { " (key $it)" }.orEmpty()
         log("If the TV asks \"Allow debugging?\"$fp, tick Always allow and press OK")

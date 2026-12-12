@@ -48,13 +48,15 @@ private suspend fun TvFreedomViewModel.quietReconnectWindow() {
     val port = cur?.port ?: saved?.port ?: TvLink.parseAddress(info.host)?.second ?: 5555
     var triedMdns = false
     while (deadline.hasNotPassedNow() && state.info != null) {
-        tryConnectAddress(host, port, timeoutS = 3)?.let { ok ->
+        tryConnectAddress(host, port, timeoutS = 3, expectSerial = info.serial)?.let { ok ->
+            cur?.close()
             tv = ok
             return
         }
         if (!triedMdns && info.serial.isNotEmpty()) {
             triedMdns = true
             relocateBySerial(info.serial, wide = false)?.let { moved ->
+                cur?.close()
                 tv = moved
                 val updated = withContext(Dispatchers.IO) {
                     storage.savedTvs.upsert(info.copy(host = moved.address), moved.host, moved.port)
@@ -88,7 +90,7 @@ suspend fun TvFreedomViewModel.quietDiscover() {
 /** Connect to a remembered TV: tries last ip:port, then relocates by serial over mDNS/LAN if its port or IP moved. */
 fun TvFreedomViewModel.connectSaved(saved: SavedTv) = job("Connecting to ${saved.displayName}") {
     typedAddress = saved.address
-    val direct = tryConnectAddress(saved.host, saved.port)
+    val direct = tryConnectAddress(saved.host, saved.port, expectSerial = saved.serial)
     if (direct != null) {
         finishConnect(direct)
         return@job
@@ -140,12 +142,14 @@ internal suspend fun TvFreedomViewModel.ensureConnected(): Tv? {
     val host = cur?.host ?: saved?.host ?: TvLink.parseAddress(info.host)?.first ?: return null
     val port = cur?.port ?: saved?.port ?: TvLink.parseAddress(info.host)?.second ?: 5555
     repeat(3) { attempt ->
-        tryConnectAddress(host, port, timeoutS = 5)?.let { reconnected ->
+        tryConnectAddress(host, port, timeoutS = 5, expectSerial = info.serial)?.let { reconnected ->
+            cur?.close()
             tv = reconnected
             return reconnected
         }
         if (attempt == 1 && info.serial.isNotEmpty()) {
             relocateBySerial(info.serial, wide = false)?.let { moved ->
+                cur?.close()
                 tv = moved
                 val updated = withContext(Dispatchers.IO) { storage.savedTvs.upsert(info.copy(host = moved.address), moved.host, moved.port) }
                 update { copy(info = info.copy(host = moved.address), savedTv = updated, savedTvs = storage.savedTvs.all()) }
@@ -157,15 +161,17 @@ internal suspend fun TvFreedomViewModel.ensureConnected(): Tv? {
     return null
 }
 
-private suspend fun TvFreedomViewModel.tryConnectAddress(host: String, port: Int, timeoutS: Long = 15): Tv? {
+/**
+ * Connect to [host]:[port]. When [expectSerial] is known, the TV must report the same ro.serialno,
+ * otherwise another TV now on that address would get every later command.
+ */
+private suspend fun TvFreedomViewModel.tryConnectAddress(host: String, port: Int, timeoutS: Long = 15, expectSerial: String = ""): Tv? {
     val candidate = link.tv(host, port)
-    return when (candidate.connect(timeoutS)) {
-        ConnectResult.Ok -> candidate
-        else -> {
-            candidate.close()
-            null
-        }
-    }
+    val ok = candidate.connect(timeoutS) == ConnectResult.Ok &&
+        (expectSerial.isEmpty() || runCatching { TvOps(candidate, candidate.address).getprop("ro.serialno") }.getOrNull() == expectSerial)
+    if (ok) return candidate
+    candidate.close()
+    return null
 }
 
 private suspend fun TvFreedomViewModel.relocateBySerial(serial: String, wide: Boolean): Tv? {
