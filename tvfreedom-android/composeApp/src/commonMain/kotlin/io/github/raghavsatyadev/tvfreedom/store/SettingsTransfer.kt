@@ -118,7 +118,7 @@ class SettingsTransfer(private val storage: Storage) {
         const val SCHEMA_VERSION = 1
         const val APP_ID = "tvfreedom"
         const val SCHEMA_URL =
-            "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/main/docs/settings.schema.json"
+            "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/master/docs/settings.schema.json"
         val KNOWN_KEYS = setOf(
             "\$schema", "schemaVersion", "app", "ai", "termuxModel", "claudeKey", "claudeModel",
             "uninstallUserApps", "stopUpdates", "brandColor", "onboarded", "lastAddress", "customListUrl",

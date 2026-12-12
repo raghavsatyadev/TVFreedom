@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/main/docs/settings.schema.json",
+  "$id": "https://raw.githubusercontent.com/raghavsatyadev/TVFreedom/master/docs/settings.schema.json",
   "title": "TVFreedom phone app settings",
   "description": "Every TVFreedom phone app setting. Import is a patch: only the fields present change; a bad field is reported and skipped.",
   "type": "object",
