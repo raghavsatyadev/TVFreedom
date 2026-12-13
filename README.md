@@ -98,10 +98,12 @@ Help me set up TVFreedom from source: https://github.com/raghavsatyadev/TVFreedo
    with python tvfreedom.py or build the Android debug APK in tvfreedom-android/.
 ```
 
-Or build the Android companion APK in one command:
+Or build the Android companion APK:
 
 ```bash
-git clone https://github.com/raghavsatyadev/TVFreedom.git && cd TVFreedom/tvfreedom-android && ./gradlew :androidCMP:assembleDevDebug
+git clone https://github.com/raghavsatyadev/TVFreedom.git
+cd TVFreedom/tvfreedom-android
+./gradlew :androidCMP:assembleDevDebug
 ```
 
 Every phone app setting can also be read or written as one JSON file over `adb`; see [docs/agent-settings.md](docs/agent-settings.md).
