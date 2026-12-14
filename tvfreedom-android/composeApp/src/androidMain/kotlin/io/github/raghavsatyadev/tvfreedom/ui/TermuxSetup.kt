@@ -82,6 +82,9 @@ actual fun TermuxSetup(vm: TvFreedomViewModel) {
             Step.INSTALL_TERMUX -> if (bigPages() && !TermuxClaude.installed(ctx)) StepCard(step, "Termux can't run on this phone yet",
                 "This phone uses a newer memory layout that Termux doesn't support yet. Use Gemini Nano instead.",
                 "Use Gemini Nano", Icons.Next) { vm.pickAi(Settings.Ai.NANO) }
+            else if (!vm.platform.selfUpdate) StepCard(step, "Install Termux",
+                "Claude runs inside a free app called Termux. Get it from F-Droid, then come back.",
+                "Get it from F-Droid", Icons.Next) { openFdroid(ctx) }
             else when (val g = get) {
                 Get.Idle -> StepCard(step, "Install Termux", "Claude runs inside a free app called Termux. TVFreedom gets it for you.",
                     "Install Termux", Icons.Next, note = PLAY_PROTECT) { getTermux() }
@@ -96,8 +99,9 @@ actual fun TermuxSetup(vm: TvFreedomViewModel) {
             }
             // A Termux from elsewhere (like the Play Store one) may take no commands from other apps; F-Droid's does.
             Step.PERMISSION -> if (!TermuxClaude.offersPermission(ctx)) StepCard(step, "Swap Termux for the F-Droid one",
-                "This Termux doesn't let other apps run commands in it. Uninstall it, come back, and TVFreedom installs " +
-                    "the F-Droid Termux.", "Uninstall Termux", Icons.Settings,
+                "This Termux doesn't let other apps run commands in it. Uninstall it, come back, and " +
+                    (if (vm.platform.selfUpdate) "TVFreedom installs the F-Droid Termux." else "get the F-Droid Termux."),
+                "Uninstall Termux", Icons.Settings,
                 note = "On Termux's page, tap Uninstall. Anything you keep in Termux is deleted.") {
                 ctx.startActivity(TermuxClaude.termuxSettings())
             } else if (refused) StepCard(step, "Let TVFreedom use Termux",

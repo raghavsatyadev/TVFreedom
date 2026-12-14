@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Not on Google Play: install TVFreedom's own updates from GitHub Releases, and Termux from
+         F-Droid (ai/TermuxInstaller.kt). Android still asks "Install?". -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

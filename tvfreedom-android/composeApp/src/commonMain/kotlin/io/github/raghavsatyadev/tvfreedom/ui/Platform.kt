@@ -22,6 +22,14 @@ const val AI_READY = "ready"
 
 enum class TermuxStep { INSTALL_TERMUX, PERMISSION, OPEN_TERMUX, ALLOW_APPS, INSTALL_CLAUDE, LOGIN, READY }
 
+/** How installing an app update went. */
+sealed interface UpdateInstall {
+    data object Installed : UpdateInstall
+    /** Android's "Install unknown apps" was opened; the user turns it on and taps update again. */
+    data object NeedsPermission : UpdateInstall
+    data class Failed(val why: String) : UpdateInstall
+}
+
 /** Everything the shared app needs from the platform it runs on. */
 interface AppPlatform {
     val storage: Storage
@@ -60,4 +68,10 @@ interface AppPlatform {
 
     /** Installed phone app versionName (for GitHub update checks and bug reports). */
     val appVersionName: String
+
+    /** True in builds that may install APKs (GitRelease, DevDebug); never in the Google Play build. */
+    val selfUpdate: Boolean
+
+    /** Download and install the update at [apkUrl]; [progress] gets 0..1. Does nothing without [selfUpdate]. */
+    suspend fun installUpdate(apkUrl: String, progress: (Float) -> Unit): UpdateInstall
 }

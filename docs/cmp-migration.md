@@ -7,7 +7,7 @@ The phone app in `tvfreedom-android/` follows the module layout of SCUS (SimpleC
 | Module | What it holds |
 | --- | --- |
 | `composeApp` | KMP library. `commonMain`: rules (`core`), TV command parsing (`tv`), the run flow (`flow`), storage (`store`), the ViewModel and every screen (`ui`). `androidMain`: the libadb transport, mDNS discovery, the foreground `RunService`, Gemini Nano and Claude classifiers, Termux, phone location, image import and the Android side of the platform interfaces. `androidHostTest`: the JVM unit tests and goldens. |
-| `androidCMP` | The Android app: `TvFreedomApp`, `MainActivity`, manifest, icons, release signing, and the tasks that bundle `lists/`, `scripts/termux-setup.sh` and the launcher APK into assets. |
+| `androidCMP` | The Android app: `FlavoredApp` (the `TvFreedomApp` subclass the manifest names), `MainActivity`, manifest, icons, release signing, and the tasks that bundle `lists/`, `scripts/termux-setup.sh` and the launcher APK into assets. |
 
 No `desktopCMP`: the app needs an adb transport on the device it runs on, and the PC side is
 `tvfreedom.py`. Add a desktop target only with a JVM adb transport.
@@ -17,6 +17,7 @@ No `desktopCMP`: the app needs an adb transport on the device it runs on, and th
 - applicationId `io.github.raghavsatyadev.tvfreedom`, release key alias `tv_debloater` from `secret.properties`.
 - Class names `io.github.raghavsatyadev.tvfreedom.TvFreedomApp`, `io.github.raghavsatyadev.tvfreedom.ui.MainActivity`,
   `io.github.raghavsatyadev.tvfreedom.flow.RunService` (launcher icon and service survive the update).
+  Flavors: the Application is now `.FlavoredApp`, which extends `TvFreedomApp`.
 - `filesDir/tvfreedom/{keys,backups,runs,shots}` and the SharedPreferences name `tvfreedom`. The rename to
   `io.github.raghavsatyadev.tvfreedom` made a new app, so these start empty. Backup folders use the
   `-tvfreedom-` tag, the same as the PC tool's.

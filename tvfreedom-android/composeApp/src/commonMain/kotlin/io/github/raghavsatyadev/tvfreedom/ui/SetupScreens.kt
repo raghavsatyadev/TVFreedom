@@ -169,7 +169,9 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
         item(key = "brand:label") { GroupLabel("Company branding") }
         item(key = "brand:card") { BrandCard(vm) }
         item(key = "updates:label") { GroupLabel("Updates & feedback") }
-        item(key = "updates:auto") {
+        // Google Play builds have no update check, so the group is one row shorter there.
+        val auto = if (vm.platform.selfUpdate) 1 else 0
+        if (vm.platform.selfUpdate) item(key = "updates:auto") {
             var autoUp by remember { mutableStateOf(vm.settings.checkUpdates) }
             SegmentedListItem(
                 onClick = { autoUp = !autoUp; vm.settings.checkUpdates = autoUp },
@@ -184,7 +186,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             val newer = vm.state.updates.latestNew
             SegmentedListItem(
                 onClick = vm::openChangelog,
-                shapes = seg(1, 4),
+                shapes = seg(auto, auto + 3),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Info, null) },
                 trailingContent = { Icon(Icons.Next, null) },
@@ -194,7 +196,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
         item(key = "help:setup") {
             SegmentedListItem(
                 onClick = { vm.go(Screen.SETUP) },
-                shapes = seg(2, 4),
+                shapes = seg(auto + 1, auto + 3),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
@@ -205,7 +207,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             val openUrl = rememberOpenUrl()
             SegmentedListItem(
                 onClick = { openUrl(vm.githubIssueUrl(deviceReport = false)) },
-                shapes = seg(3, 4),
+                shapes = seg(auto + 2, auto + 3),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Bug, null) },
                 trailingContent = { Icon(Icons.Next, null) },

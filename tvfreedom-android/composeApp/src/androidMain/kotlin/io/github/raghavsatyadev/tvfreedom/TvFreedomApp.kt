@@ -8,7 +8,10 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-class TvFreedomApp : Application() {
+open class TvFreedomApp : Application() {
+    /** True in builds that may install APKs; the app module's flavor decides. */
+    protected open val selfUpdate: Boolean get() = false
+
     lateinit var platform: AndroidPlatform
         private set
 
@@ -19,7 +22,7 @@ class TvFreedomApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        platform = AndroidPlatform(this, open)
+        platform = AndroidPlatform(this, open, selfUpdate)
         val transfer = SettingsTransfer(platform.storage)
         registerActivityLifecycleCallbacks(
             AgentSettingsDrop(this, MainScope(), { transfer.exportJson() }, { transfer.importJson(it) }),

@@ -38,11 +38,20 @@ android {
             dimension = "isPlayStoreVersion"
             applicationId = "io.github.raghavsatyadev.tvfreedom"
             resValue("string", "app_name", "TVFreedom")
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
+        }
+        // The GitHub Releases build: the same app as Prod, plus installing its own updates.
+        create("Git") {
+            dimension = "isPlayStoreVersion"
+            applicationId = "io.github.raghavsatyadev.tvfreedom"
+            resValue("string", "app_name", "TVFreedom")
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
         }
         create("Dev") {
             dimension = "isPlayStoreVersion"
             applicationId = "io.github.raghavsatyadev.tvfreedom.debug"
             resValue("string", "app_name", "TVFreedom [D]")
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
         }
     }
 
@@ -64,6 +73,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
         resValues = true
     }
     sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("generated/tvfreedomAssets").get().asFile.path)
@@ -77,7 +87,8 @@ androidComponents {
     beforeVariants { variant ->
         if (
             (variant.flavorName == "Dev" && variant.buildType != "debug") ||
-                (variant.flavorName == "Prod" && variant.buildType == "debug")
+                (variant.flavorName == "Prod" && variant.buildType == "debug") ||
+                (variant.flavorName == "Git" && variant.buildType == "debug")
         ) {
             variant.enable = false
         }

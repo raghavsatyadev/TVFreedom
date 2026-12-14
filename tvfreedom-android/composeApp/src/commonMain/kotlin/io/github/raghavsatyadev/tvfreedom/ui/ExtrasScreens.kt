@@ -13,6 +13,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +39,9 @@ data class UpdatesUi(
     val releases: List<ReleaseInfo> = emptyList(),
     val latestNew: ReleaseInfo? = null,
     val checking: Boolean = false,
+    /** 0..1 while an update downloads and installs; null otherwise. */
+    val installing: Float? = null,
+    val installNote: String = "",
 )
 
 // Shell, Who Has Access, Update Check, and Changelog ViewModel actions.
@@ -100,13 +104,14 @@ fun TvFreedomViewModel.answerDebugPrompt(allow: Boolean, alwaysAllow: Boolean) =
 }
 
 fun TvFreedomViewModel.checkUpdates(force: Boolean = false) {
-    if (!force && !settings.checkUpdates) return
+    // Without self-update (Google Play) nothing checks by itself; the changelog still loads its notes.
+    if (!force && (!platform.selfUpdate || !settings.checkUpdates)) return
     if (state.updates.checking) return
     update { copy(updates = updates.copy(checking = true)) }
     viewModelScope.launch {
         try {
             val list = withContext(Dispatchers.IO) { UpdateCheck.fetch(platform.net, platform.appVersionName, force) }
-            val newest = list.firstOrNull { it.isNewer }
+            val newest = if (platform.selfUpdate) list.firstOrNull { it.isNewer } else null
             update { copy(updates = updates.copy(releases = list, latestNew = newest)) }
         } catch (_: Throwable) {
             // Offline or GitHub rate-limited: stay quiet unless user explicitly opened Changelog.
@@ -119,6 +124,29 @@ fun TvFreedomViewModel.checkUpdates(force: Boolean = false) {
 fun TvFreedomViewModel.openChangelog() {
     update { copy(screen = Screen.CHANGELOG, notice = "") }
     checkUpdates(force = true)
+}
+
+fun TvFreedomViewModel.installUpdate(release: ReleaseInfo) {
+    if (!platform.selfUpdate || state.updates.installing != null) return
+    update { copy(updates = updates.copy(installing = 0f, installNote = "")) }
+    viewModelScope.launch {
+        var note = ""
+        try {
+            val result = platform.installUpdate(release.apkUrl) { done ->
+                // Called off the main thread while downloading.
+                viewModelScope.launch {
+                    update { if (updates.installing == null) this else copy(updates = updates.copy(installing = done)) }
+                }
+            }
+            note = when (result) {
+                UpdateInstall.Installed -> ""
+                UpdateInstall.NeedsPermission -> "Allow TVFreedom to install apps, then tap Update again."
+                is UpdateInstall.Failed -> "Update failed: ${result.why}"
+            }
+        } finally {
+            update { copy(updates = updates.copy(installing = null, installNote = note)) }
+        }
+    }
 }
 
 fun TvFreedomViewModel.githubIssueUrl(deviceReport: Boolean): String =
@@ -138,6 +166,8 @@ fun ChangelogScreen(vm: TvFreedomViewModel) {
         },
         onRefresh = { vm.checkUpdates(force = true) },
         onOpenUrl = openUrl,
+        selfUpdate = vm.platform.selfUpdate,
+        onInstall = vm::installUpdate,
     )
 }
 
@@ -149,6 +179,8 @@ fun ChangelogContent(
     onBack: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
+    selfUpdate: Boolean = false,
+    onInstall: (ReleaseInfo) -> Unit = {},
 ) {
     val u = state.updates
     Page(
@@ -160,7 +192,7 @@ fun ChangelogContent(
             IconButton(onClick = onRefresh, enabled = !u.checking) { Icon(Icons.Refresh, "Check now") }
         },
     ) {
-        u.latestNew?.let { newer ->
+        u.latestNew?.takeIf { selfUpdate }?.let { newer ->
             item(key = "update:banner") {
                 Card(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -169,9 +201,20 @@ fun ChangelogContent(
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Update available: ${newer.tag}", style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("Published ${newer.publishedAt}. Download the signed APK from GitHub Releases.",
+                        Text("Published ${newer.publishedAt}. Signed APK from GitHub Releases.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        SecondAction("Open GitHub release", Icons.Update) { onOpenUrl(newer.htmlUrl) }
+                        val installing = u.installing
+                        if (installing != null) {
+                            LinearProgressIndicator(progress = { installing }, modifier = Modifier.fillMaxWidth())
+                        } else if (newer.apkUrl.isNotEmpty()) {
+                            SecondAction("Update now", Icons.Update) { onInstall(newer) }
+                        } else {
+                            SecondAction("Open GitHub release", Icons.Update) { onOpenUrl(newer.htmlUrl) }
+                        }
+                        if (u.installNote.isNotEmpty()) {
+                            Text(u.installNote, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
                     }
                 }
             }
@@ -184,8 +227,10 @@ fun ChangelogContent(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Could not load release notes.", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { onOpenUrl(UpdateCheck.RELEASES_URL) }, shapes = ButtonDefaults.shapes()) {
-                            Text("View releases on GitHub")
+                        if (selfUpdate) {
+                            TextButton(onClick = { onOpenUrl(UpdateCheck.RELEASES_URL) }, shapes = ButtonDefaults.shapes()) {
+                                Text("View releases on GitHub")
+                            }
                         }
                     }
                 }
@@ -223,6 +268,7 @@ fun ChangelogPreview() {
         ChangelogContent(
             state = UiState(updates = UpdatesUi(releases = releases, latestNew = releases.first())),
             appVersion = "0.5.1",
+            selfUpdate = true,
         )
     }
 }

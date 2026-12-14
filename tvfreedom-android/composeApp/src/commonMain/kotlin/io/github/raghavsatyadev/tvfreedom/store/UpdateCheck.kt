@@ -15,6 +15,8 @@ data class ReleaseInfo(
     val htmlUrl: String,
     val publishedAt: String,
     val isNewer: Boolean,
+    /** The phone app's APK among the release files; empty when the release has none. */
+    val apkUrl: String = "",
 )
 
 /** Checks GitHub Releases for TVFreedom updates (30-min cache) and builds pre-filled GitHub issue links. */
@@ -41,12 +43,21 @@ object UpdateCheck {
             val notes = (o["body"] as? JsonPrimitive)?.content.orEmpty().trim()
             val url = (o["html_url"] as? JsonPrimitive)?.content.orEmpty().ifEmpty { RELEASES_URL }
             val date = (o["published_at"] as? JsonPrimitive)?.content.orEmpty().take(10)
-            ReleaseInfo(tag, name, notes, url, date, isNewer = isNewerVersion(tag, currentVersion))
+            ReleaseInfo(tag, name, notes, url, date, isNewerVersion(tag, currentVersion), phoneApkUrl(o))
         }
         cached = parsed
         lastFetchMs = now
         return parsed
     }
+
+    /** "TVFreedom-<version>.apk" as release.yml names it; TVFreedomHome.apk (the TV launcher) is not it. */
+    private fun phoneApkUrl(release: JsonObject): String =
+        (release["assets"] as? JsonArray).orEmpty().firstNotNullOfOrNull { el ->
+            val asset = el as? JsonObject ?: return@firstNotNullOfOrNull null
+            val file = (asset["name"] as? JsonPrimitive)?.content.orEmpty()
+            (asset["browser_download_url"] as? JsonPrimitive)?.content
+                ?.takeIf { file.startsWith("TVFreedom-") && file.endsWith(".apk") }
+        }.orEmpty()
 
     /** Compare semantic version strings like "v0.6.0" vs "0.5.1". */
     fun isNewerVersion(candidateTag: String, current: String): Boolean {
