@@ -1,6 +1,6 @@
 plugins {
-    alias(libs.plugins.android.test)
-    alias(libs.plugins.baselineprofile)
+    alias(appkit.plugins.android.test)
+    alias(appkit.plugins.baselineprofile)
 }
 
 android {
@@ -41,10 +41,9 @@ baselineProfile {
 }
 
 dependencies {
-    implementation(libs.androidx.test.ext)
-    implementation(libs.androidx.test.runner)
-    implementation(libs.androidx.uiautomator)
-    implementation(libs.androidx.benchmark.macro.junit4)
+    implementation(appkit.androidx.junit)
+    implementation(appkit.androidx.runner)
+    implementation(appkit.bundles.benchmark)
 }
 
 // The app's applicationId differs per flavor (Dev adds ".debug"); hand the tested one to the

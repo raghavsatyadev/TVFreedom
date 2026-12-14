@@ -1,99 +1,25 @@
-[versions]
-# Plugin set shared with SCUS (SimpleCricketUmpireScorer), proven together on this machine.
-agp = "9.6.0-alpha09"
-kotlin = "2.5.0"
-hotswan = "2.4.1"
-compose-multiplatform = "1.13.0"
-compose-material3-mp = "1.13.0"
-lifecycle-mp = "2.11.0"
-navigation3-mp = "1.2.0"
-navigationevent = "1.2.0"
-constraintlayout-mp = "0.8.3"
+# App-specific catalog. Shared libraries, plugins, bundles and versions come from the AppKit
+# catalog (`appkit.*`, com.github.raghavsatyadev.AppKit:catalog, see settings.gradle.kts).
 
+[versions]
 compileSdk = "37"
 minSdk = "26"
 versionCode = "12"
 versionName = "0.5.3"
 
-activity-compose = "1.14.0-alpha03"
-compose-ui = "1.14.0-alpha02"
-material3 = "1.6.0-alpha02"
-lifecycle = "2.12.0-alpha07"
-navigation3 = "1.3.0-alpha06"
-coroutines = "1.11.0"
-serialization = "1.13.0"
-ktor = "3.6.2"
 okio = "3.18.2"
-datetime = "0.8.0"
 libadb = "3.1.1"
 conscrypt = "2.10.0"
 bouncycastle = "1.87"
 mlkit-genai = "1.0.0"
 anthropic = "3.19.0"
-junit = "4.13.2"
-androidx-test-ext = "1.4.0-alpha04"
-androidx-test-runner = "1.8.0-alpha04"
-baselineprofile = "1.6.0-alpha03"
-benchmark-macro = "1.6.0-alpha03"
-profileinstaller = "1.4.1"
-coreSplashscreen = "1.2.0"
-uiautomator = "2.4.1"
 
 [libraries]
-# Multiplatform (composeApp commonMain)
-compose-runtime-mp = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
-compose-ui-mp = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }
-compose-foundation-mp = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-multiplatform" }
-compose-material3-mp = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-mp" }
-compose-ui-tooling-preview-mp = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-multiplatform" }
-compose-components-resources-mp = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-multiplatform" }
-constraintlayout-compose-mp = { module = "tech.annexflow.compose:constraintlayout-compose-multiplatform", version.ref = "constraintlayout-mp" }
-lifecycle-viewmodel-compose-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle-mp" }
-lifecycle-runtime-compose-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle-mp" }
-lifecycle-viewmodel-navigation3-mp = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle-mp" }
-navigation3-ui-mp = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3-mp" }
-# androidx navigationevent is full KMP since 1.2.0 (same androidx.navigationevent package).
-navigationevent-compose-mp = { module = "androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
-ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
-ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
-kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 
 # Android only
-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
-compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose-ui" }
-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "compose-ui" }
-compose-animation = { module = "androidx.compose.animation:animation", version.ref = "compose-ui" }
-compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "compose-ui" }
-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 libadb = { module = "com.github.MuntashirAkon:libadb-android", version.ref = "libadb" }
 conscrypt = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 bcpkix = { module = "org.bouncycastle:bcpkix-jdk15to18", version.ref = "bouncycastle" }
 mlkit-genai-prompt = { module = "com.google.mlkit:genai-prompt", version.ref = "mlkit-genai" }
 anthropic = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
-junit = { module = "junit:junit", version.ref = "junit" }
-androidx-test-ext = { module = "androidx.test.ext:junit", version.ref = "androidx-test-ext" }
-androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
-androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark-macro" }
-androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
-androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
-androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
-
-[plugins]
-android-application = { id = "com.android.application", version.ref = "agp" }
-android-test = { id = "com.android.test", version.ref = "agp" }
-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
-kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-hotswan-compiler = { id = "com.github.skydoves.compose.hotswan.compiler", version.ref = "hotswan" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

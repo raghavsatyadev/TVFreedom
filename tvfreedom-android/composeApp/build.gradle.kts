@@ -1,11 +1,11 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.kotlin.multiplatform.library)
-    alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.kotlin.serialization)
+    alias(appkit.plugins.kotlin.multiplatform)
+    alias(appkit.plugins.kotlin.multiplatform.library)
+    alias(appkit.plugins.compose.multiplatform)
+    alias(appkit.plugins.compose.compiler)
+    alias(appkit.plugins.kotlin.serialization)
 }
 
 val repoRoot = rootProject.projectDir.parentFile
@@ -22,22 +22,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.compose.runtime.mp)
-            implementation(libs.compose.ui.mp)
-            implementation(libs.compose.foundation.mp)
-            implementation(libs.compose.material3.mp)
-            implementation(libs.compose.components.resources.mp)
-            implementation(libs.constraintlayout.compose.mp)
-            implementation(libs.compose.ui.tooling.preview.mp)
-            implementation(libs.lifecycle.viewmodel.compose.mp)
-            implementation(libs.lifecycle.runtime.compose.mp)
-            implementation(libs.lifecycle.viewmodel.navigation3.mp)
-            implementation(libs.navigation3.ui.mp)
-            implementation(libs.navigationevent.compose.mp)
-            implementation(libs.coroutines.core)
-            implementation(libs.serialization.json)
+            implementation(appkit.bundles.compose.mp)
+            implementation(appkit.compose.constraint.mp)
+            implementation(appkit.bundles.lifecycle.mp)
+            implementation(appkit.navigation3.ui.mp)
+            implementation(appkit.navigationevent.compose)
+            implementation(appkit.kotlinx.coroutines.core)
+            implementation(appkit.kotlinx.serialization.json)
             implementation(libs.okio)
-            implementation(libs.kotlinx.datetime)
+            implementation(appkit.kotlinx.datetime)
             // Local, opt-in crash and bug reports; api so the app modules can initialize and host it.
             api(appkit.bundles.appkit.diagnostics)
             // AppKit: Dark/Light theme (circular reveal, toggle, Google Sans Flex) and shared UI.
@@ -47,31 +40,30 @@ kotlin {
             api(appkit.appkit.settings.transfer)
         }
         androidMain.dependencies {
-            implementation(libs.activity.compose)
-            implementation(libs.compose.ui)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.material3)
-            implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.lifecycle.runtime.compose)
-            implementation(libs.coroutines.android)
+            implementation(appkit.androidx.activity.compose)
+            implementation(appkit.androidx.compose.ui)
+            implementation(appkit.androidx.compose.foundation)
+            implementation(appkit.androidx.compose.material3)
+            implementation(appkit.lifecycle.viewmodel.compose)
+            implementation(appkit.lifecycle.runtime.compose)
+            implementation(appkit.kotlinx.coroutines.android)
             implementation(libs.libadb)
             implementation(libs.conscrypt)
             implementation(libs.bcpkix)
             implementation(libs.mlkit.genai.prompt)
             implementation(libs.anthropic)
-            implementation(libs.ktor.client.core)
-            implementation(libs.ktor.client.okhttp)
+            implementation(appkit.ktor.client.core)
+            implementation(appkit.ktor.client.okhttp)
             // Android runs ahead of CMP: androidx Navigation 3 alpha and Compose Animation alpha bring
             // SharedContentConfig / DeferredTransitionBehavior.SeekToTarget for predictive back.
-            implementation(libs.navigation3.ui)
-            implementation(libs.navigation3.runtime)
-            implementation(libs.lifecycle.viewmodel.navigation3)
-            implementation(libs.compose.animation)
+            implementation(appkit.bundles.navigation)
+            implementation(appkit.lifecycle.viewmodel.navigation3)
+            implementation(appkit.androidx.compose.animation)
         }
         getByName("androidHostTest").dependencies {
-            implementation(libs.junit)
+            implementation(appkit.junit)
             // PlannerTest parses JSON; commonMain's implementation deps don't reach this test set.
-            implementation(libs.serialization.json)
+            implementation(appkit.kotlinx.serialization.json)
         }
     }
 }
@@ -84,12 +76,12 @@ compose.resources {
 tasks.withType<Test>().configureEach { systemProperty("tvfreedom.repo", repoRoot.path) }
 
 // Lets Android Studio and the android CLI render the @Previews in commonMain.
-dependencies { androidRuntimeClasspath(libs.compose.ui.tooling) }
+dependencies { androidRuntimeClasspath(appkit.androidx.compose.ui.tooling) }
 
 // CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions
 // crash R8 builds (NoClassDefFoundError: ComposeUiFlags). Android configurations only, so other
 // targets keep the Compose Multiplatform versions they expect.
-val composeUi: String = libs.versions.compose.ui.get()
+val composeUi: String = appkit.versions.compose.ui.get()
 val alignedComposeGroups =
     setOf("androidx.compose.animation", "androidx.compose.foundation", "androidx.compose.runtime", "androidx.compose.ui")
 configurations.matching { it.name.startsWith("android", ignoreCase = true) }.configureEach {

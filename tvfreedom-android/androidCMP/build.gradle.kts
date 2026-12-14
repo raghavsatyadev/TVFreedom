@@ -1,11 +1,11 @@
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.hotswan.compiler)
-    alias(libs.plugins.baselineprofile)
+    alias(appkit.plugins.android.application)
+    alias(appkit.plugins.compose.multiplatform)
+    alias(appkit.plugins.compose.compiler)
+    alias(appkit.plugins.hotswan.compiler)
+    alias(appkit.plugins.baselineprofile)
 }
 
 // Release signing comes from tvfreedom-android/secret.properties (gitignored): storeFile, storePassword, keyAlias, keyPassword.
@@ -177,14 +177,14 @@ baselineProfile {
 
 dependencies {
     implementation(projects.composeApp)
-    implementation(libs.androidx.profileinstaller)
-    implementation(libs.androidx.core.splashscreen)
+    implementation(appkit.androidx.profileinstaller)
+    implementation(appkit.androidx.splashscreen)
     "baselineProfile"(project(":baselineprofile"))
-    implementation(libs.activity.compose)
-    implementation(libs.compose.ui)
-    implementation(libs.compose.foundation)
-    implementation(libs.compose.material3)
-    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(appkit.androidx.activity.compose)
+    implementation(appkit.androidx.compose.ui)
+    implementation(appkit.androidx.compose.foundation)
+    implementation(appkit.androidx.compose.material3)
+    implementation(appkit.lifecycle.viewmodel.compose)
     // GitHub self-update installer: Dev and Git only, never the Play (Prod) build.
     "DevImplementation"(appkit.appkit.updater.android.installer)
     "GitImplementation"(appkit.appkit.updater.android.installer)
@@ -192,7 +192,7 @@ dependencies {
 
 // CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions
 // crash R8 builds (NoClassDefFoundError: ComposeUiFlags), so keep every androidx Compose core group on one.
-val composeUi: String = libs.versions.compose.ui.get()
+val composeUi: String = appkit.versions.compose.ui.get()
 val alignedComposeGroups =
     setOf("androidx.compose.animation", "androidx.compose.foundation", "androidx.compose.runtime", "androidx.compose.ui")
 configurations.configureEach {
