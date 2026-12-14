@@ -1,4 +1,4 @@
-﻿package io.github.raghavsatyadev.tvfreedom.baselineprofile
+package io.github.raghavsatyadev.tvfreedom.baselineprofile
 
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
@@ -25,8 +25,8 @@ class BaselineProfileGenerator {
         rule.collect(
             packageName = targetPackageName(),
             includeInStartupProfile = true,
-            maxIterations = 5,
-            stableIterations = 3,
+            maxIterations = 1,
+            stableIterations = 1,
         ) {
             pressHome()
             startActivityAndWait()
@@ -40,8 +40,8 @@ class BaselineProfileGenerator {
         rule.collect(
             packageName = targetPackageName(),
             includeInStartupProfile = false,
-            maxIterations = 5,
-            stableIterations = 3,
+            maxIterations = 1,
+            stableIterations = 1,
         ) {
             pressHome()
             startActivityAndWait()
