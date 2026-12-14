@@ -17,6 +17,7 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsHost
 import io.github.raghavsatyadev.tvfreedom.TvFreedomApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     Surface(Modifier.fillMaxSize()) {
                         TvFreedomNav(vm)
                     }
+                    DiagnosticsHost()
                 }
             }
         }

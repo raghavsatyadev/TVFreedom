@@ -37,6 +37,9 @@ kotlin {
             implementation(libs.serialization.json)
             implementation(libs.okio)
             implementation(libs.kotlinx.datetime)
+            // Local, opt-in crash and bug reports; api so the app modules can initialize and host it.
+            api(libs.diagnostics.core)
+            api(libs.diagnostics.ui)
         }
         androidMain.dependencies {
             implementation(libs.activity.compose)

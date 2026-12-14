@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 
 /** First run: the TV settings by brand and the phone permission if it is still missing. The AI is optional and lives in Settings. */
@@ -213,6 +215,9 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Pre-fills a GitHub issue with your TV model (no personal info)") },
             ) { Text("Report a problem") }
+        }
+        if (DiagnosticsManager.currentConfig() != null) {
+            item(key = "diagnostics") { DiagnosticsSettingsSection() }
         }
     }
 }

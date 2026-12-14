@@ -13,7 +13,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        maven("https://jitpack.io") // libadb-android and its spake2 dependency
+        mavenLocal { content { includeGroup("com.github.raghavsatyadev.LocalDiagnostics") } }
+        maven("https://jitpack.io") // libadb-android, its spake2 dependency, LocalDiagnostics
     }
 }
 
