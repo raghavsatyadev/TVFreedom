@@ -9,6 +9,7 @@ import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.tv.TvLink
 import kotlinx.coroutines.flow.StateFlow
 import okio.Path
+import io.github.raghavsatyadev.appkit.updater.AppUpdates
 
 /** What a long job shows in the notification while TVFreedom is in the background. */
 data class Progress(val title: String, val text: String, val done: Int = 0, val total: Int = 0, val attention: Boolean = false)
@@ -22,13 +23,6 @@ const val AI_READY = "ready"
 
 enum class TermuxStep { INSTALL_TERMUX, PERMISSION, OPEN_TERMUX, ALLOW_APPS, INSTALL_CLAUDE, LOGIN, READY }
 
-/** How installing an app update went. */
-sealed interface UpdateInstall {
-    data object Installed : UpdateInstall
-    /** Android's "Install unknown apps" was opened; the user turns it on and taps update again. */
-    data object NeedsPermission : UpdateInstall
-    data class Failed(val why: String) : UpdateInstall
-}
 
 /** Everything the shared app needs from the platform it runs on. */
 interface AppPlatform {
@@ -72,6 +66,9 @@ interface AppPlatform {
     /** True in builds that may install APKs (GitRelease, DevDebug); never in the Google Play build. */
     val selfUpdate: Boolean
 
-    /** Download and install the update at [apkUrl]; [progress] gets 0..1. Does nothing without [selfUpdate]. */
-    suspend fun installUpdate(apkUrl: String, progress: (Float) -> Unit): UpdateInstall
+    /**
+     * AppKit's GitHub self-updater (GitRelease, DevDebug); a no-op in the Google Play build. Its
+     * dialog at the app root shows the newer version, downloads it and hands it to the installer.
+     */
+    val updates: AppUpdates
 }

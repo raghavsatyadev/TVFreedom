@@ -20,7 +20,6 @@ import io.github.raghavsatyadev.tvfreedom.store.LauncherDownload
 import io.github.raghavsatyadev.tvfreedom.store.Net
 import io.github.raghavsatyadev.tvfreedom.store.PhoneLocation
 import io.github.raghavsatyadev.tvfreedom.store.Prefs
-import io.github.raghavsatyadev.tvfreedom.store.SelfUpdater
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.store.httpBytes
@@ -29,7 +28,7 @@ import io.github.raghavsatyadev.tvfreedom.ui.AppPlatform
 import io.github.raghavsatyadev.tvfreedom.ui.Place
 import io.github.raghavsatyadev.tvfreedom.ui.Progress
 import io.github.raghavsatyadev.tvfreedom.ui.TermuxStep
-import io.github.raghavsatyadev.tvfreedom.ui.UpdateInstall
+import io.github.raghavsatyadev.appkit.updater.AppUpdates
 import kotlinx.coroutines.flow.StateFlow
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
@@ -41,7 +40,9 @@ class AndroidPlatform(
     private val ctx: Context,
     override val open: StateFlow<Int>,
     override val selfUpdate: Boolean,
+    updates: () -> AppUpdates,
 ) : AppPlatform {
+    override val updates: AppUpdates by lazy(updates)
     override val storage = Storage(FileSystem.SYSTEM, ctx.filesDir.toOkioPath(), ctx.cacheDir.toOkioPath(),
         AndroidAssets(ctx), SharedPrefs(ctx.getSharedPreferences("tvfreedom", Context.MODE_PRIVATE)))
     override val brand = Brand(FileSystem.SYSTEM, ctx.filesDir.toOkioPath(), AndroidImages, storage.settings)
@@ -84,10 +85,6 @@ class AndroidPlatform(
 
     override fun verifyApkSignature(apkBytes: ByteArray, expectedPkg: String, allowedSha256: Set<String>): ApkSigCheck =
         ApkInspector.verifyApkSignature(ctx, apkBytes, expectedPkg, allowedSha256)
-
-    override suspend fun installUpdate(apkUrl: String, progress: (Float) -> Unit): UpdateInstall =
-        if (selfUpdate) SelfUpdater(ctx).install(apkUrl, progress)
-        else UpdateInstall.Failed("This build gets updates from its app store")
 
     override val appVersionName: String
         get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty() }.getOrDefault("0.5.1")

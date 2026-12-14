@@ -9,7 +9,6 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,7 +16,9 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsHost
+import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsHost
+import io.github.raghavsatyadev.appkit.theme.ThemeRevealHost
+import io.github.raghavsatyadev.appkit.updater.ui.UpdateDialog
 import io.github.raghavsatyadev.tvfreedom.TvFreedomApp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -52,18 +53,19 @@ class MainActivity : ComponentActivity() {
                 if (s.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
-            val dark = vm.themeMode.isDark(isSystemInDarkTheme())
+            val dark = vm.themeMode.isDark
             // status and nav bar icons follow the app's colours, not the phone's
             LaunchedEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            ThemeRevealHost(themeKey = dark) {
+            ThemeRevealHost(themeKey = vm.themeMode) {
                 TvFreedomTheme(darkTheme = dark) {
                     Surface(Modifier.fillMaxSize()) {
                         TvFreedomNav(vm)
                     }
                     DiagnosticsHost()
+                    UpdateDialog((application as TvFreedomApp).platform.updates)
                 }
             }
         }

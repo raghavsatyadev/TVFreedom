@@ -1,5 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.store
 
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+
 /** Which AI plans, the optional Claude key, and the last TV. Private app storage, no backup. */
 class Settings(private val prefs: Prefs) {
     enum class Ai(val label: String, val hint: String) {
@@ -58,13 +60,13 @@ class Settings(private val prefs: Prefs) {
         get() = prefs.string("custom_list_url", "")
         set(v) = prefs.putString("custom_list_url", v.trim())
 
-    /** Light, dark or the phone's setting. Dark by default: the app's look before the choice existed. */
-    var themeMode: ThemeMode
-        get() = runCatching { ThemeMode.valueOf(prefs.string("theme_mode", ThemeMode.DARK.name)) }
-            .getOrDefault(ThemeMode.DARK)
-        set(v) = prefs.putString("theme_mode", v.name)
-
-    enum class ThemeMode(val label: String) { SYSTEM("Follow phone"), LIGHT("Light"), DARK("Dark") }
+    /**
+     * Light or dark, never the phone's setting. Dark by default: the app's look before the choice
+     * existed. A stored legacy "SYSTEM" value reads back as dark.
+     */
+    var themeMode: AppThemeMode
+        get() = AppThemeMode.fromStorage(prefs.string("theme_mode", ""), default = AppThemeMode.DARK)
+        set(v) = prefs.putString("theme_mode", v.toStorage())
 
     var remoteHaptics: Boolean
         get() = prefs.bool("remote_haptics", true)

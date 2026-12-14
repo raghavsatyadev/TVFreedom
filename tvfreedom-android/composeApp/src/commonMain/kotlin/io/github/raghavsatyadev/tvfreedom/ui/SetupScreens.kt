@@ -30,9 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import io.github.raghavsatyadev.diagnostics.DiagnosticsManager
-import io.github.raghavsatyadev.diagnostics.ui.DiagnosticsSettingsSection
+import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.tvfreedom.store.Settings
+import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
 
 /** First run: the TV settings by brand and the phone permission if it is still missing. The AI is optional and lives in Settings. */
 @Composable
@@ -150,7 +151,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
     val ignored = vm.state.ignoredApps.sorted()
     Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
         item(key = "theme:label") { GroupLabel("Theme") }
-        item(key = "theme:picker") { ThemePicker(vm.themeMode, vm::pickThemeMode) }
+        item(key = "theme:switch") { ExpressiveThemeSwitchRow(vm.themeMode, vm::pickThemeMode) }
         aiSettings(vm)
         item(key = "lists:label") { GroupLabel("Debloat lists") }
         item(key = "lists:custom") { CustomListCard(vm) }

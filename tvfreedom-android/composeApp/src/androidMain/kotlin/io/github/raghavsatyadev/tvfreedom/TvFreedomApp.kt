@@ -3,9 +3,12 @@ package io.github.raghavsatyadev.tvfreedom
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import io.github.raghavsatyadev.diagnostics.AndroidDiagnosticsPlatform
-import io.github.raghavsatyadev.diagnostics.DiagnosticsConfig
-import io.github.raghavsatyadev.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.appkit.diagnostics.AndroidDiagnosticsPlatform
+import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsConfig
+import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
+import io.github.raghavsatyadev.appkit.settings.AgentSettingsDrop
+import io.github.raghavsatyadev.appkit.updater.AppUpdates
+import io.github.raghavsatyadev.appkit.updater.NoOpAppUpdates
 import io.github.raghavsatyadev.tvfreedom.store.SettingsTransfer
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +17,14 @@ import kotlinx.coroutines.flow.StateFlow
 open class TvFreedomApp : Application() {
     /** True in builds that may install APKs; the app module's flavor decides. */
     protected open val selfUpdate: Boolean get() = false
+
+    /** GitHub self-updater; the app module's Dev and Git flavors supply AppKit's installer. */
+    protected open fun createUpdates(): AppUpdates = NoOpAppUpdates(platform.appVersionName)
+
+    /** The resumed activity, which AppKit's updater starts the installer from. */
+    @Volatile
+    var currentActivity: Activity? = null
+        private set
 
     /** False in the profile and benchmark builds, whose UI journeys the consent dialog would block. */
     protected open val askDiagnostics: Boolean get() = true
@@ -28,7 +39,7 @@ open class TvFreedomApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        platform = AndroidPlatform(this, open, selfUpdate)
+        platform = AndroidPlatform(this, open, selfUpdate) { createUpdates() }
         DiagnosticsManager.initialize(
             DiagnosticsConfig("TVFreedom", platform.appVersionName, "raghavsatyadev/TVFreedom"),
             AndroidDiagnosticsPlatform(this),
@@ -42,8 +53,8 @@ open class TvFreedomApp : Application() {
             override fun onActivityStarted(a: Activity) { started.value++ }
             override fun onActivityStopped(a: Activity) { started.value-- }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
-            override fun onActivityResumed(a: Activity) {}
-            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityResumed(a: Activity) { currentActivity = a }
+            override fun onActivityPaused(a: Activity) { if (currentActivity === a) currentActivity = null }
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
         })

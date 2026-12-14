@@ -11,6 +11,7 @@ plugins {
 val repoRoot = rootProject.projectDir.parentFile
 
 kotlin {
+    compilerOptions { optIn.add("androidx.compose.material3.ExperimentalMaterial3Api") }
     android {
         namespace = "io.github.raghavsatyadev.tvfreedom.shared"
         compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 2 } }
@@ -38,8 +39,12 @@ kotlin {
             implementation(libs.okio)
             implementation(libs.kotlinx.datetime)
             // Local, opt-in crash and bug reports; api so the app modules can initialize and host it.
-            api(libs.diagnostics.core)
-            api(libs.diagnostics.ui)
+            api(appkit.bundles.appkit.diagnostics)
+            // AppKit: Dark/Light theme (circular reveal, toggle, Google Sans Flex) and shared UI.
+            api(appkit.bundles.appkit.theme)
+            api(appkit.bundles.appkit.ui)
+            api(appkit.bundles.appkit.updater.play.clean)
+            api(appkit.appkit.settings.transfer)
         }
         androidMain.dependencies {
             implementation(libs.activity.compose)

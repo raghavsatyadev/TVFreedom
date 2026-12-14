@@ -1,5 +1,4 @@
 [versions]
-localdiagnostics = "0.1.1"
 # Plugin set shared with SCUS (SimpleCricketUmpireScorer), proven together on this machine.
 agp = "9.6.0-alpha09"
 kotlin = "2.5.0"
@@ -41,8 +40,6 @@ coreSplashscreen = "1.2.0"
 uiautomator = "2.4.1"
 
 [libraries]
-diagnostics-core = { module = "com.github.raghavsatyadev.LocalDiagnostics:diagnostics-core", version.ref = "localdiagnostics" }
-diagnostics-ui = { module = "com.github.raghavsatyadev.LocalDiagnostics:diagnostics-ui", version.ref = "localdiagnostics" }
 # Multiplatform (composeApp commonMain)
 compose-runtime-mp = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-multiplatform" }
 compose-ui-mp = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-multiplatform" }

@@ -13,7 +13,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,9 +38,6 @@ data class UpdatesUi(
     val releases: List<ReleaseInfo> = emptyList(),
     val latestNew: ReleaseInfo? = null,
     val checking: Boolean = false,
-    /** 0..1 while an update downloads and installs; null otherwise. */
-    val installing: Float? = null,
-    val installNote: String = "",
 )
 
 // Shell, Who Has Access, Update Check, and Changelog ViewModel actions.
@@ -126,27 +122,14 @@ fun TvFreedomViewModel.openChangelog() {
     checkUpdates(force = true)
 }
 
+/**
+ * Hands the update to AppKit's updater: a manual check finds the newest release and its dialog at
+ * the app root downloads it and opens the installer (asking for "Install unknown apps" first).
+ */
+@Suppress("UNUSED_PARAMETER")
 fun TvFreedomViewModel.installUpdate(release: ReleaseInfo) {
-    if (!platform.selfUpdate || state.updates.installing != null) return
-    update { copy(updates = updates.copy(installing = 0f, installNote = "")) }
-    viewModelScope.launch {
-        var note = ""
-        try {
-            val result = platform.installUpdate(release.apkUrl) { done ->
-                // Called off the main thread while downloading.
-                viewModelScope.launch {
-                    update { if (updates.installing == null) this else copy(updates = updates.copy(installing = done)) }
-                }
-            }
-            note = when (result) {
-                UpdateInstall.Installed -> ""
-                UpdateInstall.NeedsPermission -> "Allow TVFreedom to install apps, then tap Update again."
-                is UpdateInstall.Failed -> "Update failed: ${result.why}"
-            }
-        } finally {
-            update { copy(updates = updates.copy(installing = null, installNote = note)) }
-        }
-    }
+    if (!platform.selfUpdate) return
+    platform.updates.check(manual = true)
 }
 
 fun TvFreedomViewModel.githubIssueUrl(deviceReport: Boolean): String =
@@ -203,17 +186,10 @@ fun ChangelogContent(
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text("Published ${newer.publishedAt}. Signed APK from GitHub Releases.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        val installing = u.installing
-                        if (installing != null) {
-                            LinearProgressIndicator(progress = { installing }, modifier = Modifier.fillMaxWidth())
-                        } else if (newer.apkUrl.isNotEmpty()) {
+                        if (newer.apkUrl.isNotEmpty()) {
                             SecondAction("Update now", Icons.Update) { onInstall(newer) }
                         } else {
                             SecondAction("Open GitHub release", Icons.Update) { onOpenUrl(newer.htmlUrl) }
-                        }
-                        if (u.installNote.isNotEmpty()) {
-                            Text(u.installNote, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }

@@ -185,6 +185,9 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.lifecycle.viewmodel.compose)
+    // GitHub self-update installer: Dev and Git only, never the Play (Prod) build.
+    "DevImplementation"(appkit.appkit.updater.android.installer)
+    "GitImplementation"(appkit.appkit.updater.android.installer)
 }
 
 // CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions

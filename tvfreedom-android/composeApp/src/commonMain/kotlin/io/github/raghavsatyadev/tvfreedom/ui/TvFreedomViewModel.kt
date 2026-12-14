@@ -31,6 +31,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 
 class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     internal val storage = platform.storage
@@ -52,11 +53,11 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     /** The Connect screen's address box. Kept here, so a failed connect or a list redraw keeps what was typed. */
     var typedAddress by mutableStateOf(settings.lastAddress)
 
-    /** Light, dark or follow phone; the app root redraws in the new colours when it changes. */
+    /** Light or dark; the app root redraws in the new colours when it changes. */
     var themeMode by mutableStateOf(settings.themeMode)
         private set
 
-    fun pickThemeMode(mode: Settings.ThemeMode) {
+    fun pickThemeMode(mode: AppThemeMode) {
         settings.themeMode = mode
         themeMode = mode
     }

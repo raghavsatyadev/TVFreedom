@@ -6,52 +6,25 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import io.github.raghavsatyadev.tvfreedom.resources.Res
-import io.github.raghavsatyadev.tvfreedom.resources.gflex_variable
-import org.jetbrains.compose.resources.Font
+import io.github.raghavsatyadev.appkit.theme.ui.flexFontFamily
+import io.github.raghavsatyadev.appkit.theme.ui.flexGrade
 
 private const val TabularNumerals = "tnum"
 private const val ExpressiveRond = 55f
 private const val BodyRond = 20f
 
-@OptIn(ExperimentalTextApi::class)
+/** AppKit's bundled Google Sans Flex at fixed axes; dark themes step the grade down against halation. */
 @Composable
 private fun tvFreedomFontFamily(
     opsz: Float,
     rond: Float,
     wdth: Float = 100f,
     isDark: Boolean = true,
-): FontFamily {
-    val grade = if (isDark) -25 else 0
-    val weights = listOf(
-        FontWeight.Light,
-        FontWeight.Normal,
-        FontWeight.Medium,
-        FontWeight.SemiBold,
-        FontWeight.Bold,
-    )
-    return FontFamily(
-        weights.map { weight ->
-            Font(
-                resource = Res.font.gflex_variable,
-                weight = weight,
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(weight.weight),
-                    FontVariation.width(wdth),
-                    FontVariation.grade(grade),
-                    FontVariation.Setting("opsz", opsz),
-                    FontVariation.Setting("ROND", rond),
-                )
-            )
-        }
-    )
-}
+): FontFamily = flexFontFamily(opsz = opsz, wdth = wdth, rond = rond, grad = flexGrade(isDark))
 
 @Composable
 internal fun tvFreedomTypography(isDark: Boolean): Typography {

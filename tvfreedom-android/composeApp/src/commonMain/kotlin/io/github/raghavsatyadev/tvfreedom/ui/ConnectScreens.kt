@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import kotlinx.coroutines.delay
+import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 
 /**
  * Multi-TV home: saved TVs on top with auto-reconnect, live Wi-Fi discovery refreshing every 10 s,
@@ -60,7 +61,7 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
     }
 
     Page("Your TVs", s, actions = {
-        ThemeToggleButton(vm.themeMode, vm::pickThemeMode)
+        ExpressiveThemeToggleButton(vm.themeMode, vm::pickThemeMode)
         IconButton(onClick = vm::discover, enabled = !s.busy) { Icon(Icons.Refresh, "Rescan") }
         IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
     }) {
