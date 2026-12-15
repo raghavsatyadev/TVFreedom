@@ -61,6 +61,19 @@ object Looks {
     /** All lightweight A2UI v1.0 home screen templates (core + cleanyour.tv-inspired addons). */
     val ALL: List<Design> = A2uiTemplates.ALL.map(::fromTemplate)
 
+    /** Maps an onboarding launcher style preference to its matching flagship template. */
+    fun forPreferredStyle(style: String): Design = when (style) {
+        "tvfreedom_oled" -> ALL.firstOrNull { it.a2ui.theme.trueBlack } ?: DEFAULT
+        "tvfreedom_brand" -> ALL.firstOrNull { it.badge == "Cinema" } ?: DEFAULT
+        else -> DEFAULT
+    }
+
+    /** Initial Designs category chip for an onboarding launcher style preference. */
+    fun defaultCategoryForStyle(style: String): String = when (style) {
+        "tvfreedom_oled" -> "OLED"
+        else -> "All"
+    }
+
     fun toJson(l: TvLook): String = buildJsonObject {
         l.columns?.let { put("columns", it) }
         put("true_black", l.trueBlack)

@@ -61,7 +61,13 @@ data class HomeDraft(
  */
 class HomeSetup(private val storage: Storage, private val runner: Runner, private val log: (String) -> Unit) {
 
-    suspend fun draft(tv: Tv, info: TvInfo, bundled: Long): HomeDraft {
+    suspend fun draft(
+        tv: Tv,
+        info: TvInfo,
+        bundled: Long,
+        preferredStyle: String = "tvfreedom_clean",
+        brandColor: String = "",
+    ): HomeDraft {
         runner.begin(tv, "Reading the TV")
         val home = HomeOps(tv)
         val ops = TvOps(tv, tv.address)
@@ -84,9 +90,11 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             log("Wi-Fi is owned by Setup Wizard (${Guard.SETUP_WRAITH}); keeping it enabled so Wi-Fi stays connected")
         }
         val dreamOff = (fromModel5 ?: guessDream(oldScreensaver)).filter { it.pkg in all && it.pkg !in off }
-        val config = reported ?: LauncherConfig(
-            favourites = DEFAULT_FAVOURITES.filter { it in apps },
+        val config = reported ?: defaultConfig(
+            apps = apps,
             columns = home.columns(),
+            preferredStyle = preferredStyle,
+            brandColor = brandColor,
         )
         val extra = ExtraOps(tv)
         val sdk = info.sdk.toIntOrNull() ?: home.sdk()
@@ -99,6 +107,23 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             fromLists = fromModel4 != null && fromModel5 != null, reported = reported != null,
             currentHome = ops.homeActivity(), miTvPlusBgMode = miTvPlusBg,
             wifiOwnedBySetupWraith = wifiOwnedBySetupWraith)
+    }
+
+    private fun defaultConfig(
+        apps: List<String>,
+        columns: Int,
+        preferredStyle: String,
+        brandColor: String,
+    ): LauncherConfig {
+        val base = LauncherConfig(
+            favourites = DEFAULT_FAVOURITES.filter { it in apps },
+            columns = columns,
+        )
+        return when (preferredStyle) {
+            "tvfreedom_oled" -> base.copy(trueBlack = true, background = "plain")
+            "tvfreedom_brand" -> base.copy(brandColor = brandColor, accent = brandColor, background = "glow")
+            else -> base
+        }
     }
 
     /** Every other app with a HOME screen, when this model has no tested list (core and TV settings stay). */

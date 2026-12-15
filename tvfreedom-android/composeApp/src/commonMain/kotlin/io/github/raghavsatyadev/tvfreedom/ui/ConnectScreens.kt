@@ -125,8 +125,8 @@ fun ConnectHomeContent(
         title = "TVFreedom",
         state = state,
         actions = {
-            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
             IconButton(onClick = onDiscover, enabled = !state.busy) { Icon(Icons.Refresh, "Rescan") }
+            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
             IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
         },
     ) {

@@ -43,6 +43,7 @@ fun DesignsScreen(vm: TvFreedomViewModel) {
     DesignsContent(
         state = s,
         aiReady = vm.aiWritesDesigns(),
+        preferredStyle = vm.settings.preferredLauncherStyle,
         onBack = { vm.go(Screen.TV) },
         onPick = vm::pickDesign,
         onPreview = vm::openFullPreview,
@@ -61,6 +62,7 @@ fun DesignsScreen(vm: TvFreedomViewModel) {
 fun DesignsContent(
     state: UiState,
     aiReady: Boolean,
+    preferredStyle: String = "tvfreedom_clean",
     onBack: () -> Unit,
     onPick: (Design) -> Unit,
     onPreview: (Design) -> Unit = {},
@@ -75,7 +77,7 @@ fun DesignsContent(
 ) {
     val d = state.designs
     val templates = d.choices.filterNot { it === d.ai }
-    var category by remember { mutableStateOf("All") }
+    var category by remember(preferredStyle) { mutableStateOf(Looks.defaultCategoryForStyle(preferredStyle)) }
     val categories = remember(templates) { listOf("All", "Spatial", "List", "Light", "OLED", "Cinema", "Live", "Festive") }
     val shownTemplates = remember(templates, category) {
         when (category) {

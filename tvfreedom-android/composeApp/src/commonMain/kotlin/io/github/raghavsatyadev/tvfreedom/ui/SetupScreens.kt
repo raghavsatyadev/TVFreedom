@@ -114,8 +114,23 @@ private fun UninstallSwitch(s: Settings) {
 fun SettingsScreen(vm: TvFreedomViewModel) {
     val ignored = vm.state.ignoredApps.sorted()
     Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
-        item(key = "theme:label") { GroupLabel("Theme") }
-        item(key = "theme:switch") { ExpressiveThemeSwitchRow(vm.themeMode, vm::pickThemeMode) }
+        item(key = "appearance:label") { GroupLabel("Appearance") }
+        item(key = "appearance:switch") { ExpressiveThemeSwitchRow(vm.themeMode, vm::pickThemeMode) }
+        item(key = "setup:label") { GroupLabel("Re-run Setup Guide") }
+        item(key = "help:setup") {
+            SegmentedListItem(
+                onClick = { vm.go(Screen.SETUP) },
+                shapes = seg(0, 1),
+                colors = segColors(),
+                leadingContent = { Icon(Icons.Tv, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = { Text("Goal: ${vm.onboardingGoal.label} · TV debugging & pairing") },
+            ) { Text("Re-run Setup Guide") }
+        }
+        if (DiagnosticsManager.currentConfig() != null) {
+            item(key = "diagnostics:label") { GroupLabel("Diagnostics & Logs") }
+            item(key = "diagnostics") { DiagnosticsSettingsSection() }
+        }
         aiSettings(vm)
         item(key = "lists:label") { GroupLabel("Debloat lists") }
         item(key = "lists:custom") { CustomListCard(vm) }
@@ -142,7 +157,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             var autoUp by remember { mutableStateOf(vm.settings.checkUpdates) }
             SegmentedListItem(
                 onClick = { autoUp = !autoUp; vm.settings.checkUpdates = autoUp },
-                shapes = seg(0, 4),
+                shapes = seg(0, 3),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Update, null) },
                 supportingContent = { Text("Checks GitHub Releases every 30 min") },
@@ -153,36 +168,23 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             val newer = vm.state.updates.latestNew
             SegmentedListItem(
                 onClick = vm::openChangelog,
-                shapes = seg(auto, auto + 3),
+                shapes = seg(auto, auto + 2),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Info, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text(if (newer != null) "Update available: ${newer.tag}" else "Version ${vm.platform.appVersionName} · see release notes") },
             ) { Text("What's new") }
         }
-        item(key = "help:setup") {
-            SegmentedListItem(
-                onClick = { vm.go(Screen.SETUP) },
-                shapes = seg(auto + 1, auto + 3),
-                colors = segColors(),
-                leadingContent = { Icon(Icons.Tv, null) },
-                trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("Goal: ${vm.onboardingGoal.label} · TV debugging & pairing") },
-            ) { Text("Re-run Setup Guide") }
-        }
         item(key = "help:report") {
             val openUrl = rememberOpenUrl()
             SegmentedListItem(
                 onClick = { openUrl(vm.githubIssueUrl(deviceReport = false)) },
-                shapes = seg(auto + 2, auto + 3),
+                shapes = seg(auto + 1, auto + 2),
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Bug, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Pre-fills a GitHub issue with your TV model (no personal info)") },
             ) { Text("Report a problem") }
-        }
-        if (DiagnosticsManager.currentConfig() != null) {
-            item(key = "diagnostics") { DiagnosticsSettingsSection() }
         }
     }
 }

@@ -49,8 +49,14 @@ import io.github.raghavsatyadev.tvfreedom.tv.TvApp
 @Composable
 fun AppsScreen(vm: TvFreedomViewModel) {
     val pickApk = rememberApkPicker(vm::onApkPicked)
+    var hideCritical by rememberSaveable { mutableStateOf(vm.settings.hideCriticalSystemPackages) }
     AppsContent(
         state = vm.state,
+        hideCritical = hideCritical,
+        onToggleHideCritical = {
+            hideCritical = it
+            vm.settings.hideCriticalSystemPackages = it
+        },
         onBack = { vm.go(Screen.TV) },
         onPickApk = pickApk,
         onOpenStore = { vm.openTvStore() },
@@ -69,6 +75,8 @@ fun AppsScreen(vm: TvFreedomViewModel) {
 @Composable
 fun AppsContent(
     state: UiState,
+    hideCritical: Boolean = true,
+    onToggleHideCritical: (Boolean) -> Unit = {},
     onBack: () -> Unit = {},
     onPickApk: () -> Unit = {},
     onOpenStore: () -> Unit = {},
@@ -87,9 +95,10 @@ fun AppsContent(
     var confirmToggle by remember { mutableStateOf<TvApp?>(null) }
     var confirmUninstall by remember { mutableStateOf<TvApp?>(null) }
 
-    val filtered = remember(a.apps, a.filter, query) {
+    val filtered = remember(a.apps, a.filter, query, hideCritical) {
         val q = query.trim().lowercase()
         a.apps.filter { app ->
+            if (hideCritical && app.isProtected) return@filter false
             val matchesFilter = when (a.filter) {
                 AppFilter.ALL -> true
                 AppFilter.USER -> app.isUser
@@ -147,6 +156,12 @@ fun AppsContent(
                         label = { Text(f.label) },
                     )
                 }
+                FilterChip(
+                    selected = hideCritical,
+                    onClick = { onToggleHideCritical(!hideCritical) },
+                    label = { Text("Hide critical") },
+                    leadingIcon = { Icon(Icons.Shield, null, Modifier.size(16.dp)) },
+                )
             }
         }
         if (a.loading && a.apps.isEmpty()) {

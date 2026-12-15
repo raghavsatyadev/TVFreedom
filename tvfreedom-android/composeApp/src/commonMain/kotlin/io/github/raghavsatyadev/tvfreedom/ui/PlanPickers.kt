@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -98,13 +100,25 @@ fun ManualAppPickerDialog(
     val keep = remember { vm.storage.keep() }
     val inPlan = remember(s.plan) { s.plan?.remove?.map { it.pkg }?.toSet().orEmpty() }
     var query by remember { mutableStateOf("") }
+    var hideCritical by remember { mutableStateOf(vm.settings.hideCriticalSystemPackages) }
 
-    val candidates = remember(facts, inPlan, query) {
-        val q = query.trim().lowercase()
+    val guardReasons = remember(facts, inPlan, keep, info.ime) {
         facts.paths.keys
             .filter { it !in facts.disabled && it !in inPlan }
+            .associateWith { pkg ->
+                Guard.keepReason(pkg, facts.paths[pkg].orEmpty(), facts.home, info.ime, keep, facts.uids[pkg])
+            }
+    }
+
+    val candidates = remember(guardReasons, query, hideCritical) {
+        val q = query.trim().lowercase()
+        guardReasons.entries
+            .asSequence()
+            .filter { (_, why) -> !hideCritical || why.isEmpty() }
+            .map { it.key }
             .filter { q.isEmpty() || q in it.lowercase() || q in appName(it).lowercase() }
             .sortedBy { appName(it).lowercase() }
+            .toList()
     }
 
     AlertDialog(
@@ -121,9 +135,18 @@ fun ManualAppPickerDialog(
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                FilterChip(
+                    selected = hideCritical,
+                    onClick = {
+                        hideCritical = !hideCritical
+                        vm.settings.hideCriticalSystemPackages = hideCritical
+                    },
+                    label = { Text("Hide critical system packages") },
+                    leadingIcon = { Icon(Icons.Shield, null, Modifier.size(16.dp)) },
+                )
                 LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     itemsIndexed(candidates, key = { _, pkg -> pkg }) { i, pkg ->
-                        val guardWhy = Guard.keepReason(pkg, facts.paths[pkg].orEmpty(), facts.home, info.ime, keep, facts.uids[pkg])
+                        val guardWhy = guardReasons[pkg].orEmpty()
                         val protected = guardWhy.isNotEmpty()
                         val checked = pkg in s.extraPickedPkgs
                         val warn = Breakage.warning(pkg)

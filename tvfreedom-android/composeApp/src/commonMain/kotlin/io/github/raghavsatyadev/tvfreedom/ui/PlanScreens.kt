@@ -39,7 +39,7 @@ fun PlanScreen(vm: TvFreedomViewModel) {
     val plan = s.plan
     var confirm by remember { mutableStateOf(false) }
     var manage by rememberSaveable { mutableStateOf(false) }
-    var showKept by rememberSaveable { mutableStateOf(false) }
+    var showKept by rememberSaveable { mutableStateOf(!vm.settings.hideCriticalSystemPackages) }
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showBrandPicker by remember { mutableStateOf(false) }
     var showManualPicker by remember { mutableStateOf(false) }

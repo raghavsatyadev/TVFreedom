@@ -259,7 +259,15 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
             ai?.close()
         }
         // Phases 4 and 5 come from the launcher and screensaver on the TV, not from the package lists.
-        val draft = runCatching { homeSetup.draft(t, info, launcher().second) }
+        val draft = runCatching {
+            homeSetup.draft(
+                tv = t,
+                info = info,
+                bundled = launcher().second,
+                preferredStyle = settings.preferredLauncherStyle,
+                brandColor = brand.color,
+            )
+        }
             .onFailure { log("could not read the home screen: ${Text.why(it)}") }.getOrNull()
         val extra = runCatching { extras.draft(t, info, plan) }
             .onFailure { log("could not read the extras: ${Text.why(it)}") }.getOrNull()

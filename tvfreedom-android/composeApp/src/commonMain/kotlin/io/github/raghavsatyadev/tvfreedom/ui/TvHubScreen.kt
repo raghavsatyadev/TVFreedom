@@ -160,8 +160,8 @@ fun TvHubContent(
         subtitle = subtitle,
         onBack = onDisconnect,
         actions = {
-            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
             IconButton(onClick = onDisconnect, enabled = !state.busy) { Icon(Icons.Swap, "Switch TV") }
+            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
             IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
         },
     ) {

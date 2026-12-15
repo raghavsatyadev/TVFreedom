@@ -73,6 +73,7 @@ fun TvFreedomViewModel.openDesigns() = job("Reading the TV's apps") {
     val ordered = (favourites.filter { it in apps } + apps).distinct()
     val liveA2ui = runCatching { home.readA2ui() }.getOrNull()?.let { A2uiCodec.parse(it).getOrNull() }
     val now = config?.look()
+    val preferred = Looks.forPreferredStyle(settings.preferredLauncherStyle)
     val matched = when {
         liveA2ui != null -> (savedPresets + Looks.ALL).firstOrNull {
             A2uiCodec.toJson(it.a2ui) == A2uiCodec.toJson(liveA2ui)
@@ -85,13 +86,13 @@ fun TvFreedomViewModel.openDesigns() = job("Reading the TV's apps") {
             custom = true,
         )
         now != null -> Looks.ALL.firstOrNull { it.look.copy(columns = it.look.columns ?: now.columns) == now }
-        else -> Looks.DEFAULT
+        else -> preferred
     }
     setDesigns {
         copy(
             apps = ordered,
             columns = config?.columns ?: columns,
-            picked = matched ?: Looks.DEFAULT,
+            picked = matched ?: preferred,
         )
     }
     if (ordered.isNotEmpty() && ordered.take(12).any { it !in knownIcons }) {
