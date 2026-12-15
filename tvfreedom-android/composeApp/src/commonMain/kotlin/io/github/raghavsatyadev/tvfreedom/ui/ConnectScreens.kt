@@ -2,28 +2,21 @@
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,24 +26,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.raghavsatyadev.tvfreedom.store.SavedTv
-import io.github.raghavsatyadev.tvfreedom.store.formatAge
-import kotlinx.coroutines.delay
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
+import io.github.raghavsatyadev.tvfreedom.store.SavedTv
+import io.github.raghavsatyadev.tvfreedom.store.Settings.OnboardingGoal
+import io.github.raghavsatyadev.tvfreedom.store.formatAge
+import io.github.raghavsatyadev.tvfreedom.tv.Candidate
+import kotlinx.coroutines.delay
 
-/**
- * Multi-TV home: saved TVs on top with auto-reconnect, live Wi-Fi discovery refreshing every 10 s,
- * manual IP:port, Android 11+ wireless pairing, RSA fingerprint, and brand-specific setup steps.
- */
+/** Thin stateful shell for the disconnected TVFreedom hero home screen. */
 @Composable
 fun ConnectScreen(vm: TvFreedomViewModel) {
     val s = vm.state
     var renaming by remember { mutableStateOf<SavedTv?>(null) }
     var forgetting by remember { mutableStateOf<SavedTv?>(null) }
-    var showGuide by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (!s.searched && !s.busy) vm.discover()
@@ -60,78 +52,24 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
         }
     }
 
-    Page("Your TVs", s, actions = {
-        ExpressiveThemeToggleButton(vm.themeMode, vm::pickThemeMode)
-        IconButton(onClick = vm::discover, enabled = !s.busy) { Icon(Icons.Refresh, "Rescan") }
-        IconButton(onClick = { vm.go(Screen.SETTINGS) }) { Icon(Icons.Settings, "Settings") }
-    }) {
-        if (s.savedTvs.isNotEmpty()) {
-            item(key = "saved:label") { GroupLabel("Saved TVs") }
-            s.savedTvs.forEachIndexed { i, saved ->
-                item(key = "saved:${saved.id}") {
-                    // The TV hub grows out of this row once connected, and shrinks back into it on disconnect.
-                    val origin = ContainerOrigin(savedTvContainerKey(saved.id), ROW_CORNER)
-                    SavedTvRow(
-                        saved = saved,
-                        index = i,
-                        total = s.savedTvs.size,
-                        enabled = !s.busy,
-                        modifier = Modifier.containerSource(origin),
-                        onConnect = { vm.openFrom(Screen.TV, origin) { connectSaved(saved) } },
-                        onRename = { renaming = saved },
-                        onForget = { forgetting = saved },
-                    )
-                }
-            }
-        }
-        if (s.candidates.isNotEmpty()) {
-            item(key = "wifi:label") { GroupLabel("On this Wi-Fi") }
-            s.candidates.forEachIndexed { i, c ->
-                item(key = "cand:${c.address}") {
-                    SegmentedListItem(
-                        onClick = { if (c.pairing) vm.showPair(c.address) else vm.connect(c.address) },
-                        shapes = seg(i, s.candidates.size), colors = segColors(),
-                        enabled = !s.busy,
-                        leadingContent = { Icon(if (c.pairing) Icons.Link else Icons.Tv, null) },
-                        trailingContent = { Icon(Icons.Next, null) },
-                        supportingContent = {
-                            Text(when {
-                                c.pairing -> "Pair with a code"
-                                c.why.startsWith("mDNS") -> "Wireless debugging"
-                                else -> "Network debugging"
-                            })
-                        },
-                    ) { Text(if (c.hostname.isNotEmpty()) "${c.hostname} (${c.address})" else c.address) }
-                }
-            }
-        }
-        if (s.searched && s.candidates.isEmpty() && s.savedTvs.isEmpty() && !s.busy) item(key = "empty") { NothingFound() }
-        if (s.searched && !s.busy) item(key = "rescan") {
-            TextButton(onClick = vm::discover, shapes = ButtonDefaults.shapes()) {
-                Icon(Icons.Refresh, null, Modifier.padding(end = 8.dp))
-                Text("Rescan now")
-            }
-        }
-        item(key = "addr:label") { GroupLabel("Add by address") }
-        item(key = "addr:field") { AddressField(vm) }
-        if (s.showPair) item(key = "pair:card") { PairCard(vm) }
-        else item(key = "pair:btn") {
-            TextButton(onClick = { vm.showPair() }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
-                Icon(Icons.Link, null, Modifier.padding(end = 8.dp))
-                Text("Pair with a code (Android 11+)")
-            }
-        }
-        if (s.keyFingerprint.isNotEmpty()) item(key = "key:fp") { FingerprintCard(s.keyFingerprint) }
-        item(key = "guide:toggle") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { showGuide = !showGuide }, shapes = ButtonDefaults.shapes()) {
-                    Icon(Icons.Info, null, Modifier.padding(end = 8.dp))
-                    Text(if (showGuide) "Hide TV setup guide" else "How to turn on debugging by brand")
-                }
-                AnimatedVisibility(showGuide) { BrandSetupGuide(s.keyFingerprint) }
-            }
-        }
-    }
+    ConnectHomeContent(
+        state = s,
+        goal = vm.onboardingGoal,
+        themeMode = vm.themeMode,
+        typedAddress = vm.typedAddress,
+        onTypedAddressChange = { vm.typedAddress = it },
+        onThemeModeChange = vm::pickThemeMode,
+        onDiscover = vm::discover,
+        onSettings = { vm.go(Screen.SETTINGS) },
+        onConnectSaved = { saved, origin -> vm.openFrom(Screen.TV, origin) { connectSaved(saved) } },
+        onConnectCandidate = { c -> if (c.pairing) vm.showPair(c.address) else vm.connect(c.address) },
+        onConnectAddress = vm::connect,
+        onShowPair = vm::showPair,
+        onHidePair = vm::hidePair,
+        onPair = vm::pair,
+        onRenameClick = { renaming = it },
+        onForgetClick = { forgetting = it },
+    )
 
     renaming?.let { target ->
         RenameTvDialog(
@@ -145,6 +83,183 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
             name = target.displayName,
             onForget = { vm.forgetSavedTv(target.id); forgetting = null },
             onDismiss = { forgetting = null },
+        )
+    }
+}
+
+/**
+ * Stateless, de-convoluted Home screen when no TV is connected:
+ * - Hero card with animated Phone ↔ Wi-Fi ↔ TV diagram and ONE clear primary CTA
+ * - Compact saved/discovered TV list (only when present)
+ * - Manual IP, Android 11+ pairing code, RSA fingerprint & brand guide tucked in a secondary sheet.
+ */
+@Composable
+fun ConnectHomeContent(
+    state: UiState,
+    goal: OnboardingGoal = OnboardingGoal.SAFE_DEBLOAT,
+    themeMode: AppThemeMode = AppThemeMode.DARK,
+    typedAddress: String = "",
+    onTypedAddressChange: (String) -> Unit = {},
+    onThemeModeChange: (AppThemeMode) -> Unit = {},
+    onDiscover: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onConnectSaved: (SavedTv, ContainerOrigin) -> Unit = { _, _ -> },
+    onConnectCandidate: (Candidate) -> Unit = {},
+    onConnectAddress: (String) -> Unit = {},
+    onShowPair: (String) -> Unit = {},
+    onHidePair: () -> Unit = {},
+    onPair: (String, String) -> Unit = { _, _ -> },
+    onRenameClick: (SavedTv) -> Unit = {},
+    onForgetClick: (SavedTv) -> Unit = {},
+) {
+    var showAdvancedSheet by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.showPair) {
+        if (state.showPair) showAdvancedSheet = true
+    }
+
+    val primarySaved = state.savedTvs.firstOrNull()
+    val primaryCandidate = state.candidates.firstOrNull()
+
+    Page(
+        title = "TVFreedom",
+        state = state,
+        actions = {
+            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
+            IconButton(onClick = onDiscover, enabled = !state.busy) { Icon(Icons.Refresh, "Rescan") }
+            IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
+        },
+    ) {
+        // Hero card + ONE clear primary action
+        item(key = "hero:disconnected") {
+            Card(
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(116.dp)) {
+                        TvWirelessLinkGraphic(connected = false)
+                    }
+                    Text(
+                        text = "Connect your TV",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Goal: ${goal.label}. ${goal.heroSubtitle}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    when {
+                        primarySaved != null -> {
+                            val origin = ContainerOrigin(savedTvContainerKey(primarySaved.id), ROW_CORNER)
+                            MainAction(
+                                text = "Connect ${primarySaved.displayName}",
+                                icon = Icons.Tv,
+                                enabled = !state.busy,
+                                onClick = { onConnectSaved(primarySaved, origin) },
+                            )
+                        }
+                        primaryCandidate != null -> {
+                            val label = primaryCandidate.hostname.ifBlank { primaryCandidate.address }
+                            MainAction(
+                                text = if (primaryCandidate.pairing) "Pair $label" else "Connect $label",
+                                icon = if (primaryCandidate.pairing) Icons.Link else Icons.Tv,
+                                enabled = !state.busy,
+                                onClick = { onConnectCandidate(primaryCandidate) },
+                            )
+                        }
+                        else -> {
+                            MainAction(
+                                text = "Scan Wi-Fi for TV",
+                                icon = Icons.Search,
+                                enabled = !state.busy,
+                                onClick = onDiscover,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.savedTvs.isNotEmpty()) {
+            item(key = "saved:label") { GroupLabel("Saved TVs") }
+            state.savedTvs.forEachIndexed { i, saved ->
+                item(key = "saved:${saved.id}") {
+                    val origin = ContainerOrigin(savedTvContainerKey(saved.id), ROW_CORNER)
+                    SavedTvRow(
+                        saved = saved,
+                        index = i,
+                        total = state.savedTvs.size,
+                        enabled = !state.busy,
+                        modifier = Modifier.containerSource(origin),
+                        onConnect = { onConnectSaved(saved, origin) },
+                        onRename = { onRenameClick(saved) },
+                        onForget = { onForgetClick(saved) },
+                    )
+                }
+            }
+        }
+
+        if (state.candidates.isNotEmpty()) {
+            item(key = "wifi:label") { GroupLabel("Found on this Wi-Fi") }
+            state.candidates.forEachIndexed { i, c ->
+                item(key = "cand:${c.address}") {
+                    SegmentedListItem(
+                        onClick = { onConnectCandidate(c) },
+                        shapes = seg(i, state.candidates.size),
+                        colors = segColors(),
+                        enabled = !state.busy,
+                        leadingContent = { Icon(if (c.pairing) Icons.Link else Icons.Tv, null) },
+                        trailingContent = { Icon(Icons.Next, null) },
+                        supportingContent = {
+                            Text(when {
+                                c.pairing -> "Pair with a 6-digit code"
+                                c.why.startsWith("mDNS") -> "Wireless debugging"
+                                else -> "Network debugging"
+                            })
+                        },
+                    ) { Text(if (c.hostname.isNotEmpty()) "${c.hostname} (${c.address})" else c.address) }
+                }
+            }
+        }
+
+        // Secondary sheet trigger: Manual IP, Android 11+ pairing code, RSA fingerprint & brand guide
+        item(key = "connect:more") {
+            SegmentedListItem(
+                onClick = { showAdvancedSheet = true },
+                shapes = seg(0, 1),
+                colors = segColors(),
+                enabled = !state.busy,
+                leadingContent = { Icon(Icons.Link, null) },
+                trailingContent = { Icon(Icons.Next, null) },
+                supportingContent = { Text("Enter IP:port, pair with 6-digit code, or view brand setup steps") },
+            ) { Text("Manual IP, pairing & setup help") }
+        }
+    }
+
+    if (showAdvancedSheet) {
+        ConnectOptionsSheet(
+            state = state,
+            typedAddress = typedAddress,
+            onTypedAddressChange = onTypedAddressChange,
+            onConnectAddress = { addr ->
+                showAdvancedSheet = false
+                onConnectAddress(addr)
+            },
+            onShowPair = { onShowPair("") },
+            onHidePair = onHidePair,
+            onPair = { addr, code ->
+                showAdvancedSheet = false
+                onPair(addr, code)
+            },
+            onDismiss = {
+                showAdvancedSheet = false
+                if (state.showPair) onHidePair()
+            },
         )
     }
 }
@@ -196,122 +311,29 @@ private fun SavedTvRow(
     ) { Text(saved.displayName) }
 }
 
+@Preview(name = "Connect hero dark", showBackground = true)
 @Composable
-private fun FingerprintCard(fingerprint: String) {
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Key, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("This phone's ADB key fingerprint", style = MaterialTheme.typography.labelLarge)
-            }
-            Text(fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Match this when the TV asks \"Allow debugging?\".", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun ConnectHomeDarkPreview() {
+    TvFreedomTheme(darkTheme = true) {
+        ConnectHomeContent(
+            state = UiState(searched = true),
+            goal = OnboardingGoal.SAFE_DEBLOAT,
+            themeMode = AppThemeMode.DARK,
+        )
     }
 }
 
+@Preview(name = "Connect hero light", showBackground = true)
 @Composable
-fun RenameTvDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember(current) { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Edit, null) },
-        title = { Text("Rename TV") },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("TV name") },
-                placeholder = { Text("Living Room TV") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-            )
-        },
-        confirmButton = {
-            Button(onClick = { onSave(name) }, shapes = ButtonDefaults.shapes()) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-        },
-    )
-}
-
-@Composable
-fun ForgetTvDialog(name: String, onForget: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text("Forget $name?") },
-        text = { Text("Removes it from this phone's saved TVs. Nothing on the TV changes.") },
-        confirmButton = {
-            Button(
-                onClick = onForget,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-                shapes = ButtonDefaults.shapes(),
-            ) { Text("Forget") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-        },
-    )
-}
-
-@Composable
-private fun NothingFound() {
-    Card(shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShapeBadge(Icons.Tv, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, size = 76)
-            Text("No TVs found", style = MaterialTheme.typography.headlineSmall)
-            Text("Turn on network debugging on the TV. Keep both on the same Wi-Fi.",
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun AddressField(vm: TvFreedomViewModel) {
-    val address = vm.typedAddress
-    OutlinedTextField(address, { vm.typedAddress = it }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text("ip:port") }, placeholder = { Text("192.168.1.20:5555") },
-        shape = MaterialTheme.shapes.extraLarge,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        trailingIcon = {
-            FilledIconButton(onClick = { vm.connect(address) }, enabled = !vm.state.busy && address.isNotBlank(),
-                modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.Next, "Connect") }
-        })
-}
-
-@Composable
-private fun PairCard(vm: TvFreedomViewModel) {
-    val s = vm.state
-    var address by remember(s.pairAddress) { mutableStateOf(s.pairAddress) }
-    var code by remember { mutableStateOf("") }
-    Card(shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Pair with a code", style = MaterialTheme.typography.titleLarge)
-            Text("On the TV: Wireless debugging > Pair device with pairing code.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("ip:port the TV shows") }, shape = MaterialTheme.shapes.large,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("6-digit code") }, shape = MaterialTheme.shapes.large,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
-            MainAction("Pair and connect", Icons.Link, enabled = !s.busy && code.length == 6 && address.isNotBlank()) {
-                vm.pair(address, code)
-            }
-            TextButton(onClick = vm::hidePair, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-        }
+private fun ConnectHomeLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        ConnectHomeContent(
+            state = UiState(
+                searched = true,
+                candidates = listOf(Candidate(address = "192.168.1.108:5555", why = "mDNS", pairing = false, hostname = "MiBox-4")),
+            ),
+            goal = OnboardingGoal.CLEAN_LAUNCHER,
+            themeMode = AppThemeMode.LIGHT,
+        )
     }
 }

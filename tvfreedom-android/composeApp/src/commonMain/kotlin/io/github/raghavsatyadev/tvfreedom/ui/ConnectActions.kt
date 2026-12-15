@@ -215,7 +215,7 @@ internal suspend fun TvFreedomViewModel.finishConnect(t: Tv) {
             shell = ShellUi(),
             access = AccessUi(),
             showPair = false,
-            screen = Screen.TV,
+            screen = if (screen == Screen.SETUP) Screen.SETUP else Screen.TV,
         )
     }
     refreshTvVitalsQuietly()

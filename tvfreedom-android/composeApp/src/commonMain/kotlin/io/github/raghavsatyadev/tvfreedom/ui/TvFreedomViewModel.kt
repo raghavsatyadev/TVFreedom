@@ -57,6 +57,10 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     var themeMode by mutableStateOf(settings.themeMode)
         private set
 
+    /** Primary goal selected during onboarding; tailors the Home hero action. */
+    var onboardingGoal by mutableStateOf(settings.onboardingGoal)
+        private set
+
     fun pickThemeMode(mode: AppThemeMode) {
         settings.themeMode = mode
         themeMode = mode
@@ -132,6 +136,23 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     fun finishSetup() {
         settings.onboarded = true
         go(if (tv?.connected == true) Screen.TV else Screen.CONNECT)
+    }
+
+    fun completeOnboarding(
+        goal: Settings.OnboardingGoal,
+        autoBackup: Boolean,
+        stopUpdates: Boolean,
+        hideCritical: Boolean,
+        launcherStyle: String,
+    ) {
+        settings.onboardingGoal = goal
+        settings.autoBackupBeforeDebloat = autoBackup
+        settings.stopUpdates = stopUpdates
+        settings.hideCriticalSystemPackages = hideCritical
+        settings.preferredLauncherStyle = launcherStyle
+        settings.onboarded = true
+        onboardingGoal = goal
+        go(if (tv?.connected == true && state.info != null) Screen.TV else Screen.CONNECT)
     }
 
     private var checking: kotlinx.coroutines.Job? = null

@@ -36,6 +36,7 @@ kotlin {
             // AppKit: Dark/Light theme (circular reveal, toggle, Google Sans Flex) and shared UI.
             api(appkit.bundles.appkit.theme)
             api(appkit.bundles.appkit.ui)
+            api(appkit.appkit.onboarding)
             api(appkit.bundles.appkit.updater.play.clean)
             api(appkit.appkit.settings.transfer)
         }

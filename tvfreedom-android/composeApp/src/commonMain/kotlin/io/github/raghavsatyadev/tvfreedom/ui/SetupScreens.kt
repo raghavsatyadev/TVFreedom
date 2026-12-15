@@ -2,16 +2,12 @@
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,45 +21,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
-import io.github.raghavsatyadev.tvfreedom.store.Settings
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
-
-/** First run: the TV settings by brand and the phone permission if it is still missing. The AI is optional and lives in Settings. */
-@Composable
-fun SetupScreen(vm: TvFreedomViewModel) {
-    val firstRun = !vm.settings.onboarded
-    Page("Set up your TV", vm.state, onBack = if (firstRun) null else ({ vm.go(Screen.SETTINGS) }),
-        fab = if (firstRun) Fab("Find my TV", Icons.Search, vm::finishSetup) else Fab("Done", Icons.Done, vm::finishSetup)) {
-        item(key = "perm") { LocalNetworkPermission() }
-        item(key = "brand_label") { GroupLabel("Pick your TV brand") }
-        item(key = "brand_guide") { BrandSetupGuide(vm.state.keyFingerprint) }
-    }
-}
-
-/** Shown only while Android 17's local network permission is missing; once granted there is nothing to say. */
-@Composable
-private fun LocalNetworkPermission() {
-    var granted by remember { mutableStateOf(false) }
-    val permission = rememberPermission(Permission.LOCAL_NETWORK) { granted = it }
-    if (granted || permission.granted) return
-    Card(shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-        Column(Modifier.padding(20.dp)) {
-            Text("TVFreedom needs to reach devices on your Wi-Fi to talk to the TV.", style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer)
-            Box(Modifier.padding(top = 12.dp)) {
-                SecondAction("Allow local network access", Icons.Link) { permission.ask() }
-            }
-        }
-    }
-}
+import io.github.raghavsatyadev.tvfreedom.store.Settings
 
 /** Which AI plans the packages the guard and the lists leave open, and how user apps are removed. */
 fun LazyListScope.aiSettings(vm: TvFreedomViewModel) {
@@ -203,8 +167,8 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("Developer options and network debugging by brand") },
-            ) { Text("TV setup steps") }
+                supportingContent = { Text("Goal: ${vm.onboardingGoal.label} · TV debugging & pairing") },
+            ) { Text("Re-run Setup Guide") }
         }
         item(key = "help:report") {
             val openUrl = rememberOpenUrl()
