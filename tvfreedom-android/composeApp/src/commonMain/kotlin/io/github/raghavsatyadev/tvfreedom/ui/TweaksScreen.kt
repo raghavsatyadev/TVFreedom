@@ -50,6 +50,8 @@ import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksOps
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksState
 import io.github.raghavsatyadev.tvfreedom.tv.hostname
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Thin stateful shell for Standalone Tweaks, Screenshot, and 3rd-party Home Screen switcher. */
 @Composable
@@ -354,6 +356,8 @@ fun TweaksContent(
 
     warnDownload?.let { launcher ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { warnDownload = null },
             icon = { Icon(Icons.Download, null) },
             title = { Text("Download ${launcher.name}?") },
@@ -373,6 +377,8 @@ fun TweaksContent(
 
     tw.pendingDownload?.let { dl ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onCancelDownload,
             icon = { Icon(Icons.Shield, null) },
             title = { Text("Install ${dl.launcher.name}?") },
@@ -396,6 +402,8 @@ fun TweaksContent(
 
     confirmSwitch?.let { launcher ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmSwitch = null },
             icon = { Icon(Icons.Home, null) },
             title = { Text("Make ${launcher.name} the home screen?") },
@@ -423,6 +431,8 @@ fun TweaksContent(
 
     tw.askAccessibility?.let { launcher ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissAccessibility,
             icon = { Icon(Icons.Shield, null) },
             title = { Text("Enable ${launcher.name}'s Home button helper?") },

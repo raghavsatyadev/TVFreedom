@@ -53,6 +53,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.raghavsatyadev.tvfreedom.tv.ShellSafety
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 data class ShellEntry(val id: Long, val command: String, val output: String)
 
@@ -215,6 +217,8 @@ fun ShellContent(
 
     pendingConfirm?.let { cmd ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { pendingConfirm = null },
             icon = { Icon(Icons.Warning, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Run command that changes TV?") },

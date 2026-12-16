@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvApp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Stateful shell for App manager + APK / split / bundle sideloader + TV app store launcher. */
 @Composable
@@ -194,6 +196,8 @@ fun AppsContent(
 
     confirmToggle?.let { app ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmToggle = null },
             icon = { Icon(if (app.isDisabled) Icons.Done else Icons.Block, null) },
             title = { Text(if (app.isDisabled) "Turn on ${app.label}?" else "Turn off ${app.label}?") },
@@ -222,6 +226,8 @@ fun AppsContent(
 
     confirmUninstall?.let { app ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmUninstall = null },
             icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Uninstall ${app.label}?") },
@@ -363,6 +369,8 @@ private fun InstallInspectDialog(
         else -> "Updates the TV's copy from ${old.versionName.ifEmpty { old.versionCode }} to ${m.versionName.ifEmpty { m.versionCode }}. Its settings stay."
     }
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = { if (!busy) onDismiss() },
         icon = { Icon(Icons.Upload, null) },
         title = { Text("Install ${m.label}?") },

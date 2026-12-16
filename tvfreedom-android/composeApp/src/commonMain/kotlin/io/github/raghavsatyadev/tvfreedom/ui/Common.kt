@@ -62,6 +62,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Where each page (by title) was scrolled to when it was left, for as long as the app runs. */
 private val scrollSpots = mutableMapOf<String, Pair<Int, Int>>()
@@ -287,6 +289,8 @@ private fun LogView(lines: List<String>) {
 fun TypedConfirm(title: String, body: String, word: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Shield, null) },
         title = { Text(title) },

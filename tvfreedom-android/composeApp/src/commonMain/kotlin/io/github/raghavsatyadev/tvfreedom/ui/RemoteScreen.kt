@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
 import io.github.raghavsatyadev.tvfreedom.tv.RemoteMode
 import io.github.raghavsatyadev.tvfreedom.tv.STREAMING_CATALOG
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Thin stateful shell for the phone Remote; tears down transient `/dev/uhid` helper on exit. */
 @Composable
@@ -302,6 +304,8 @@ fun RemoteContent(
 
     if (confirmRestart) {
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmRestart = false },
             icon = { Icon(Icons.Power, null) },
             title = { Text("Restart TV?") },
@@ -337,6 +341,8 @@ private fun RemoteAppLauncherDialog(
     }
     val c = MaterialTheme.colorScheme
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Apps, null) },
         title = { Text("Open an app on TV") },
@@ -426,6 +432,8 @@ private fun ShortcutPickerDialog(
         map.entries.map { it.key to it.value }
     }
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Edit, null) },
         title = { Text("Pick up to 3 streaming buttons") },

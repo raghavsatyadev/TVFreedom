@@ -39,6 +39,8 @@ import io.github.raghavsatyadev.tvfreedom.tv.FileOps
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvFile
 import io.github.raghavsatyadev.tvfreedom.tv.TvFileKind
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Stateful shell for TV file browser and Wi-Fi transfer. */
 @Composable
@@ -206,6 +208,8 @@ fun FilesContent(
 
     confirmDelete?.let { file ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmDelete = null },
             icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Delete ${file.name}?") },
@@ -228,6 +232,8 @@ fun FilesContent(
 
     f.offerVlcFor?.let { file ->
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissVlc,
             icon = { Icon(Icons.Movie, null) },
             title = { Text("No player on the TV") },
@@ -246,6 +252,8 @@ fun FilesContent(
 
     if (confirmVlcDownload) {
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmVlcDownload = false },
             icon = { Icon(Icons.Shield, null) },
             title = { Text("Download VLC from VideoLAN?") },

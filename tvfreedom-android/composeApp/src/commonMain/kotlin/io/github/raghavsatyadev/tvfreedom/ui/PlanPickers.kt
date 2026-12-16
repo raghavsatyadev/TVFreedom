@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.core.Breakage
 import io.github.raghavsatyadev.tvfreedom.core.Community
 import io.github.raghavsatyadev.tvfreedom.core.Guard
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Dialog to pick another model's community list (by brand or search) when the TV has no exact match. */
 @Composable
@@ -52,6 +54,8 @@ fun BrandListPickerDialog(
         }
     }
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Tv, null) },
         title = { Text("Pick a model's list") },
@@ -122,6 +126,8 @@ fun ManualAppPickerDialog(
     }
 
     AlertDialog(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Apps, null) },
         title = { Text("Pick apps by hand") },

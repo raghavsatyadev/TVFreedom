@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.AccessReport
 import io.github.raghavsatyadev.tvfreedom.tv.AdbClient
 import io.github.raghavsatyadev.tvfreedom.tv.AuthorizedKey
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Thin stateful shell for "Who has access" ADB audit screen. */
 @Composable
@@ -176,6 +178,8 @@ fun AccessContent(
 
     if (confirmRevoke) {
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmRevoke = false },
             icon = { Icon(Icons.Shield, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Revoke other ADB keys?") },

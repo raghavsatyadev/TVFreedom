@@ -48,6 +48,8 @@ import io.github.raghavsatyadev.tvfreedom.design.A2uiEditor
 import io.github.raghavsatyadev.tvfreedom.design.A2uiTemplates
 import io.github.raghavsatyadev.tvfreedom.design.Design
 import io.github.raghavsatyadev.tvfreedom.design.Looks
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 
 /** Full-screen interactive A2UI Studio for customizing any template or AI-generated TV launcher. */
 @Composable
@@ -222,6 +224,8 @@ fun A2uiCustomizerContent(
 
     if (showSaveDialog) {
         AlertDialog(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { showSaveDialog = false },
             title = { Text("Save custom A2UI preset") },
             text = {
