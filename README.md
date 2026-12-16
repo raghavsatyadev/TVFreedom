@@ -15,9 +15,9 @@ Everything runs from your phone without a computer or root access. You check the
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/setup.png" width="30%" alt="Setup screen on your phone">
-  <img src="docs/screenshots/pick-tv.jpg" width="30%" alt="Picking your TV on Wi-Fi">
-  <img src="docs/screenshots/connecting.jpg" width="30%" alt="Connecting from your phone to the TV">
+  <img src="docs/screenshots/setup.png" width="30%" alt="Setup instructions for enabling TV debugging">
+  <img src="docs/screenshots/connecting.jpg" width="30%" alt="Scanning Wi-Fi for Android TV and Fire TV devices">
+  <img src="docs/screenshots/pick-tv.jpg" width="30%" alt="Connect your TV home screen showing discovered TVs on Wi-Fi">
 </p>
 
 <p align="center">
@@ -51,16 +51,16 @@ Everything runs from your phone without a computer or root access. You check the
   </tr>
 </table>
 
-A sun/moon button on the TV list switches light or dark at once with a circular reveal, and design cards grow into their preview screens.
+A sun/moon button in the top bar switches between light and dark themes with a circular reveal, first-time onboarding adapts to your TV setup path, and design cards expand into their preview screens. GitHub Release APKs include in-app update checks and opt-in local diagnostics for bug reports (never uploaded automatically).
 
 ---
 
 ## How to Use
 
 ### 1. Install on your phone
-1. Download **[TVFreedom.apk](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk)** on your Android phone and open it to install.
-2. Allow local network access when asked so your phone can spot your TV on Wi-Fi.
-3. Pick how app suggestions are chosen (you can change this later): **No AI** uses the built-in community lists for 131+ TV models and works offline for most TVs. Supported phones can also use **Gemini Nano** on-device, **Claude in Termux**, or **Claude API**.
+1. Download **[TVFreedom.apk](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk)** on your Android phone and open it to install (allow **Install unknown apps** for your browser or file manager if prompted).
+2. Allow **local network / Wi-Fi discovery** when asked so your phone can spot your TV on the same Wi-Fi (no account, location tracking, or root required).
+3. Walk through the short onboarding to pick your TV brand and how app suggestions are chosen (changeable anytime in Settings): **No AI** uses the built-in community lists for 131+ TV models and works offline for most TVs. Supported phones can also use **Gemini Nano** on-device, **Claude in Termux**, or **Claude API**.
 
 ### 2. Turn on debugging on your TV (one time)
 1. **Unlock Developer options on your TV:**
@@ -71,7 +71,7 @@ A sun/moon button on the TV list switches light or dark at once with a circular 
 3. Make sure your phone and TV are connected to the **same home Wi-Fi**.
 
 ### 3. Clean up your TV
-1. Open TVFreedom on your phone, tap **Find my TV**, and tap your TV's name.
+1. Open TVFreedom on your phone and tap your TV on the **Connect your TV** home screen (or tap **Manual IP, pairing & setup help** to enter `ip:port` or pair with a 6-digit code on Android TV 11+).
 2. Look at your TV screen: when *Allow debugging?* appears, tick **Always allow from this computer** and press **OK** on your TV remote.
 3. Check the suggested list on your phone, untick anything you want to keep, type **GO**, and wait for the TV to restart. To put everything back later, open the app and tap **Restore**.
 
