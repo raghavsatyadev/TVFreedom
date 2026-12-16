@@ -24,6 +24,12 @@ Everything runs from your phone without a computer or root access. You check the
   <img src="docs/screenshots/tv-allow-debugging.jpg" width="68%" alt="Allow debugging prompt on the TV screen">
 </p>
 
+## In action
+
+<p align="center">
+  <img src="docs/media/demo.gif" alt="TVFreedom demo showing Wi-Fi TV discovery and settings" width="260" />
+</p>
+
 ---
 
 ## What It Improves
