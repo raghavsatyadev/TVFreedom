@@ -1,0 +1,186 @@
+# TVFreedom core paths that work with no TV (TVFreedom debloats Android TVs over adb).
+# Nothing here connects to a real TV: scan hits and the hero button are never tapped.
+# 192.0.2.1 is a reserved documentation address (RFC 5737) that never answers.
+# The first flow keeps app data, so it can run on a signed-in device.
+
+- id: tvfreedom_core_connect_home
+  name: "Core: disconnected home hero, rescan stays usable with no TV"
+  journey: core
+  driver: androidworld
+  tier: smoke
+  precondition: none
+  target_surface: android
+  variant: dev
+  timeout_sec: 240
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "tap_text_optional", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Goal:"}
+    - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
+    - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
+    - {action: "swipe_down"}
+    - {action: "tap_text", target: "Rescan"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_foreground"}
+  visual_expectations:
+    - "Top bar 'TVFreedom' with rescan, theme and settings icons"
+    - "Hero card with phone to TV illustration, 'Connect your TV' and one main button"
+    - "Manual IP and pairing row is reachable; rescan ends without an error"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Loading indicator that never ends"
+
+- id: tvfreedom_core_manual_address_errors
+  name: "Core: manual address, invalid and unreachable errors"
+  journey: core
+  driver: androidworld
+  tier: nightly
+  precondition: fresh_install
+  target_surface: android
+  variant: dev
+  destructive: true
+  timeout_sec: 420
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "tap_text_optional", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
+    - {action: "tap_text", target: "Manual IP, pairing"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect options & help"}
+    - {action: "assert_ui_text", value: "Add by IP address"}
+    - {action: "tap_text", target: "ip:port"}
+    - {action: "wait", value: "1"}
+    - {action: "type", value: "tv_box"}
+    - {action: "assert_ui_text", value: "tv_box"}
+    - {action: "tap_text", target: "Connect"}
+    - {action: "wait_for_ui_text", value: "is not an address", timeout_sec: 15}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "tv_box"}
+    - {action: "relaunch"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "is not an address"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
+    - {action: "tap_text", target: "Manual IP, pairing"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect options & help"}
+    - {action: "assert_ui_text", value: "Add by IP address"}
+    - {action: "tap_text", target: "ip:port"}
+    - {action: "wait", value: "1"}
+    - {action: "type", value: "192.0.2.1:5555"}
+    - {action: "assert_ui_text", value: "192.0.2.1:5555"}
+    - {action: "tap_text", target: "Connect"}
+    - {action: "wait_for_ui_text", value: "Could not reach 192.0.2.1:5555", timeout_sec: 120}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_foreground"}
+  visual_expectations:
+    - "Bottom sheet 'Connect options & help' with an ip:port field"
+    - "Red notice says the typed text is not an address"
+    - "Unreachable address shows a plain 'Could not reach' notice and the app stays on the home screen"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Spinner stuck on 'Connecting'"
+
+- id: tvfreedom_core_setup_help_ai_fallback
+  name: "Core: pairing form, brand steps, Gemini Nano fallback"
+  journey: core
+  driver: androidworld
+  tier: nightly
+  precondition: fresh_install
+  target_surface: android
+  variant: dev
+  destructive: true
+  timeout_sec: 420
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "tap_text_optional", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
+    - {action: "tap_text", target: "Manual IP, pairing"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect options & help"}
+    - {action: "assert_ui_text", value: "Add by IP address"}
+    - {action: "tap_text", target: "Pair with a 6-digit code (Android 11+)"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Pair with a code"}
+    - {action: "assert_ui_text", value: "6-digit code"}
+    - {action: "scroll_to_text", target: "Pair and connect"}
+    - {action: "scroll_to_text", target: "Cancel"}
+    - {action: "tap_text", target: "Cancel"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Pair with a 6-digit code (Android 11+)"}
+    - {action: "scroll_to_text", target: "How to turn on debugging by brand"}
+    - {action: "tap_text", target: "How to turn on debugging by brand"}
+    - {action: "wait", value: "1.5"}
+    - {action: "scroll_to_text", target: "Turn on debugging"}
+    - {action: "assert_ui_text", value: "Turn on debugging"}
+    - {action: "tap_text", target: "Xiaomi / Mi TV setup steps"}
+    - {action: "wait", value: "1.5"}
+    - {action: "scroll_to_text", target: "Turn on USB & Network debugging"}
+    - {action: "assert_ui_text", value: "Turn on USB & Network debugging"}
+    - {action: "press_back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Connect options & help"}
+    - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
+    - {action: "swipe_down"}
+    - {action: "swipe_down"}
+    - {action: "tap_text", target: "Settings"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "scroll_to_text", target: "Gemini Nano"}
+    - {action: "tap_text", target: "Gemini Nano"}
+    - {action: "wait", value: "1.5"}
+    - {action: "scroll_to_text", target: "Gemini Nano is ready|not available on this phone|Check failed|Try again"}
+    - {action: "wait_for_ui_text", value: "Gemini Nano is ready|not available on this phone|Check failed|Try again", timeout_sec: 45}
+    - {action: "assert_foreground"}
+    - {action: "tap_text", target: "No AI"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Try again"}
+  visual_expectations:
+    - "Pair-with-a-code card with address and 6-digit code fields, then dismissed"
+    - "Brand chips switch the numbered debugging steps"
+    - "Settings shows a plain Gemini Nano status (expected: not available on an emulator)"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Endless 'Checking Gemini Nano' status"

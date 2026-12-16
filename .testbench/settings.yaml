@@ -1,0 +1,128 @@
+# TVFreedom settings. Dark is the default theme and there is no "Follow system" choice.
+# The app has no settings export/import screen, so there is no flow for it.
+# "Report Bug / Feedback" and "Report a problem" are asserted, never sent.
+
+- id: tvfreedom_settings_theme_persistence
+  name: "Settings: dark/light toggle survives relaunch"
+  journey: settings
+  driver: androidworld
+  tier: nightly
+  precondition: fresh_install
+  target_surface: android
+  variant: dev
+  destructive: true
+  timeout_sec: 360
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "tap_text_optional", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Switch to light theme"}
+    - {action: "tap_text", target: "Switch to light theme"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Switch to dark theme"}
+    - {action: "relaunch"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Switch to dark theme"}
+    - {action: "assert_ui_not_text", value: "Switch to light theme"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "Settings"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "assert_ui_text", value: "Dark theme"}
+    - {action: "tap_text", target: "Dark theme"}
+    - {action: "wait", value: "1.5"}
+    - {action: "press_back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Switch to light theme"}
+    - {action: "relaunch"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Switch to light theme"}
+  visual_expectations:
+    - "App starts dark with a moon toggle"
+    - "Toggle switches the whole screen to light with a sun icon, still light after relaunch"
+    - "Settings 'Dark theme' switch brings dark back and it persists"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Theme reverts after relaunch"
+    - "Half-light half-dark screen after the reveal animation"
+
+- id: tvfreedom_settings_diagnostics_back_parity
+  name: "Settings: diagnostics, what's new, software and hardware Back"
+  journey: settings
+  driver: androidworld
+  tier: nightly
+  precondition: none
+  target_surface: android
+  variant: dev
+  timeout_sec: 360
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "tap_text_optional", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "Settings"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "scroll_to_text", target: "Local crash & diagnostic logs"}
+    - {action: "assert_ui_text", value: "Diagnostics & Logs"}
+    - {action: "assert_ui_text", value: "Local crash & diagnostic logs"}
+    - {action: "scroll_to_text", target: "Report Bug / Feedback"}
+    - {action: "assert_ui_text", value: "Report Bug / Feedback"}
+    - {action: "scroll_to_text", target: "Report a problem"}
+    - {action: "assert_ui_text", value: "What's new"}
+    - {action: "tap_text", target: "What's new"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Installed: v"}
+    - {action: "press_back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Installed: v"}
+    - {action: "assert_ui_text", value: "Report a problem"}
+    - {action: "tap_text", target: "What's new"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Installed: v"}
+    - {action: "tap_text", target: "Back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Installed: v"}
+    - {action: "assert_ui_text", value: "Report a problem"}
+    - {action: "press_back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "Settings"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Report a problem|Appearance"}
+    - {action: "tap_text", target: "Back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_foreground"}
+  visual_expectations:
+    - "Settings shows Appearance, Re-run Setup Guide, then Diagnostics & Logs"
+    - "What's new page shows the installed version"
+    - "System Back and the top-bar arrow both return to the same screen"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Back press closes the app from Settings or What's new"
