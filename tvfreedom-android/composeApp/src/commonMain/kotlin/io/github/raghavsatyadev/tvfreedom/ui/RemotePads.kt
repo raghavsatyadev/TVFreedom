@@ -44,11 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** Tactile circular M3E D-pad with Up / Down / Left / Right and OK center pill. */
 @Composable
@@ -96,9 +99,11 @@ fun DpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun TouchpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val thresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val minStepGap = 110.milliseconds
     var accX by remember { mutableStateOf(0f) }
     var accY by remember { mutableStateOf(0f) }
-    val threshold = 64f
+    var lastStepMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
     Card(
         modifier = modifier
             .fillMaxSize()
@@ -108,18 +113,23 @@ fun TouchpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
                     onLongPress = { onKey(KeyCodes.MENU) },
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(thresholdPx) {
                 detectDragGestures(
                     onDragStart = { accX = 0f; accY = 0f },
                     onDragEnd = { accX = 0f; accY = 0f },
+                    onDragCancel = { accX = 0f; accY = 0f },
                 ) { _, drag ->
                     accX += drag.x
                     accY += drag.y
-                    if (abs(accX) > threshold || abs(accY) > threshold) {
-                        if (abs(accX) > abs(accY)) {
-                            onKey(if (accX > 0) KeyCodes.DPAD_RIGHT else KeyCodes.DPAD_LEFT)
-                        } else {
-                            onKey(if (accY > 0) KeyCodes.DPAD_DOWN else KeyCodes.DPAD_UP)
+                    if (abs(accX) >= thresholdPx || abs(accY) >= thresholdPx) {
+                        val ready = lastStepMark?.let { it.elapsedNow() >= minStepGap } ?: true
+                        if (ready) {
+                            if (abs(accX) > abs(accY)) {
+                                onKey(if (accX > 0) KeyCodes.DPAD_RIGHT else KeyCodes.DPAD_LEFT)
+                            } else {
+                                onKey(if (accY > 0) KeyCodes.DPAD_DOWN else KeyCodes.DPAD_UP)
+                            }
+                            lastStepMark = TimeSource.Monotonic.markNow()
                         }
                         accX = 0f
                         accY = 0f

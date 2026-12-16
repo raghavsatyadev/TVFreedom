@@ -4,6 +4,8 @@ package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -51,9 +58,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
@@ -273,6 +285,7 @@ fun RemoteContent(
     if (showAllApps) {
         RemoteAppLauncherDialog(
             apps = r.installedApps,
+            appIcons = r.appIcons,
             onPick = { pkg -> showAllApps = false; onLaunchApp(pkg) },
             onDismiss = { showAllApps = false },
         )
@@ -313,6 +326,7 @@ private fun modeIcon(mode: RemoteMode) = when (mode) {
 @Composable
 private fun RemoteAppLauncherDialog(
     apps: List<Pair<String, String>>,
+    appIcons: Map<String, ByteArray>,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -321,21 +335,74 @@ private fun RemoteAppLauncherDialog(
         val s = q.trim().lowercase()
         if (s.isEmpty()) apps else apps.filter { s in it.second.lowercase() || s in it.first.lowercase() }
     }
+    val c = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Apps, null) },
         title = { Text("Open an app on TV") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(q, { q = it }, label = { Text("Search") }, singleLine = true,
-                    shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth())
-                LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    itemsIndexed(filtered, key = { _, (pkg, _) -> pkg }) { i, (pkg, name) ->
-                        SegmentedListItem(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = q,
+                    onValueChange = { q = it },
+                    label = { Text("Search") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(filtered, key = { (pkg, _) -> pkg }) { (pkg, name) ->
+                        val iconBytes = appIcons[pkg]
+                        val bmp = remember(iconBytes) { iconBytes?.let { decodeImage(it, maxWidth = 96) } }
+                        Surface(
                             onClick = { onPick(pkg) },
-                            shapes = seg(i, filtered.size),
-                            colors = segColors(),
-                        ) { Text(name) }
+                            shape = RoundedCornerShape(16.dp),
+                            color = c.surfaceContainerHigh,
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(c.primaryContainer.copy(alpha = 0.7f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        Text(
+                                            text = name.trim().firstOrNull()?.uppercase() ?: "?",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = c.onPrimaryContainer,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }

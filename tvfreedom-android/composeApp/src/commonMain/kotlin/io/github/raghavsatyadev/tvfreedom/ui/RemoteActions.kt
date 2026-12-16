@@ -20,6 +20,7 @@ data class RemoteUi(
     val uhidError: String = "",
     val shortcuts: List<StreamingService> = emptyList(),
     val installedApps: List<Pair<String, String>> = emptyList(),
+    val appIcons: Map<String, ByteArray> = emptyMap(),
     val ready: Boolean = false,
 )
 
@@ -46,7 +47,14 @@ fun TvFreedomViewModel.openRemote() {
         withContext(Dispatchers.IO) { session.start(dex) }
         val fixedVol = withContext(Dispatchers.IO) { RemoteSession.isFixedVolume(t) }
         val tvPkgs = runCatching { withContext(Dispatchers.IO) { HomeOps(t).tvApps() } }.getOrDefault(emptyList())
-        val appLabels = state.apps.apps.associate { it.pkg to it.label }
+        val appLabels = buildMap<String, String> {
+            putAll(state.designs.appLabels)
+            state.apps.apps.forEach { if (it.label.isNotBlank()) put(it.pkg, it.label) }
+        }
+        val knownIcons = buildMap<String, ByteArray> {
+            putAll(state.designs.appIcons)
+            state.apps.apps.forEach { a -> a.iconPng?.let { put(a.pkg, it) } }
+        }
         val installedList = tvPkgs.map { pkg ->
             val name = STREAMING_CATALOG.firstOrNull { it.pkg == pkg }?.name ?: appLabels[pkg] ?: appName(pkg)
             pkg to name
@@ -67,8 +75,32 @@ fun TvFreedomViewModel.openRemote() {
                 fixedVolume = fixedVol,
                 shortcuts = shortcuts,
                 installedApps = installedList,
+                appIcons = knownIcons,
                 ready = true,
             )
+        }
+        // Fetch any missing app labels and icons from the TV in the background for the launcher grid.
+        if (dex != null && tvPkgs.any { it !in knownIcons }) {
+            viewModelScope.launch {
+                val meta = withContext(Dispatchers.IO) {
+                    runCatching { AppOps(t).readLabelsAndIcons(dex) }.getOrDefault(emptyMap())
+                }
+                if (meta.isNotEmpty() && remoteEvents === events) {
+                    val updatedIcons = knownIcons.toMutableMap()
+                    val updatedLabels = appLabels.toMutableMap()
+                    meta.forEach { (pkg, pair) ->
+                        if (pair.first.isNotBlank()) updatedLabels[pkg] = pair.first
+                        pair.second?.let { updatedIcons[pkg] = it }
+                    }
+                    val updatedList = tvPkgs.map { pkg ->
+                        val name = STREAMING_CATALOG.firstOrNull { it.pkg == pkg }?.name
+                            ?: updatedLabels[pkg]
+                            ?: appName(pkg)
+                        pkg to name
+                    }.sortedBy { it.second.lowercase() }
+                    setRemote { copy(installedApps = updatedList, appIcons = updatedIcons) }
+                }
+            }
         }
     }
 }
