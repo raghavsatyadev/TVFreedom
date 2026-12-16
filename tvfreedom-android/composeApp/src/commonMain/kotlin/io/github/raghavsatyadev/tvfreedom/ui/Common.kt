@@ -223,7 +223,10 @@ fun seg(i: Int, n: Int) = ListItemDefaults.segmentedShapes(i, n)
 
 /** Segmented items sit on a raised container so each group reads as one block. */
 @Composable
-fun segColors() = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+fun segColors() = ListItemDefaults.segmentedColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+)
 
 /** The one main action of a screen: a medium, full-width button whose shape morphs when pressed. */
 @Composable

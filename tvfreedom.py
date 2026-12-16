@@ -166,7 +166,8 @@ def cmd_restore(args):
         if not enable and not reinstall:
             return
     else:
-        print(open(path, encoding="utf-8").read())
+        with open(path, encoding="utf-8") as fh:
+            print(fh.read())
     if ask("Type RESTORE to apply: ") != "RESTORE":
         print("Cancelled. Nothing was changed.")
         return

@@ -17,7 +17,8 @@ from . import adbio, known
 def _pkgs(path, with_paths=False):
     if not os.path.exists(path):
         return set()
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
     if with_paths:
         return set(re.findall(r"^package:.+=([^=\s]+)\r?$", text, re.M))
     return {l[8:].strip() for l in text.splitlines() if l.startswith("package:")}

@@ -27,10 +27,13 @@
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
     - {action: "assert_ui_text", value: "Goal:"}
+    - {action: "assert_ui_not_text", value: "10.0.2.15:5555"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
     - {action: "swipe_down"}
     - {action: "tap_text", target: "Rescan"}
+    - {action: "wait", value: "1"}
+    - {action: "assert_ui_not_text", value: "Scan Wi-Fi for TV"}
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
@@ -39,6 +42,7 @@
     - "Top bar 'TVFreedom' with rescan, theme and settings icons"
     - "Hero card with phone to TV illustration, 'Connect your TV' and one main button"
     - "Manual IP and pairing row is reachable; rescan ends without an error"
+    - "Rescan keeps the found TVs on screen; the phone's own address is never listed"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"

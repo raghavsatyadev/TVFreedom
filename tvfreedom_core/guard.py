@@ -45,7 +45,8 @@ def user_keep():
     path = os.path.join(tv.ROOT, "lists", "keep.txt")
     if not os.path.exists(path):
         return set()
-    return {l.split("#", 1)[0].strip() for l in open(path, encoding="utf-8")} - {""}
+    with open(path, encoding="utf-8") as fh:
+        return {l.split("#", 1)[0].strip() for l in fh} - {""}
 
 
 def keep_reason(pkg, apk_path="", home=(), ime="", keep=(), uid=None):

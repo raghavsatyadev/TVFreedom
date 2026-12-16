@@ -187,9 +187,13 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     fun discover() = job("Looking for TVs") { search() }
 
     private suspend fun search() {
-        update { copy(candidates = emptyList(), log = emptyList()) }
-        if (link.localIp() == null) return tell("This phone is not on Wi-Fi. Join the TV's Wi-Fi, or type the TV's address.")
-        log("looking for TVs on this Wi-Fi")
+        // The last results stay on screen until the new ones arrive, so a rescan doesn't empty the page.
+        update { copy(log = emptyList()) }
+        if (link.localIp() == null) {
+            update { copy(candidates = emptyList()) }
+            return tell("This phone is not on Wi-Fi. Join the TV's Wi-Fi, or type the TV's address.")
+        }
+        log("This takes a few seconds")
         val found = link.find()
         update { copy(candidates = found, searched = true) }
         log("found ${found.size}")

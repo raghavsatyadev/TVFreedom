@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -35,6 +36,12 @@ class Discovery(private val ctx: Context) {
         return lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
     }
 
+    /** Every IPv4 of this phone, not only the active network's: none of them is ever a TV. */
+    private fun ownIps(): Set<String> = runCatching {
+        NetworkInterface.getNetworkInterfaces().asSequence().flatMap { it.inetAddresses.asSequence() }
+            .filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress }.toSet()
+    }.getOrDefault(emptySet())
+
     /** Connect, TLS and pairing services from mDNS, browsing for [ms]. */
     suspend fun mdns(ms: Long = 4000): List<Candidate> {
         val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
@@ -49,8 +56,8 @@ class Discovery(private val ctx: Context) {
             listeners.forEach { runCatching { nsd.stopServiceDiscovery(it) } }
             lock?.release()
         }
-        val me = localIp()
-        return found.values.filter { it.address.substringBefore(':') != me }.sortedBy { it.address }
+        val own = ownIps()
+        return found.values.filter { it.address.substringBefore(':') !in own }.sortedBy { it.address }
     }
 
     private fun browse(type: String, found: MutableMap<String, Candidate>): NsdManager.DiscoveryListener {
@@ -120,9 +127,10 @@ class Discovery(private val ctx: Context) {
     suspend fun scan(port: Int = 5555): List<Candidate> = withContext(Dispatchers.IO) {
         val me = localIp() ?: return@withContext emptyList()
         val prefix = me.substringBeforeLast('.')
+        val own = ownIps() + me
         val gate = Semaphore(64)
         coroutineScope {
-            (1..254).map { "$prefix.$it" }.filter { it != me }.map { ip ->
+            (1..254).map { "$prefix.$it" }.filter { it !in own }.map { ip ->
                 async { gate.withPermit { if (open(ip, port)) Candidate("$ip:$port", "port $port open") else null } }
             }.awaitAll().filterNotNull()
         }

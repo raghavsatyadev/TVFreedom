@@ -25,11 +25,12 @@ def model_dir(model):
 def read_entries(path):
     """[(action, pkg, comment)] from a list file."""
     out = []
-    for line in open(path, encoding="utf-8"):
-        body, _, comment = line.partition("#")
-        parts = body.split()
-        if len(parts) == 2 and parts[0] in ("disable", "uninstall"):
-            out.append((parts[0], parts[1], comment.strip()))
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            body, _, comment = line.partition("#")
+            parts = body.split()
+            if len(parts) == 2 and parts[0] in ("disable", "uninstall"):
+                out.append((parts[0], parts[1], comment.strip()))
     return out
 
 

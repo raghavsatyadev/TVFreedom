@@ -76,10 +76,11 @@ def mem():
 
 
 def read_list(path):
-    for line in open(path, encoding="utf-8"):
-        line = line.split("#", 1)[0].split()
-        if len(line) == 2 and line[0] in ("disable", "uninstall"):
-            yield line[0], line[1]
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.split("#", 1)[0].split()
+            if len(line) == 2 and line[0] in ("disable", "uninstall"):
+                yield line[0], line[1]
 
 
 def log(msg):
@@ -107,8 +108,10 @@ def backup(name):
         "meminfo.txt": "dumpsys meminfo",
     }
     for f, cmd in files.items():
-        open(os.path.join(d, f), "w", encoding="utf-8").write(sh(cmd) + "\n")
-    open(os.path.join(d, "mem.txt"), "w").write(mem() + "\n")
+        with open(os.path.join(d, f), "w", encoding="utf-8") as fh:
+            fh.write(sh(cmd) + "\n")
+    with open(os.path.join(d, "mem.txt"), "w") as fh:
+        fh.write(mem() + "\n")
     shot(os.path.join(d, "screen.png"))
     print(f"backup -> {d}\n{mem()}")
     return d
@@ -137,7 +140,8 @@ def restore(path):
 def shot(path):
     data = adb("exec-out", "screencap", "-p", binary=True)
     start = data.find(bytes.fromhex("89504e47"))  # vendor screencap prints debug text before the PNG
-    open(path, "wb").write(data[start:] if start >= 0 else data)
+    with open(path, "wb") as fh:
+        fh.write(data[start:] if start >= 0 else data)
 
 
 if __name__ == "__main__":

@@ -39,7 +39,10 @@ class Offline(unittest.TestCase):
 
     def writes(self):
         path = os.path.join(self.tmp, "writes.log")
-        return open(path).read().splitlines() if os.path.exists(path) else []
+        if not os.path.exists(path):
+            return []
+        with open(path) as fh:
+            return fh.read().splitlines()
 
     def test_discover_and_identify(self):
         cands = [("192.168.1.20:5555", "test")]
@@ -121,7 +124,8 @@ class Offline(unittest.TestCase):
         adbio.connect(HOST)
         tv.HOST = HOST
         path = os.path.join(self.tmp, "l.txt")
-        open(path, "w").write("uninstall com.sonyliv\ndisable com.xm.webcontent\n")
+        with open(path, "w") as fh:
+            fh.write("uninstall com.sonyliv\ndisable com.xm.webcontent\n")
         tv.apply(path)
         self.assertNotIn("com.sonyliv", adbio.packages(HOST))
         restore.restore_list(HOST, path)
