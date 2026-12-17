@@ -16,7 +16,7 @@ dependencyResolutionManagement {
         mavenLocal { content { includeGroup("com.github.raghavsatyadev.AppKit") } }
         maven("https://jitpack.io") // libadb-android, its spake2 dependency, AppKit
     }
-    versionCatalogs { create("appkit") { from("com.github.raghavsatyadev.AppKit:catalog:0.2.1") } }
+    versionCatalogs { create("appkit") { from("com.github.raghavsatyadev.AppKit:catalog:0.2.4") } }
 }
 
 rootProject.buildFileName = "project.gradle.kts"
