@@ -149,9 +149,11 @@ fun ConnectHomeContent(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(116.dp)) {
-                        TvWirelessLinkGraphic(connected = false)
-                    }
+                    TvRadarSweepOrb(
+                        scanning = state.busy,
+                        candidateCount = state.candidates.size,
+                        onScan = onDiscover,
+                    )
                     Text(
                         text = "Connect your TV",
                         style = MaterialTheme.typography.headlineSmall,
