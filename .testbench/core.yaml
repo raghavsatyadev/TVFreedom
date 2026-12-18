@@ -18,7 +18,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
@@ -26,11 +26,13 @@
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_text", value: "Goal:"}
+    - {action: "assert_ui_text", value: "remove ads and bloatware"}
     - {action: "assert_ui_not_text", value: "10.0.2.15:5555"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
     - {action: "swipe_down"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Rescan"}
     - {action: "wait", value: "1"}
     - {action: "assert_ui_not_text", value: "Scan Wi-Fi for TV"}
@@ -65,7 +67,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
@@ -130,7 +132,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
@@ -167,6 +169,8 @@
     - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
     - {action: "swipe_down"}
     - {action: "swipe_down"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}

@@ -52,42 +52,6 @@ class Settings(private val prefs: Prefs) {
         get() = prefs.bool("onboarded", false)
         set(v) = prefs.putBool("onboarded", v)
 
-    /** Primary goal selected during onboarding; tailors the Home screen's hero action. */
-    enum class OnboardingGoal(
-        val id: String,
-        val label: String,
-        val heroCta: String,
-        val heroSubtitle: String,
-    ) {
-        SAFE_DEBLOAT(
-            id = "safe_debloat",
-            label = "Remove Ads & Bloatware",
-            heroCta = "Clean TV now",
-            heroSubtitle = "Safe preset for 520+ TV models with automatic backup before any change.",
-        ),
-        CLEAN_LAUNCHER(
-            id = "clean_launcher",
-            label = "Clean Ad-Free Launcher",
-            heroCta = "Set up clean launcher",
-            heroSubtitle = "Replace ad-heavy home rows with a fast, distraction-free TV launcher.",
-        ),
-        CUSTOM_CONTROL(
-            id = "custom_control",
-            label = "Full Custom Package Control",
-            heroCta = "Scan & review packages",
-            heroSubtitle = "Inspect every package, toggle phases, and keep critical system guards active.",
-        );
-
-        companion object {
-            fun fromId(id: String?): OnboardingGoal =
-                entries.firstOrNull { it.id == id } ?: SAFE_DEBLOAT
-        }
-    }
-
-    var onboardingGoal: OnboardingGoal
-        get() = OnboardingGoal.fromId(prefs.string("onboarding_goal", OnboardingGoal.SAFE_DEBLOAT.id))
-        set(v) = prefs.putString("onboarding_goal", v.id)
-
     var autoBackupBeforeDebloat: Boolean
         get() = prefs.bool("auto_backup_before_debloat", true)
         set(v) = prefs.putBool("auto_backup_before_debloat", v)

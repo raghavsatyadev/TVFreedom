@@ -57,7 +57,7 @@ Everything runs from your phone without a computer or root access. You check the
   </tr>
 </table>
 
-A sun/moon button in the top bar switches between light and dark themes with a circular reveal, first-time onboarding adapts to your TV setup path, and design cards expand into their preview screens. GitHub Release APKs include in-app update checks and opt-in local diagnostics for bug reports (never uploaded automatically).
+A sun/moon button in the top bar switches between light and dark themes with a circular reveal, first-time onboarding shows every feature and sets up your TV, and design cards expand into their preview screens. GitHub Release APKs include in-app update checks and opt-in local diagnostics for bug reports (never uploaded automatically).
 
 ---
 

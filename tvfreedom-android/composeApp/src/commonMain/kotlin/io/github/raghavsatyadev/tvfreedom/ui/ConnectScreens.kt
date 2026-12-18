@@ -26,13 +26,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.components.OverflowMenu
+import io.github.raghavsatyadev.appkit.components.OverflowMenuItem
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
-import io.github.raghavsatyadev.tvfreedom.store.Settings.OnboardingGoal
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import kotlinx.coroutines.delay
@@ -54,7 +56,6 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
 
     ConnectHomeContent(
         state = s,
-        goal = vm.onboardingGoal,
         themeMode = vm.themeMode,
         typedAddress = vm.typedAddress,
         onTypedAddressChange = { vm.typedAddress = it },
@@ -96,7 +97,6 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
 @Composable
 fun ConnectHomeContent(
     state: UiState,
-    goal: OnboardingGoal = OnboardingGoal.SAFE_DEBLOAT,
     themeMode: AppThemeMode = AppThemeMode.DARK,
     typedAddress: String = "",
     onTypedAddressChange: (String) -> Unit = {},
@@ -125,9 +125,13 @@ fun ConnectHomeContent(
         title = "TVFreedom",
         state = state,
         actions = {
-            IconButton(onClick = onDiscover, enabled = !state.busy) { Icon(Icons.Refresh, "Rescan") }
             ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
-            IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
+            OverflowMenu(
+                listOf(
+                    OverflowMenuItem("Rescan", rememberVectorPainter(Icons.Refresh), enabled = !state.busy, onClick = onDiscover),
+                    OverflowMenuItem("Settings", rememberVectorPainter(Icons.Settings), onClick = onSettings),
+                ),
+            )
         },
     ) {
         // Hero card + ONE clear primary action
@@ -149,7 +153,7 @@ fun ConnectHomeContent(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Goal: ${goal.label}. ${goal.heroSubtitle}",
+                        text = "Then remove ads and bloatware, set a clean home screen, or pick packages yourself.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -317,7 +321,6 @@ private fun ConnectHomeDarkPreview() {
     TvFreedomTheme(darkTheme = true) {
         ConnectHomeContent(
             state = UiState(searched = true),
-            goal = OnboardingGoal.SAFE_DEBLOAT,
             themeMode = AppThemeMode.DARK,
         )
     }
@@ -332,7 +335,6 @@ private fun ConnectHomeLightPreview() {
                 searched = true,
                 candidates = listOf(Candidate(address = "192.168.1.108:5555", why = "mDNS", pairing = false, hostname = "MiBox-4")),
             ),
-            goal = OnboardingGoal.CLEAN_LAUNCHER,
             themeMode = AppThemeMode.LIGHT,
         )
     }

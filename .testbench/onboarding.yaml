@@ -1,8 +1,8 @@
-# TVFreedom adaptive setup guide. Fresh install (pm clear): emulators only.
+# TVFreedom setup guide. Fresh install (pm clear): emulators only.
 # No TV is needed: step 3 always uses "Continue (connect later)".
 
 - id: tvfreedom_onboarding_safe_debloat
-  name: "Onboarding: safe debloat path, connect later, persists"
+  name: "Onboarding: feature tour, connect later, persists"
   journey: onboarding
   driver: androidworld
   tier: nightly
@@ -17,165 +17,11 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "assert_ui_text", value: "Step 1 of 5"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Mark ready"}
-    - {action: "tap_text", target: "Mark ready"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_not_text", value: "Mark ready"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV right here"}
-    - {action: "tap_text", target: "Continue (connect later)"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your safe debloat guardrails"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Safety preset"}
-    - {action: "assert_ui_text", value: "Safety preset"}
-    - {action: "tap_text", target: "Open TVFreedom"}
-    - {action: "wait", value: "1.5"}
-    - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_text", value: "Goal: Remove Ads & Bloatware"}
-    - {action: "relaunch"}
-    - {action: "wait", value: "2"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_not_text", value: "What do you want to do with your TV?"}
-  visual_expectations:
-    - "Five-segment progress bar over an illustrated first step with three goal cards"
-    - "Guardrails step lists preset, backup and update items with Done pills"
-    - "Ends on the 'Connect your TV' home; relaunch does not show onboarding again"
-  forbidden_visuals:
-    - "Blank white or black screen after launch"
-    - "App crash dialog ('keeps stopping' / ANR)"
-    - "Unhandled error banner or stacktrace visible on screen"
-    - "Onboarding shown again after relaunch"
-
-- id: tvfreedom_onboarding_launcher_branch
-  name: "Onboarding: launcher branch adds a step, in-app Back, look choice"
-  journey: onboarding
-  driver: androidworld
-  tier: nightly
-  precondition: fresh_install
-  target_surface: android
-  variant: dev
-  destructive: true
-  timeout_sec: 360
-  component_tags: ["tvfreedom.adb", "TVFreedom"]
-  steps:
-    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
-    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
-    - {action: "launch"}
-    - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
-    - {action: "tap_text_optional", target: "Not now"}
-    - {action: "tap_text_optional", target: "Later"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "assert_ui_text", value: "Step 1 of 5"}
-    - {action: "scroll_to_text", target: "Switch to a Clean Ad-Free Launcher"}
-    - {action: "tap_text", target: "Switch to a Clean Ad-Free Launcher"}
-    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
     - {action: "assert_ui_text", value: "Step 1 of 6"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "tap_text", target: "Back"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "assert_ui_text", value: "Step 1 of 6"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Mark ready"}
-    - {action: "tap_text", target: "Mark ready"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_not_text", value: "Mark ready"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV right here"}
-    - {action: "tap_text", target: "Continue (connect later)"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Choose your clean TV look"}
-    - {action: "scroll_to_text", target: "OLED Pure Black"}
-    - {action: "tap_text", target: "OLED Pure Black"}
-    - {action: "wait", value: "1.5"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Keep the Home button clean"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Launcher look"}
-    - {action: "assert_ui_text", value: "OLED Pure Black"}
-    - {action: "tap_text", target: "Open TVFreedom"}
-    - {action: "wait", value: "1.5"}
-    - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_text", value: "Goal: Clean Ad-Free Launcher"}
-  visual_expectations:
-    - "Progress goes from five to six segments when the launcher goal is picked"
-    - "In-app back arrow returns to the goal step with the choice still selected"
-    - "Home hero shows the clean launcher goal"
-  forbidden_visuals:
-    - "Blank white or black screen after launch"
-    - "App crash dialog ('keeps stopping' / ANR)"
-    - "Unhandled error banner or stacktrace visible on screen"
-    - "Selected goal lost after going back"
-
-- id: tvfreedom_onboarding_skip_rerun
-  name: "Onboarding: Skip, then Settings re-run with custom control"
-  journey: onboarding
-  driver: androidworld
-  tier: nightly
-  precondition: fresh_install
-  target_surface: android
-  variant: dev
-  destructive: true
-  timeout_sec: 420
-  component_tags: ["tvfreedom.adb", "TVFreedom"]
-  steps:
-    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
-    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
-    - {action: "launch"}
-    - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|What do you want to do with your TV?|Connect your TV", timeout_sec: 25}
-    - {action: "tap_text_optional", target: "Not now"}
-    - {action: "tap_text_optional", target: "Later"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "assert_ui_text", value: "Step 1 of 5"}
-    - {action: "tap_text", target: "Skip"}
-    - {action: "wait", value: "1.5"}
-    - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_text", value: "Goal: Remove Ads & Bloatware"}
-    - {action: "tap_text", target: "Settings"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Appearance"}
-    - {action: "assert_ui_text", value: "Re-run Setup Guide"}
-    - {action: "tap_text", target: "TV debugging"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "press_back"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Appearance"}
-    - {action: "assert_ui_not_text", value: "What do you want to do with your TV?"}
-    - {action: "tap_text", target: "TV debugging"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "What do you want to do with your TV?"}
-    - {action: "scroll_to_text", target: "Full Custom Package Control"}
-    - {action: "tap_text", target: "Full Custom Package Control"}
-    - {action: "wait", value: "1.5"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
@@ -191,19 +37,168 @@
     - {action: "assert_ui_text", value: "Set your safety guardrails"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Choose your clean TV look"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
     - {action: "scroll_to_text", target: "Guardrails"}
-    - {action: "assert_ui_text", value: "Critical system apps hidden"}
+    - {action: "assert_ui_text", value: "Guardrails"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
-    - {action: "assert_ui_text", value: "Goal: Full Custom Package Control"}
+    - {action: "relaunch"}
+    - {action: "wait", value: "2"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "A clean TV without ads"}
+  visual_expectations:
+    - "Six-segment progress bar over an illustrated first step with three information points, nothing to pick"
+    - "Guardrails step lists backup, critical packages and update items with Done pills"
+    - "Ends on the 'Connect your TV' home; relaunch does not show onboarding again"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "Onboarding shown again after relaunch"
+
+- id: tvfreedom_onboarding_launcher_look
+  name: "Onboarding: in-app Back, launcher look choice"
+  journey: onboarding
+  driver: androidworld
+  tier: nightly
+  precondition: fresh_install
+  target_surface: android
+  variant: dev
+  destructive: true
+  timeout_sec: 360
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
+    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Turn on TV debugging"}
+    - {action: "tap_text", target: "Back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
+    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Turn on TV debugging"}
+    - {action: "scroll_to_text", target: "Mark ready"}
+    - {action: "tap_text", target: "Mark ready"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Mark ready"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect your TV right here"}
+    - {action: "tap_text", target: "Continue (connect later)"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Set your safety guardrails"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Choose your clean TV look"}
+    - {action: "scroll_to_text", target: "OLED Pure Black"}
+    - {action: "tap_text", target: "OLED Pure Black"}
+    - {action: "wait", value: "1.5"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
+    - {action: "scroll_to_text", target: "Launcher look"}
+    - {action: "assert_ui_text", value: "OLED Pure Black"}
+    - {action: "tap_text", target: "Open TVFreedom"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+  visual_expectations:
+    - "In-app back arrow returns to the first step"
+    - "Ready summary shows the picked launcher look"
+  forbidden_visuals:
+    - "Blank white or black screen after launch"
+    - "App crash dialog ('keeps stopping' / ANR)"
+    - "Unhandled error banner or stacktrace visible on screen"
+    - "A feature can be switched off by picking another one"
+
+- id: tvfreedom_onboarding_skip_rerun
+  name: "Onboarding: Skip, then Settings re-run"
+  journey: onboarding
+  driver: androidworld
+  tier: nightly
+  precondition: fresh_install
+  target_surface: android
+  variant: dev
+  destructive: true
+  timeout_sec: 420
+  component_tags: ["tvfreedom.adb", "TVFreedom"]
+  steps:
+    - {action: "grant_permission", value: "android.permission.POST_NOTIFICATIONS", screenshot: false}
+    - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
+    - {action: "launch"}
+    - {action: "assert_foreground"}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "tap_text_optional", target: "Not now"}
+    - {action: "tap_text_optional", target: "Later"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
+    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "tap_text", target: "Skip"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
+    - {action: "tap_text", target: "Settings"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "assert_ui_text", value: "Re-run Setup Guide"}
+    - {action: "tap_text", target: "TV debugging"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
+    - {action: "press_back"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "assert_ui_not_text", value: "A clean TV without ads"}
+    - {action: "tap_text", target: "TV debugging"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "A clean TV without ads"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Turn on TV debugging"}
+    - {action: "scroll_to_text", target: "Mark ready"}
+    - {action: "tap_text", target: "Mark ready"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_not_text", value: "Mark ready"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Connect your TV right here"}
+    - {action: "tap_text", target: "Continue (connect later)"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Set your safety guardrails"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Choose your clean TV look"}
+    - {action: "tap_text", target: "Continue"}
+    - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
+    - {action: "scroll_to_text", target: "Guardrails"}
+    - {action: "assert_ui_text", value: "critical apps hidden"}
+    - {action: "tap_text", target: "Open TVFreedom"}
+    - {action: "wait", value: "1.5"}
+    - {action: "wait", value: "12"}
+    - {action: "assert_ui_not_text", value: "Looking for TVs"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
   visual_expectations:
     - "Skip lands on the 'Connect your TV' home"
     - "Setup guide opens from Settings and system Back returns to Settings"
-    - "After the re-run the home hero shows the full custom control goal"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"

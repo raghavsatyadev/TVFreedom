@@ -16,7 +16,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
@@ -32,12 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.components.OverflowMenu
+import io.github.raghavsatyadev.appkit.components.OverflowMenuItem
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
-import io.github.raghavsatyadev.tvfreedom.store.Settings.OnboardingGoal
 
 /** Thin stateful shell for the connected TV hero home screen. */
 @Composable
@@ -57,7 +58,6 @@ fun TvScreen(vm: TvFreedomViewModel) {
         title = title,
         subtitle = "Android ${info.android} · ${info.host}",
         state = s,
-        goal = vm.onboardingGoal,
         themeMode = vm.themeMode,
         onThemeModeChange = vm::pickThemeMode,
         canRename = saved != null,
@@ -132,7 +132,7 @@ private val UpdateOrigin = ContainerOrigin(HUB_UPDATE_KEY, UPDATE_CORNER)
 /**
  * Focused, de-convoluted Home screen for a connected TV:
  * 1. Connected TV status hero card + live vitals summary
- * 2. ONE clear primary action tailored to the user's chosen [goal]
+ * 2. ONE clear primary action, with launcher designs right below it
  * 3. A single clean drawer trigger ("All TV tools & recovery") for every secondary tool.
  */
 @Composable
@@ -140,7 +140,6 @@ fun TvHubContent(
     title: String,
     subtitle: String,
     state: UiState,
-    goal: OnboardingGoal = OnboardingGoal.SAFE_DEBLOAT,
     themeMode: AppThemeMode = AppThemeMode.DARK,
     onThemeModeChange: (AppThemeMode) -> Unit = {},
     canRename: Boolean = true,
@@ -160,9 +159,13 @@ fun TvHubContent(
         subtitle = subtitle,
         onBack = onDisconnect,
         actions = {
-            IconButton(onClick = onDisconnect, enabled = !state.busy) { Icon(Icons.Swap, "Switch TV") }
             ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
-            IconButton(onClick = onSettings) { Icon(Icons.Settings, "Settings") }
+            OverflowMenu(
+                listOf(
+                    OverflowMenuItem("Switch TV", rememberVectorPainter(Icons.Swap), enabled = !state.busy, onClick = onDisconnect),
+                    OverflowMenuItem("Settings", rememberVectorPainter(Icons.Settings), onClick = onSettings),
+                ),
+            )
         },
     ) {
         state.updates.latestNew?.let { newer ->
@@ -190,34 +193,19 @@ fun TvHubContent(
         // 1. Connected TV Status Hero Card + Live Vitals
         item(key = "hero:status") {
             ConnectedHeroStatusCard(
-                goal = goal,
                 state = state,
                 onOpenVitals = { onOpen(Screen.MONITOR, VitalsOrigin) },
             )
         }
 
-        // 2. ONE clear primary action for the user's chosen goal
+        // 2. ONE clear primary action
         item(key = "hero:primary") {
-            val primaryIcon = when (goal) {
-                OnboardingGoal.SAFE_DEBLOAT -> Icons.Clean
-                OnboardingGoal.CLEAN_LAUNCHER -> Icons.Home
-                OnboardingGoal.CUSTOM_CONTROL -> Icons.Tune
-            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MainAction(
-                    text = goal.heroCta,
-                    icon = primaryIcon,
+                    text = "Clean TV now",
+                    icon = Icons.Clean,
                     enabled = !state.busy,
-                    onClick = {
-                        when (goal) {
-                            OnboardingGoal.CLEAN_LAUNCHER -> onOpen(
-                                Screen.DESIGNS,
-                                ContainerOrigin(hubRowKey(Screen.DESIGNS), ROW_CORNER),
-                            )
-                            OnboardingGoal.SAFE_DEBLOAT,
-                            OnboardingGoal.CUSTOM_CONTROL -> onDebloat()
-                        }
-                    },
+                    onClick = onDebloat,
                 )
                 Text(
                     text = "Automatic backup runs first. Nothing changes on your TV until you confirm.",
@@ -230,15 +218,26 @@ fun TvHubContent(
 
         // 3. Clean secondary access sheet for all other TV tools & recovery
         item(key = "tools:sheet_trigger") {
-            SegmentedListItem(
-                onClick = { showToolsSheet = true },
-                shapes = seg(0, 1),
-                colors = segColors(),
-                enabled = !state.busy,
-                leadingContent = { Icon(Icons.Apps, null) },
-                trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("Remote, Apps, Files, Tweaks, Designs, Restore & ADB Shell") },
-            ) { Text("All TV tools & recovery") }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SegmentedListItem(
+                    onClick = { onOpen(Screen.DESIGNS, ContainerOrigin(hubRowKey(Screen.DESIGNS), ROW_CORNER)) },
+                    shapes = seg(0, 2),
+                    colors = segColors(),
+                    enabled = !state.busy,
+                    leadingContent = { Icon(Icons.Home, null) },
+                    trailingContent = { Icon(Icons.Next, null) },
+                    supportingContent = { Text("Replace the ad-filled home screen with a clean one") },
+                ) { Text("Clean launcher") }
+                SegmentedListItem(
+                    onClick = { showToolsSheet = true },
+                    shapes = seg(1, 2),
+                    colors = segColors(),
+                    enabled = !state.busy,
+                    leadingContent = { Icon(Icons.Apps, null) },
+                    trailingContent = { Icon(Icons.Next, null) },
+                    supportingContent = { Text("Remote, Apps, Files, Tweaks, Designs, Restore & ADB Shell") },
+                ) { Text("All TV tools & recovery") }
+            }
         }
     }
 
@@ -269,7 +268,6 @@ fun TvHubContent(
 
 @Composable
 private fun ConnectedHeroStatusCard(
-    goal: OnboardingGoal,
     state: UiState,
     onOpenVitals: () -> Unit,
 ) {
@@ -303,15 +301,9 @@ private fun ConnectedHeroStatusCard(
                             )
                         }
                     }
-                    Text(
-                        text = goal.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.primary,
-                        fontWeight = FontWeight.Medium,
-                    )
                 }
                 Text(
-                    text = goal.heroSubtitle,
+                    text = "Remove ads and bloatware, set a clean home screen, or pick packages yourself.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                 )
@@ -426,13 +418,12 @@ fun TvHubPreview() {
             title = "Living Room TV",
             subtitle = "Android 11 · 192.168.1.108:5555",
             state = UiState(info = PREVIEW_INFO, monitor = MonitorUi(vitals = PREVIEW_VITALS)),
-            goal = OnboardingGoal.SAFE_DEBLOAT,
             themeMode = AppThemeMode.DARK,
         )
     }
 }
 
-@Preview(name = "TV hub launcher goal light", showBackground = true)
+@Preview(name = "TV hub light", showBackground = true)
 @Composable
 private fun TvHubLauncherLightPreview() {
     TvFreedomTheme(darkTheme = false) {
@@ -440,7 +431,6 @@ private fun TvHubLauncherLightPreview() {
             title = "Bedroom TV",
             subtitle = "Android 12 · 192.168.1.112:5555",
             state = UiState(info = PREVIEW_INFO, monitor = MonitorUi(vitals = PREVIEW_VITALS)),
-            goal = OnboardingGoal.CLEAN_LAUNCHER,
             themeMode = AppThemeMode.LIGHT,
         )
     }

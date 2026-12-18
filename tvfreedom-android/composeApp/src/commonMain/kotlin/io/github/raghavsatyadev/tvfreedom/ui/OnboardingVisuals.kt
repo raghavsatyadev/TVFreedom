@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.onboarding.DeviceLinkGraphic
-import io.github.raghavsatyadev.tvfreedom.store.Settings
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -58,15 +57,18 @@ private fun rememberMotionPhase(durationMillis: Int, label: String): Float {
     return value
 }
 
+/** What [TvCleanScreenGraphic] draws on the TV. */
+enum class TvScene { SAFE_DEBLOAT, CLEAN_LAUNCHER, CUSTOM_CONTROL }
+
 /**
- * Animated Android TV visual that adapts to the selected [goal]:
- * - [Settings.OnboardingGoal.SAFE_DEBLOAT]: ad banners fade out as a clean sweep reveals crisp app tiles.
- * - [Settings.OnboardingGoal.CLEAN_LAUNCHER]: minimalist ad-free home screen with animated focus ring.
- * - [Settings.OnboardingGoal.CUSTOM_CONTROL]: package grid with a live security scan beam.
+ * Animated Android TV visual that shows the given [scene]:
+ * - [TvScene.SAFE_DEBLOAT]: ad banners fade out as a clean sweep reveals crisp app tiles.
+ * - [TvScene.CLEAN_LAUNCHER]: minimalist ad-free home screen with animated focus ring.
+ * - [TvScene.CUSTOM_CONTROL]: package grid with a live security scan beam.
  */
 @Composable
 fun TvCleanScreenGraphic(
-    goal: Settings.OnboardingGoal,
+    scene: TvScene,
     modifier: Modifier = Modifier,
 ) {
     val phase = rememberMotionPhase(durationMillis = 3200, label = "tvClean")
@@ -133,8 +135,8 @@ fun TvCleanScreenGraphic(
         val innerLeft = left + pad
         val innerTop = top + pad
 
-        when (goal) {
-            Settings.OnboardingGoal.SAFE_DEBLOAT -> {
+        when (scene) {
+            TvScene.SAFE_DEBLOAT -> {
                 // Top ad banner dissolves as sweep passes across the screen
                 val sweepX = innerLeft + innerW * phase
                 val adAlpha = (1f - phase * 1.4f).coerceIn(0.08f, 0.72f)
@@ -165,7 +167,7 @@ fun TvCleanScreenGraphic(
                     cap = StrokeCap.Round,
                 )
             }
-            Settings.OnboardingGoal.CLEAN_LAUNCHER -> {
+            TvScene.CLEAN_LAUNCHER -> {
                 // Minimal clock pill top-right + clean 2x4 favourite grid
                 drawRoundRect(
                     color = primary.copy(alpha = 0.28f),
@@ -191,7 +193,7 @@ fun TvCleanScreenGraphic(
                     highlightIndex = (phase * 8f).toInt().coerceIn(0, 7),
                 )
             }
-            Settings.OnboardingGoal.CUSTOM_CONTROL -> {
+            TvScene.CUSTOM_CONTROL -> {
                 // Package grid with horizontal scan beam + guard pill
                 drawTileGrid(
                     left = innerLeft,
@@ -311,12 +313,12 @@ private val DevModeSteps = listOf(
     "Settings",
     "About",
     "Build ×7",
-    "Debugging ON",
+    "Turn on",
 )
 
 /**
  * Animated storyboard graphic illustrating the TV Settings → About → Build ×7 → Network Debugging
- * flow, used as the fallback visual inside `OnboardingMedia.Video`.
+ * flow.
  */
 @Composable
 fun TvDevModeRemoteGuide(modifier: Modifier = Modifier) {
@@ -348,7 +350,7 @@ fun TvDevModeRemoteGuide(modifier: Modifier = Modifier) {
                 )
             }
             Text(
-                text = "TV Remote Walkthrough",
+                text = "On your TV, open",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface,
@@ -407,7 +409,7 @@ fun TvDevModeRemoteGuide(modifier: Modifier = Modifier) {
 private fun TvCleanScreenGraphicDarkPreview() {
     TvFreedomTheme(darkTheme = true) {
         Box(Modifier.fillMaxWidth().height(190.dp)) {
-            TvCleanScreenGraphic(goal = Settings.OnboardingGoal.SAFE_DEBLOAT)
+            TvCleanScreenGraphic(scene = TvScene.SAFE_DEBLOAT)
         }
     }
 }

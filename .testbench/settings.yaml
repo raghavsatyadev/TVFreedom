@@ -37,6 +37,8 @@
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}
@@ -83,6 +85,8 @@
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "Looking for TVs"}
     - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}
@@ -110,6 +114,8 @@
     - {action: "press_back"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "More options"}
+    - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Report a problem|Appearance"}

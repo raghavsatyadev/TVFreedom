@@ -124,7 +124,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("Goal: ${vm.onboardingGoal.label} · TV debugging & pairing") },
+                supportingContent = { Text("TV debugging, pairing, safety & home look") },
             ) { Text("Re-run Setup Guide") }
         }
         if (DiagnosticsManager.currentConfig() != null) {
