@@ -57,7 +57,7 @@ Everything runs from your phone without a computer or root access. You check the
   </tr>
 </table>
 
-A sun/moon button in the top bar switches between light and dark themes with a circular reveal, first-time onboarding shows every feature and sets up your TV, and design cards expand into their preview screens. GitHub Release APKs include in-app update checks and opt-in local diagnostics for bug reports (never uploaded automatically).
+A sun/moon button in the top bar switches between light and dark themes with a circular reveal, first-time setup walks through turning on TV debugging and connecting over Wi-Fi, and design cards expand into their preview screens. GitHub Release APKs include in-app update checks and opt-in local diagnostics for bug reports (never uploaded automatically).
 
 ---
 
@@ -65,8 +65,8 @@ A sun/moon button in the top bar switches between light and dark themes with a c
 
 ### 1. Install on your phone
 1. Download **[TVFreedom.apk](https://github.com/raghavsatyadev/TVFreedom/releases/latest/download/TVFreedom.apk)** on your Android phone and open it to install (allow **Install unknown apps** for your browser or file manager if prompted).
-2. Allow **local network / Wi-Fi discovery** when asked so your phone can spot your TV on the same Wi-Fi (no account, location tracking, or root required).
-3. Walk through the short onboarding to pick your TV brand and how app suggestions are chosen (changeable anytime in Settings): **No AI** uses the built-in community lists for 131+ TV models and works offline for most TVs. Supported phones can also use **Gemini Nano** on-device, **Claude in Termux**, or **Claude API**.
+2. Walk through the first-run setup guide: it explains what TVFreedom does, shows how to turn on TV debugging, lets you allow **local network / Wi-Fi discovery** on newer Android versions, and lets you scan for your TV or enter its IP, port, and 6-digit pairing code right away (or choose **Connect later**).
+3. **No AI** is used by default and works offline with built-in lists for 520+ TV models. Supported phones can optionally pick **Gemini Nano**, **Claude in Termux**, or **Claude API** in **Settings**.
 
 ### 2. Turn on debugging on your TV (one time)
 1. **Unlock Developer options on your TV:**

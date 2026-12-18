@@ -73,6 +73,9 @@ interface TvLink {
     /** mDNS only (quick): used to find a TV again after its wireless debugging port moved. */
     suspend fun mdns(): List<Candidate>
 
+    /** Quick TCP reachability check before waiting on ADB authorization. */
+    suspend fun isReachable(host: String, port: Int, timeoutMs: Int = 2500): Boolean = true
+
     /** Uppercase colon-separated MD5 fingerprint matching the TV's "Allow debugging?" dialog. */
     fun keyFingerprint(): String = ""
 
@@ -85,8 +88,34 @@ interface TvLink {
             val t = text.trim()
             val host = t.substringBeforeLast(':', t).ifEmpty { return null }
             val port = if (':' in t) t.substringAfterLast(':').toIntOrNull() ?: return null else 5555
-            if (port !in 1..65535 || !Regex("^[A-Za-z0-9.-]+$").matches(host)) return null
+            if (port !in 1..65535 || validateHost(host) != null) return null
             return host to port
+        }
+
+        /** Validation error for a TV IPv4 address or hostname, or null when valid. */
+        fun validateHost(text: String): String? {
+            val host = text.trim()
+            if (host.isEmpty()) return "Enter the TV's IP address or host name."
+            if (host.any { it.isWhitespace() } || ':' in host || '/' in host) {
+                return "Enter only the IP address or host name here."
+            }
+            if (!Regex("^[A-Za-z0-9.-]+$").matches(host)) {
+                return "Use letters, numbers, dots, or hyphens only."
+            }
+            if (host.all { it.isDigit() || it == '.' }) {
+                val parts = host.split('.')
+                val validIpv4 = parts.size == 4 && parts.all { p ->
+                    p.isNotEmpty() && (p == "0" || !p.startsWith("0")) && (p.toIntOrNull() in 0..255)
+                }
+                if (!validIpv4) return "Enter a valid IPv4 address (for example 192.168.1.20)."
+            }
+            return null
+        }
+
+        /** Validation error for an ADB port (1..65535), or null when valid. */
+        fun validatePort(text: String): String? {
+            val port = text.trim().toIntOrNull()
+            return if (port != null && port in 1..65535) null else "Enter a port from 1 to 65535."
         }
     }
 }

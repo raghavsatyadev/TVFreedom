@@ -289,7 +289,7 @@ private fun LogView(lines: List<String>) {
 fun TypedConfirm(title: String, body: String, word: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     var typed by remember { mutableStateOf("") }
     AlertDialog(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Shield, null) },

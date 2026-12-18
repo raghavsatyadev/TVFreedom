@@ -39,7 +39,7 @@ fun LookPreview(look: TvLook, apps: List<String>, columns: Int, modifier: Modifi
     val cols = (look.columns ?: columns).coerceIn(3, 6)
     val focused = apps.firstOrNull()
     val accent = look.accent.takeIf { it.isNotEmpty() }?.let { parse(it) }
-    val tint = accent ?: focused?.let { appColor(it) } ?: Color(0xFF6750A4)
+    val tint = accent ?: focused?.let { appColor(it) } ?: Color(0xFF832E5C)
     val dark = Color(0xFF101014)
     val back = when {
         look.trueBlack -> Brush.verticalGradient(listOf(Color.Black, Color.Black))

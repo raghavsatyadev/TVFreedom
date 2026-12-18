@@ -124,7 +124,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                 colors = segColors(),
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
-                supportingContent = { Text("TV debugging, pairing, safety & home look") },
+                supportingContent = { Text("What TVFreedom does, TV debugging & Wi-Fi connect") },
             ) { Text("Re-run Setup Guide") }
         }
         if (DiagnosticsManager.currentConfig() != null) {

@@ -196,7 +196,7 @@ fun AppsContent(
 
     confirmToggle?.let { app ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmToggle = null },
             icon = { Icon(if (app.isDisabled) Icons.Done else Icons.Block, null) },
@@ -226,7 +226,7 @@ fun AppsContent(
 
     confirmUninstall?.let { app ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmUninstall = null },
             icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
@@ -369,7 +369,7 @@ private fun InstallInspectDialog(
         else -> "Updates the TV's copy from ${old.versionName.ifEmpty { old.versionCode }} to ${m.versionName.ifEmpty { m.versionCode }}. Its settings stay."
     }
     AlertDialog(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = { if (!busy) onDismiss() },
         icon = { Icon(Icons.Upload, null) },

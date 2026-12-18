@@ -130,23 +130,13 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     fun go(screen: Screen) = update { copy(screen = screen, notice = "") }
 
     fun finishSetup() {
-        settings.onboarded = true
-        go(if (tv?.connected == true) Screen.TV else Screen.CONNECT)
-    }
-
-    fun completeOnboarding(
-        autoBackup: Boolean,
-        stopUpdates: Boolean,
-        hideCritical: Boolean,
-        launcherStyle: String,
-    ) {
-        settings.autoBackupBeforeDebloat = autoBackup
-        settings.stopUpdates = stopUpdates
-        settings.hideCriticalSystemPackages = hideCritical
-        settings.preferredLauncherStyle = launcherStyle
+        cancelOnboardingWork()
         settings.onboarded = true
         go(if (tv?.connected == true && state.info != null) Screen.TV else Screen.CONNECT)
     }
+
+    internal var onboardingScanJob: kotlinx.coroutines.Job? = null
+    internal var onboardingConnectJob: kotlinx.coroutines.Job? = null
 
     private var checking: kotlinx.coroutines.Job? = null
 
@@ -463,6 +453,8 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     fun readBytes(p: okio.Path): ByteArray? = storage.readBytes(p)
 
     override fun onCleared() {
+        onboardingScanJob?.cancel()
+        onboardingConnectJob?.cancel()
         tv?.close()
     }
 }

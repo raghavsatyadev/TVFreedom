@@ -208,7 +208,7 @@ fun FilesContent(
 
     confirmDelete?.let { file ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmDelete = null },
             icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
@@ -232,7 +232,7 @@ fun FilesContent(
 
     f.offerVlcFor?.let { file ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissVlc,
             icon = { Icon(Icons.Movie, null) },
@@ -252,7 +252,7 @@ fun FilesContent(
 
     if (confirmVlcDownload) {
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmVlcDownload = false },
             icon = { Icon(Icons.Shield, null) },

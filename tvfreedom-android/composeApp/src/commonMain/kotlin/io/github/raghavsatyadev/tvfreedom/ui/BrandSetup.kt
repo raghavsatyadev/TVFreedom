@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /** Exact TV menu steps per brand so non-technical users don't hunt for Developer options. */
@@ -80,8 +81,24 @@ val BRAND_GUIDES: List<BrandGuide> = listOf(
 @Composable
 fun BrandSetupGuide(fingerprint: String = "") {
     var picked by rememberSaveable { mutableStateOf(0) }
-    val guide = BRAND_GUIDES.getOrElse(picked) { BRAND_GUIDES.first() }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    BrandSetupGuideContent(
+        picked = picked,
+        onPick = { picked = it },
+        fingerprint = fingerprint,
+    )
+}
+
+/** Stateless TV brand debugging steps so onboarding can store the selected brand in OnboardingAnswers. */
+@Composable
+fun BrandSetupGuideContent(
+    picked: Int,
+    onPick: (Int) -> Unit,
+    fingerprint: String = "",
+    modifier: Modifier = Modifier,
+) {
+    val safeIndex = picked.coerceIn(0, BRAND_GUIDES.lastIndex)
+    val guide = BRAND_GUIDES[safeIndex]
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -91,8 +108,8 @@ fun BrandSetupGuide(fingerprint: String = "") {
                 // TalkBack to read, and would otherwise be announced as just "Button".
                 val description = "${b.name} setup steps"
                 FilterChip(
-                    selected = i == picked,
-                    onClick = { picked = i },
+                    selected = i == safeIndex,
+                    onClick = { onPick(i) },
                     label = { Text(b.name) },
                     modifier = Modifier.semantics { contentDescription = description },
                 )
@@ -124,5 +141,31 @@ fun BrandSetupGuide(fingerprint: String = "") {
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),
             )
         }
+    }
+}
+
+@Preview(name = "Brand setup light", showBackground = true)
+@Composable
+private fun BrandSetupGuideLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        BrandSetupGuideContent(
+            picked = 0,
+            onPick = {},
+            fingerprint = "A1:B2:C3:D4",
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+@Preview(name = "Brand setup dark", showBackground = true)
+@Composable
+private fun BrandSetupGuideDarkPreview() {
+    TvFreedomTheme(darkTheme = true) {
+        BrandSetupGuideContent(
+            picked = 1,
+            onPick = {},
+            fingerprint = "A1:B2:C3:D4",
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }

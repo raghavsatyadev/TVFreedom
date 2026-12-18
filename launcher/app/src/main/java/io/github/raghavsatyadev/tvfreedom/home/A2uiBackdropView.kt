@@ -24,7 +24,7 @@ class A2uiBackdropView(ctx: Context) : View(ctx) {
     private var trueBlack = false
     private var baseColor = 0xFF0A0B10.toInt()
     private var topColor = 0xFF151825.toInt()
-    private var primaryGlow = 0xFF6750A4.toInt()
+    private var primaryGlow = 0xFF832E5C.toInt()
     private var secondaryGlow = 0xFF384B7A.toInt()
     private var customBgColor = 0
     private var isLight = false

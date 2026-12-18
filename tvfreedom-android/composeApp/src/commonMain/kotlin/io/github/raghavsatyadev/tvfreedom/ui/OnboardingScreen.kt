@@ -2,350 +2,341 @@
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingAnswers
+import io.github.raghavsatyadev.appkit.onboarding.OnboardingFeature
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowLabels
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowScaffold
-import io.github.raghavsatyadev.appkit.onboarding.OnboardingMedia
-import io.github.raghavsatyadev.appkit.onboarding.OnboardingOption
-import io.github.raghavsatyadev.appkit.onboarding.OnboardingSetupItem
-import io.github.raghavsatyadev.appkit.onboarding.OnboardingSetupStatus
+import io.github.raghavsatyadev.appkit.onboarding.OnboardingIcons
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingStep
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSummaryHighlight
-import io.github.raghavsatyadev.appkit.onboarding.ShieldPulseGraphic
 import io.github.raghavsatyadev.appkit.onboarding.rememberOnboardingFlowState
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
+import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
+import io.github.raghavsatyadev.tvfreedom.tv.TvLink
 
 private const val STEP_FEATURES = "features"
-private const val STEP_DEV_MODE = "dev_mode"
+private const val STEP_TV_DEBUGGING = "tv_debugging"
+private const val STEP_LOCAL_NETWORK = "local_network"
 private const val STEP_CONNECT_TV = "connect_tv"
-private const val STEP_SAFE_PRESET = "safe_preset"
-private const val STEP_LAUNCHER_CHOICE = "launcher_choice"
 private const val STEP_READY = "ready"
 
-private val LauncherStyles = listOf(
-    OnboardingOption(
-        id = "tvfreedom_clean",
-        title = "TVFreedom Minimal Grid",
-        subtitle = "Favourites row first, clean app grid, zero sponsored banners.",
-        icon = Icons.Home,
-        badge = "Recommended",
-    ),
-    OnboardingOption(
-        id = "tvfreedom_oled",
-        title = "OLED Pure Black",
-        subtitle = "True black background with vivid app tiles and clock screensaver.",
-        icon = Icons.DarkMode,
-    ),
-    OnboardingOption(
-        id = "tvfreedom_brand",
-        title = "Custom Branded Home",
-        subtitle = "Match your living room or signage with custom accent colours.",
-        icon = Icons.Tune,
-    ),
-)
-
-/** Thin stateful shell for TVFreedom's onboarding: every feature is introduced, nothing is switched off. */
+/** Thin stateful shell for TVFreedom's first-run setup and Re-run Setup Guide. */
 @Composable
 fun SetupScreen(vm: TvFreedomViewModel) {
     val s = vm.state
     var localNetGranted by remember { mutableStateOf(false) }
-    val localNetPerm = rememberPermission(Permission.LOCAL_NETWORK) { localNetGranted = it }
+    var localNetDenied by rememberSaveable { mutableStateOf(false) }
+    val localNetPerm = rememberPermission(Permission.LOCAL_NETWORK) { granted ->
+        localNetGranted = granted
+        if (!granted) localNetDenied = true
+    }
     val hasLocalNet = localNetGranted || localNetPerm.granted
+    val showLocalNetworkStep = rememberSaveable { !hasLocalNet }
 
-    var autoBackup by rememberSaveable { mutableStateOf(vm.settings.autoBackupBeforeDebloat) }
-    var stopUpdates by rememberSaveable { mutableStateOf(vm.settings.stopUpdates) }
-    var hideCritical by rememberSaveable { mutableStateOf(vm.settings.hideCriticalSystemPackages) }
+    DisposableEffect(Unit) {
+        onDispose { vm.cancelOnboardingWork() }
+    }
 
     val connectedName = s.savedTv?.displayName ?: s.info?.let { "${it.brand} ${it.model}".trim() }
-    val connectedAddress = s.info?.host
+    val connectedAddress = s.info?.host ?: s.savedTv?.address
+    val initialParsed = remember(vm.typedAddress) { TvLink.parseAddress(vm.typedAddress) }
 
     TvFreedomOnboardingContent(
-        initialLauncherStyle = vm.settings.preferredLauncherStyle,
         themeMode = vm.themeMode,
         onThemeModeChange = vm::pickThemeMode,
+        showLocalNetworkStep = showLocalNetworkStep,
         localNetworkGranted = hasLocalNet,
+        localNetworkDenied = localNetDenied,
         onRequestLocalNetwork = { localNetPerm.ask() },
-        busy = s.busy,
-        busyHeadline = s.headline,
-        notice = s.notice,
+        initialIp = initialParsed?.first.orEmpty(),
+        initialPort = initialParsed?.second?.toString() ?: "5555",
+        scanning = s.onboardingScanning,
+        stage = s.onboardingConnectStage,
         candidates = s.candidates,
-        typedAddress = vm.typedAddress,
-        onTypedAddressChange = { vm.typedAddress = it },
-        showPairForm = s.showPair,
-        pairAddress = s.pairAddress,
+        savedTvs = s.savedTvs,
         keyFingerprint = s.keyFingerprint,
         connectedTvName = connectedName,
         connectedTvAddress = connectedAddress,
-        autoBackup = autoBackup,
-        onToggleAutoBackup = { autoBackup = !autoBackup },
-        stopUpdates = stopUpdates,
-        onToggleStopUpdates = { stopUpdates = !stopUpdates },
-        hideCritical = hideCritical,
-        onToggleHideCritical = { hideCritical = !hideCritical },
-        onScanTvs = vm::discover,
-        onConnectAddress = vm::connect,
-        onOpenPair = vm::showPair,
-        onHidePair = vm::hidePair,
-        onPair = vm::pair,
-        onSkip = vm::finishSetup,
-        onComplete = { launcherStyle ->
-            vm.completeOnboarding(
-                autoBackup = autoBackup,
-                stopUpdates = stopUpdates,
-                hideCritical = hideCritical,
-                launcherStyle = launcherStyle,
-            )
+        connectedAndroidVersion = s.info?.android,
+        onStepShown = { stepId ->
+            if (stepId == STEP_CONNECT_TV && hasLocalNet && !s.searched && s.info == null) {
+                vm.startOnboardingScan(userTriggered = false)
+            }
         },
+        onScanTvs = { vm.startOnboardingScan(userTriggered = true) },
+        onConnectManual = vm::connectFromOnboarding,
+        onConnectSaved = vm::connectSavedFromOnboarding,
+        onPair = vm::pairFromOnboarding,
+        onRetry = { host, port, pairHost, pairPort, pairCode ->
+            val failed = s.onboardingConnectStage as? OnboardingConnectStage.Failed
+            if (failed?.isPairing == true) {
+                vm.pairFromOnboarding(pairHost, pairPort, pairCode)
+            } else {
+                vm.connectFromOnboarding(host, port)
+            }
+        },
+        onDismissError = vm::resetOnboardingConnectError,
+        onSkip = vm::finishSetup,
+        onComplete = vm::finishSetup,
     )
 }
 
 /**
- * Stateless, previewable onboarding flow for TVFreedom. Step 1 shows what the app does, then the
- * user enables TV debugging, scans Wi-Fi or pairs with an Android 11+ code, sets the safety
- * options and picks a home screen look directly inside the flow.
+ * Stateless, previewable first-run flow for TVFreedom:
+ * 1. What TVFreedom does (read-only features)
+ * 2. Turn on TV developer options and network/wireless debugging (numbered steps)
+ * 3. Optional local network permission on Android 37+ when not granted yet
+ * 4. Connect to the TV inside the flow (live scan, manual IP/port validation, secret pairing, live progress)
+ * 5. Ready summary with real TV status, read-only safety note, and next step.
  */
 @Composable
 fun TvFreedomOnboardingContent(
-    initialLauncherStyle: String = "tvfreedom_clean",
     themeMode: AppThemeMode = AppThemeMode.DARK,
     onThemeModeChange: (AppThemeMode) -> Unit = {},
+    showLocalNetworkStep: Boolean = false,
     localNetworkGranted: Boolean = true,
+    localNetworkDenied: Boolean = false,
     onRequestLocalNetwork: () -> Unit = {},
-    busy: Boolean = false,
-    busyHeadline: String = "",
-    notice: String = "",
+    initialIp: String = "",
+    initialPort: String = "5555",
+    scanning: Boolean = false,
+    stage: OnboardingConnectStage = OnboardingConnectStage.Idle,
     candidates: List<Candidate> = emptyList(),
-    typedAddress: String = "",
-    onTypedAddressChange: (String) -> Unit = {},
-    showPairForm: Boolean = false,
-    pairAddress: String = "",
+    savedTvs: List<SavedTv> = emptyList(),
     keyFingerprint: String = "",
     connectedTvName: String? = null,
     connectedTvAddress: String? = null,
-    autoBackup: Boolean = true,
-    onToggleAutoBackup: () -> Unit = {},
-    stopUpdates: Boolean = true,
-    onToggleStopUpdates: () -> Unit = {},
-    hideCritical: Boolean = true,
-    onToggleHideCritical: () -> Unit = {},
+    connectedAndroidVersion: String? = null,
+    onStepShown: (String) -> Unit = {},
     onScanTvs: () -> Unit = {},
-    onConnectAddress: (String) -> Unit = {},
-    onOpenPair: (String) -> Unit = {},
-    onHidePair: () -> Unit = {},
-    onPair: (String, String) -> Unit = { _, _ -> },
+    onConnectManual: (host: String, port: String) -> Unit = { _, _ -> },
+    onConnectSaved: (SavedTv) -> Unit = {},
+    onPair: (host: String, port: String, code: String) -> Unit = { _, _, _ -> },
+    onRetry: (host: String, port: String, pairHost: String, pairPort: String, pairCode: String) -> Unit = { _, _, _, _, _ -> },
+    onDismissError: () -> Unit = {},
     onSkip: (() -> Unit)? = null,
-    onComplete: (String) -> Unit = {},
+    onComplete: () -> Unit = {},
 ) {
-    var devModeChecked by rememberSaveable { mutableStateOf(false) }
+    val startAnswers = remember(initialIp, initialPort) {
+        OnboardingAnswers()
+            .withText("$STEP_CONNECT_TV.ip", initialIp)
+            .withText("$STEP_CONNECT_TV.port", initialPort)
+    }
 
     val flowState = rememberOnboardingFlowState(
-        initialAnswers = OnboardingAnswers()
-            .withOption(STEP_LAUNCHER_CHOICE, initialLauncherStyle),
-        onComplete = { answers ->
-            onComplete(answers.selectedOption(STEP_LAUNCHER_CHOICE) ?: initialLauncherStyle)
-        },
-    ) { answers ->
-        val launcherStyle = answers.selectedOption(STEP_LAUNCHER_CHOICE) ?: initialLauncherStyle
+        initialAnswers = startAnswers,
+        onComplete = { onComplete() },
+    ) {
         val tvConnected = connectedTvName != null
-
         buildList {
-            // Step 1: What the app does
             add(
                 OnboardingStep.WalkthroughStep(
                     id = STEP_FEATURES,
                     eyebrow = "Welcome to TVFreedom",
                     title = "A clean TV without ads",
-                    subtitle = "Everything below is included. Next, a short setup.",
-                    media = OnboardingMedia.Graphic {
-                        TvCleanScreenGraphic(scene = TvScene.SAFE_DEBLOAT, modifier = it)
-                    },
-                    highlights = listOf(
-                        "Remove ads and bloatware with safe presets for 520+ TV models.",
-                        "Swap the ad-filled home screen for a fast, clean launcher.",
-                        "Review every package yourself and undo any change later.",
+                    subtitle = "Manage what runs on your TV from this phone over Wi-Fi.",
+                    features = listOf(
+                        OnboardingFeature(
+                            title = "Remove ads and bloatware",
+                            description = "Checks your TV against safe lists for 520+ models, or picks apps by hand.",
+                            icon = OnboardingIcons.Sparkle,
+                        ),
+                        OnboardingFeature(
+                            title = "Clean home screen and clock",
+                            description = "Replaces ad-heavy TV menus with a fast launcher and a clock screensaver.",
+                            icon = Icons.Home,
+                        ),
+                        OnboardingFeature(
+                            title = "Built-in safety and backup",
+                            description = "Essential TV apps stay locked. Every run saves a restore point so you can undo changes.",
+                            icon = OnboardingIcons.Shield,
+                        ),
+                        OnboardingFeature(
+                            title = "Remote, apps, and files",
+                            description = "Send apps, files, and remote keys over Wi-Fi without a computer.",
+                            icon = Icons.Remote,
+                        ),
                     ),
                 )
             )
 
-            // Step 2: TV Developer Mode & local network prerequisites
             add(
-                OnboardingStep.SetupStep(
-                    id = STEP_DEV_MODE,
-                    eyebrow = "Step 2 · TV preparation",
+                OnboardingStep.CustomStep(
+                    id = STEP_TV_DEBUGGING,
+                    eyebrow = "TV setup",
                     title = "Turn on TV debugging",
-                    subtitle = "Enable Network or Wireless debugging on your TV and keep both on the same Wi-Fi.",
-                    media = OnboardingMedia.Graphic { TvDevModeRemoteGuide(it) },
-                    items = listOf(
-                        OnboardingSetupItem(
-                            id = "local_network",
-                            title = "Allow local Wi-Fi discovery",
-                            subtitle = "Lets TVFreedom find Android TVs on your home network.",
-                            actionLabel = if (localNetworkGranted) "Allowed" else "Allow access",
-                            status = if (localNetworkGranted) OnboardingSetupStatus.Completed else OnboardingSetupStatus.Pending,
-                            icon = Icons.Wifi,
-                            onAction = onRequestLocalNetwork,
-                        ),
-                        OnboardingSetupItem(
-                            id = "tv_dev_mode",
-                            title = "Developer options & debugging ON",
-                            subtitle = "On TV: Settings → About → press OK on Build 7 times → enable Network/Wireless debugging.",
-                            actionLabel = if (devModeChecked || tvConnected) "Done" else "Mark ready",
-                            status = if (devModeChecked || tvConnected) OnboardingSetupStatus.Completed else OnboardingSetupStatus.Pending,
-                            icon = Icons.Tv,
-                            onAction = { devModeChecked = true },
-                        ),
-                    ),
-                )
+                    subtitle = "Enable Developer options on your TV and keep both devices on the same Wi-Fi.",
+                ) {
+                    val pickedBrand = answers.text(STEP_TV_DEBUGGING)?.toIntOrNull() ?: 0
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        BrandSetupGuideContent(
+                            picked = pickedBrand,
+                            onPick = { index -> updateAnswers { it.withText(STEP_TV_DEBUGGING, index.toString()) } },
+                            fingerprint = keyFingerprint,
+                        )
+                        DebuggingModesCard()
+                    }
+                }
             )
 
-            // Step 3: Live in-flow LAN scan, IP connect & Android 11+ wireless pairing
+            if (showLocalNetworkStep) {
+                add(
+                    OnboardingStep.PermissionStep(
+                        id = STEP_LOCAL_NETWORK,
+                        eyebrow = "Wi-Fi discovery",
+                        title = "Allow local network access",
+                        subtitle = "Lets TVFreedom find Android TVs on your Wi-Fi automatically.",
+                        granted = localNetworkGranted,
+                        actionLabel = "Allow local network",
+                        onRequest = onRequestLocalNetwork,
+                        reasons = listOf(
+                            OnboardingFeature(
+                                title = "Automatic TV discovery",
+                                description = "Finds TVs on your home network without typing IP addresses.",
+                                icon = Icons.Wifi,
+                            ),
+                        ),
+                        required = false,
+                        notNowLabel = "Not now",
+                        deniedMessage = if (localNetworkDenied && !localNetworkGranted) {
+                            "Wi-Fi discovery is off. You can still enter your TV's IP address on the next screen."
+                        } else {
+                            null
+                        },
+                    )
+                )
+            }
+
             add(
-                OnboardingStep.WalkthroughStep(
+                OnboardingStep.CustomStep(
                     id = STEP_CONNECT_TV,
-                    eyebrow = "Step 3 · Wireless ADB",
-                    title = if (tvConnected) "Your TV is linked" else "Connect your TV right here",
+                    eyebrow = "Connect",
+                    title = if (tvConnected) "Connected to $connectedTvName" else "Connect your TV",
                     subtitle = if (tvConnected) {
-                        "Connected to $connectedTvName. You can continue with the setup."
+                        "Your TV is ready on ${connectedTvAddress.orEmpty()}."
                     } else {
-                        "Scan Wi-Fi, enter your TV's IP:port, or pair with an Android 11+ code. You can also connect later."
+                        "Pick a TV found on your Wi-Fi, or enter its IP address and port."
                     },
-                    media = OnboardingMedia.Graphic {
-                        TvWirelessLinkGraphic(
-                            connected = tvConnected,
-                            connectedLabel = connectedTvName,
-                            modifier = it,
-                        )
-                    },
-                    interactiveDemo = { demoModifier ->
-                        InFlowTvConnectPanel(
-                            modifier = demoModifier,
-                            busy = busy,
-                            busyHeadline = busyHeadline,
-                            notice = notice,
-                            candidates = candidates,
-                            typedAddress = typedAddress,
-                            onTypedAddressChange = onTypedAddressChange,
-                            showPairForm = showPairForm,
-                            pairAddress = pairAddress,
-                            keyFingerprint = keyFingerprint,
-                            connectedTvName = connectedTvName,
-                            connectedTvAddress = connectedTvAddress,
-                            onScanTvs = onScanTvs,
-                            onConnectAddress = onConnectAddress,
-                            onOpenPair = onOpenPair,
-                            onHidePair = onHidePair,
-                            onPair = onPair,
-                        )
-                    },
-                    primaryActionLabel = if (tvConnected) "Continue" else "Continue (connect later)",
-                )
+                    primaryActionLabel = if (tvConnected) "Continue" else "Connect later",
+                ) {
+                    OnboardingConnectPanel(
+                        answers = answers,
+                        onUpdateAnswers = ::updateAnswers,
+                        localNetworkGranted = localNetworkGranted,
+                        onRequestLocalNetwork = onRequestLocalNetwork,
+                        scanning = scanning,
+                        stage = stage,
+                        candidates = candidates,
+                        savedTvs = savedTvs,
+                        keyFingerprint = keyFingerprint,
+                        connectedTvName = connectedTvName,
+                        connectedTvAddress = connectedTvAddress,
+                        connectedAndroidVersion = connectedAndroidVersion,
+                        onScanTvs = onScanTvs,
+                        onConnectManual = onConnectManual,
+                        onConnectSaved = onConnectSaved,
+                        onPair = onPair,
+                        onRetry = onRetry,
+                        onDismissError = onDismissError,
+                    )
+                }
             )
 
-            // Step 4: Safety options for every change the app makes
-            add(
-                OnboardingStep.SetupStep(
-                    id = STEP_SAFE_PRESET,
-                    eyebrow = "Step 4 · Safety",
-                    title = "Set your safety guardrails",
-                    subtitle = "These apply to every change on your TV. You can undo any of them later.",
-                    media = OnboardingMedia.Graphic { ShieldPulseGraphic(it) },
-                    items = listOf(
-                        OnboardingSetupItem(
-                            id = "auto_backup",
-                            title = "Automatic backup before changes",
-                            subtitle = "Saves a restore point on this phone, so one tap brings everything back.",
-                            actionLabel = if (autoBackup) "Enabled" else "Enable",
-                            status = if (autoBackup) OnboardingSetupStatus.Completed else OnboardingSetupStatus.Skipped,
-                            icon = Icons.History,
-                            onAction = onToggleAutoBackup,
-                        ),
-                        OnboardingSetupItem(
-                            id = "hide_critical",
-                            title = "Hide critical system packages",
-                            subtitle = "Prevents accidental disabling of Wi-Fi, Bluetooth, input, or boot services.",
-                            actionLabel = if (hideCritical) "Protected" else "Off",
-                            status = if (hideCritical) OnboardingSetupStatus.Completed else OnboardingSetupStatus.NeedsAttention("Expert mode"),
-                            icon = Icons.Shield,
-                            onAction = onToggleHideCritical,
-                        ),
-                        OnboardingSetupItem(
-                            id = "stop_updates",
-                            title = "Pause firmware nag updates",
-                            subtitle = "Turns off OEM update nags where supported. Reversible anytime.",
-                            actionLabel = if (stopUpdates) "Enabled" else "Keep ON",
-                            status = if (stopUpdates) OnboardingSetupStatus.Completed else OnboardingSetupStatus.Skipped,
-                            icon = Icons.Update,
-                            onAction = onToggleStopUpdates,
-                        ),
-                    ),
-                )
-            )
-
-            // Step 5: Look of the TV home screen (changeable later in Launcher designs)
-            add(
-                OnboardingStep.ChoiceStep(
-                    id = STEP_LAUNCHER_CHOICE,
-                    eyebrow = "Step 5 · TV home screen",
-                    title = "Choose your clean TV look",
-                    subtitle = "Used when you install the TVFreedom home screen. Change it anytime in Launcher designs.",
-                    media = OnboardingMedia.Graphic {
-                        TvCleanScreenGraphic(scene = TvScene.CLEAN_LAUNCHER, modifier = it)
-                    },
-                    options = LauncherStyles,
-                )
-            )
-
-            // Final ReadyStep
-            val styleLabel = LauncherStyles.firstOrNull { it.id == launcherStyle }?.title ?: "TVFreedom Minimal Grid"
             add(
                 OnboardingStep.ReadyStep(
                     id = STEP_READY,
                     eyebrow = "All set",
                     title = if (tvConnected) "Ready for $connectedTvName" else "Your TVFreedom setup is ready",
-                    subtitle = "Clean your TV from the home screen. Remote, files and every other tool are one tap below.",
-                    media = OnboardingMedia.Graphic { TvCleanScreenGraphic(scene = TvScene.CLEAN_LAUNCHER, modifier = it) },
-                    summaryItems = buildList {
-                        add(
-                            OnboardingSummaryHighlight(
-                                "TV status",
-                                if (tvConnected) "$connectedTvName (${connectedTvAddress.orEmpty()})" else "Ready to connect on Home",
-                                Icons.Tv,
-                            )
-                        )
-                        add(
-                            OnboardingSummaryHighlight(
-                                "Guardrails",
-                                listOf(
-                                    if (autoBackup) "Auto-backup on" else "Auto-backup off",
-                                    if (hideCritical) "critical apps hidden" else "all packages visible",
-                                ).joinToString(", "),
-                                Icons.Shield,
-                            )
-                        )
-                        add(OnboardingSummaryHighlight("Launcher look", styleLabel, Icons.Home))
+                    subtitle = if (tvConnected) {
+                        "Nothing changes on your TV until you review the list and type GO."
+                    } else {
+                        "You can connect your TV anytime from the home screen."
                     },
-                    primaryActionLabel = if (tvConnected) "Open ${connectedTvName ?: "TV"}" else "Open TVFreedom",
+                    summaryItems = listOf(
+                        OnboardingSummaryHighlight(
+                            label = "TV status",
+                            value = if (tvConnected) "$connectedTvName (${connectedTvAddress.orEmpty()})" else "Not connected yet",
+                            icon = Icons.Tv,
+                        ),
+                        OnboardingSummaryHighlight(
+                            label = "Safety",
+                            value = "Backups save before changes, critical TV apps stay locked, and Restore undoes runs.",
+                            icon = Icons.Shield,
+                        ),
+                        OnboardingSummaryHighlight(
+                            label = "Next step",
+                            value = if (tvConnected) {
+                                "Open your TV to review the clean-up plan, apps, or home screen designs."
+                            } else {
+                                "Turn on debugging on your TV, then tap Scan Wi-Fi on the home screen."
+                            },
+                            icon = Icons.Next,
+                        ),
+                    ),
+                    primaryActionLabel = if (tvConnected) "Open $connectedTvName" else "Open TVFreedom",
                 )
             )
         }
+    }
+
+    val currentStepId = flowState.currentStep?.id
+    LaunchedEffect(currentStepId) {
+        if (currentStepId != null) onStepShown(currentStepId)
     }
 
     OnboardingFlowScaffold(
         state = flowState,
         labels = OnboardingFlowLabels(skip = "Skip"),
         onSkip = onSkip,
-        topBarTrailing = { ExpressiveThemeToggleButton(themeMode, onThemeModeChange) },
+        topBarTrailing = { ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange) },
     )
+}
+
+@Composable
+private fun DebuggingModesCard() {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Two debugging options", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "Network debugging (port 5555): Older Android TV, Xiaomi / Mi TV, NVIDIA Shield, and Fire TV. Enter the TV's IP and port 5555, then approve the prompt on the TV.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Text(
+                text = "Wireless debugging (6-digit code): Google TV and Android TV 11+. Turn on Wireless debugging, then open Pair device with pairing code if this phone is not paired yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Preview(name = "Onboarding dark", showBackground = true)
@@ -356,6 +347,7 @@ private fun TvFreedomOnboardingDarkPreview() {
             themeMode = AppThemeMode.DARK,
             connectedTvName = "Living Room TV",
             connectedTvAddress = "192.168.1.108:5555",
+            connectedAndroidVersion = "11",
         )
     }
 }

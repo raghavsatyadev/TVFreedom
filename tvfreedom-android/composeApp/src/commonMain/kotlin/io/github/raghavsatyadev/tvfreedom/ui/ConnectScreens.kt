@@ -46,7 +46,12 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
     var renaming by remember { mutableStateOf<SavedTv?>(null) }
     var forgetting by remember { mutableStateOf<SavedTv?>(null) }
 
-    LaunchedEffect(Unit) {
+    // Without network access Android answers every search with its own device picker, so only search
+    // unasked once access is granted. Tapping Scan asks for access first.
+    val localNetwork = rememberPermission(Permission.LOCAL_NETWORK) { vm.discover() }
+    val canSearch = localNetwork.granted
+    LaunchedEffect(canSearch) {
+        if (!canSearch) return@LaunchedEffect
         if (!s.searched && !s.busy) vm.discover()
         while (true) {
             delay(10_000)
@@ -60,7 +65,7 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
         typedAddress = vm.typedAddress,
         onTypedAddressChange = { vm.typedAddress = it },
         onThemeModeChange = vm::pickThemeMode,
-        onDiscover = vm::discover,
+        onDiscover = { if (localNetwork.granted) vm.discover() else localNetwork.ask() },
         onSettings = { vm.go(Screen.SETTINGS) },
         onConnectSaved = { saved, origin -> vm.openFrom(Screen.TV, origin) { connectSaved(saved) } },
         onConnectCandidate = { c -> if (c.pairing) vm.showPair(c.address) else vm.connect(c.address) },
@@ -125,7 +130,7 @@ fun ConnectHomeContent(
         title = "TVFreedom",
         state = state,
         actions = {
-            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
+            ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange)
             OverflowMenu(
                 listOf(
                     OverflowMenuItem("Rescan", rememberVectorPainter(Icons.Refresh), enabled = !state.busy, onClick = onDiscover),

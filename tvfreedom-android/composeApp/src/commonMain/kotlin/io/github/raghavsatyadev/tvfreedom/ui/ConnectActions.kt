@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.lifecycle.viewModelScope
+import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.tv.ConnectResult
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
@@ -174,7 +175,7 @@ private suspend fun TvFreedomViewModel.tryConnectAddress(host: String, port: Int
     return null
 }
 
-private suspend fun TvFreedomViewModel.relocateBySerial(serial: String, wide: Boolean): Tv? {
+internal suspend fun TvFreedomViewModel.relocateBySerial(serial: String, wide: Boolean): Tv? {
     val found = if (wide) link.find() else link.mdns()
     for (c in found.filter { !it.pairing }) {
         val (h, p) = TvLink.parseAddress(c.address) ?: continue
@@ -187,11 +188,12 @@ private suspend fun TvFreedomViewModel.relocateBySerial(serial: String, wide: Bo
     return null
 }
 
-internal suspend fun TvFreedomViewModel.finishConnect(t: Tv) {
+internal suspend fun TvFreedomViewModel.finishConnect(t: Tv): TvInfo? {
     val ops = TvOps(t, t.address)
     if (!ops.isTv()) {
         t.close()
-        return tell("${t.address} is not a TV.")
+        tell("${t.address} is not a TV.")
+        return null
     }
     ops.key("KEYCODE_WAKEUP")
     val info = ops.identify()
@@ -219,4 +221,5 @@ internal suspend fun TvFreedomViewModel.finishConnect(t: Tv) {
         )
     }
     refreshTvVitalsQuietly()
+    return info
 }

@@ -18,6 +18,19 @@ import okio.Path
 
 enum class Screen { SETUP, CONNECT, TV, PLAN, RUN, RESTORE, SETTINGS, HOME, DESIGNS, DESIGN_PREVIEW, CUSTOMIZE_DESIGN, MONITOR, APPS, REMOTE, FILES, TWEAKS, SHELL, ACCESS, CHANGELOG }
 
+/** Live progress while connecting or pairing inside first-run onboarding. */
+sealed interface OnboardingConnectStage {
+    data object Idle : OnboardingConnectStage
+    data class CheckingReachability(val address: String) : OnboardingConnectStage
+    data class WaitingApproval(val address: String) : OnboardingConnectStage
+    data class NeedsPairing(val address: String, val message: String) : OnboardingConnectStage
+    data class Pairing(val address: String) : OnboardingConnectStage
+    data class FindingAfterPair(val host: String) : OnboardingConnectStage
+    data class ReadingInfo(val address: String) : OnboardingConnectStage
+    data class Connected(val name: String, val address: String, val android: String) : OnboardingConnectStage
+    data class Failed(val address: String, val message: String, val isPairing: Boolean = false) : OnboardingConnectStage
+}
+
 /** How a run ended, for the result screen: free RAM in MB before and after, and the TV's screen after the restart. */
 data class Outcome(
     val ok: Boolean,
@@ -45,6 +58,8 @@ data class UiState(
     val keyFingerprint: String = "",
     val showPair: Boolean = false,
     val pairAddress: String = "",
+    val onboardingScanning: Boolean = false,
+    val onboardingConnectStage: OnboardingConnectStage = OnboardingConnectStage.Idle,
     val info: TvInfo? = null,
     val plan: Plan? = null,
     val planFacts: Facts? = null,

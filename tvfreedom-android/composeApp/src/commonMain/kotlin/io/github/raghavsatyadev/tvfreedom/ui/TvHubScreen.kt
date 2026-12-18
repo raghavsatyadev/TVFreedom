@@ -159,7 +159,7 @@ fun TvHubContent(
         subtitle = subtitle,
         onBack = onDisconnect,
         actions = {
-            ExpressiveThemeToggleButton(themeMode, onThemeModeChange)
+            ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange)
             OverflowMenu(
                 listOf(
                     OverflowMenuItem("Switch TV", rememberVectorPainter(Icons.Swap), enabled = !state.busy, onClick = onDisconnect),

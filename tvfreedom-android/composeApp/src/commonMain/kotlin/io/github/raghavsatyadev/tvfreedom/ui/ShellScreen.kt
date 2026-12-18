@@ -217,7 +217,7 @@ fun ShellContent(
 
     pendingConfirm?.let { cmd ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { pendingConfirm = null },
             icon = { Icon(Icons.Warning, null, tint = MaterialTheme.colorScheme.error) },

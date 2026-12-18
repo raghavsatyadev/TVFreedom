@@ -32,7 +32,7 @@ class Palette private constructor(val seed: Int) {
     val inverseOnSurface = ROLES.inverseOnSurface().getArgb(s)  // focused ink
 
     companion object {
-        const val DEFAULT_SEED = 0xFF6750A4.toInt() // Material baseline purple
+        const val DEFAULT_SEED = 0xFF832E5C.toInt() // TVFreedom plum
 
         private val ROLES = MaterialDynamicColors()
 

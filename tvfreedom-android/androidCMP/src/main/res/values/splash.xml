@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand indigo behind the white TV; values-night swaps in a deep ink. -->
-    <color name="splash_background">#FF4B2EFF</color>
+    <!-- Brand plum behind the white TV; values-night swaps in a deep ink. -->
+    <color name="splash_background">#FF832E5C</color>
 
     <!-- The launch theme: the system splash, then the app theme once the first frame is drawn.
          Android 11 and lower show the static icon; values-v31 plays the animated one. -->

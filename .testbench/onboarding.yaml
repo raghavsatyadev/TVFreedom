@@ -1,5 +1,5 @@
 # TVFreedom setup guide. Fresh install (pm clear): emulators only.
-# No TV is needed: step 3 always uses "Continue (connect later)".
+# No TV is needed: step 3 uses "Connect later" or tests invalid/unreachable validation.
 
 - id: tvfreedom_onboarding_safe_debloat
   name: "Onboarding: feature tour, connect later, persists"
@@ -21,28 +21,24 @@
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
-    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "assert_ui_text", value: "Step 1 of 4"}
+    - {action: "assert_ui_text", value: "Remove ads and bloatware"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Mark ready"}
-    - {action: "tap_text", target: "Mark ready"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_not_text", value: "Mark ready"}
+    - {action: "scroll_to_text", target: "Two debugging options"}
+    - {action: "assert_ui_text", value: "Two debugging options"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV right here"}
-    - {action: "tap_text", target: "Continue (connect later)"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Set your safety guardrails"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Choose your clean TV look"}
-    - {action: "tap_text", target: "Continue"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "scroll_to_text", target: "Connecting is optional"}
+    - {action: "assert_ui_text", value: "Connecting is optional"}
+    - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Guardrails"}
-    - {action: "assert_ui_text", value: "Guardrails"}
+    - {action: "scroll_to_text", target: "Safety"}
+    - {action: "assert_ui_text", value: "Safety"}
+    - {action: "assert_ui_text", value: "Not connected yet"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
@@ -53,17 +49,17 @@
     - {action: "assert_ui_text", value: "Connect your TV"}
     - {action: "assert_ui_not_text", value: "A clean TV without ads"}
   visual_expectations:
-    - "Six-segment progress bar over an illustrated first step with three information points, nothing to pick"
-    - "Guardrails step lists backup, critical packages and update items with Done pills"
-    - "Ends on the 'Connect your TV' home; relaunch does not show onboarding again"
+    - "Four-segment progress bar over read-only feature rows, nothing to pick"
+    - "TV debugging step lists numbered brand steps plus port 5555 and pairing-code notes"
+    - "Ready step shows Not connected yet, safety summary, and lands on Connect your TV"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
     - "Unhandled error banner or stacktrace visible on screen"
     - "Onboarding shown again after relaunch"
 
-- id: tvfreedom_onboarding_launcher_look
-  name: "Onboarding: in-app Back, launcher look choice"
+- id: tvfreedom_onboarding_back_and_connect_form
+  name: "Onboarding: in-app Back, brand steps, manual IP and pairing entry"
   journey: onboarding
   driver: androidworld
   tier: nightly
@@ -82,38 +78,35 @@
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
-    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "assert_ui_text", value: "Step 1 of 4"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
     - {action: "tap_text", target: "Back"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
-    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "assert_ui_text", value: "Step 1 of 4"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Mark ready"}
-    - {action: "tap_text", target: "Mark ready"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_not_text", value: "Mark ready"}
+    - {action: "tap_text", target: "Xiaomi / Mi TV setup steps"}
+    - {action: "wait", value: "1"}
+    - {action: "scroll_to_text", target: "Turn on USB & Network debugging"}
+    - {action: "assert_ui_text", value: "Turn on USB & Network debugging"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV right here"}
-    - {action: "tap_text", target: "Continue (connect later)"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Set your safety guardrails"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Choose your clean TV look"}
-    - {action: "scroll_to_text", target: "OLED Pure Black"}
-    - {action: "tap_text", target: "OLED Pure Black"}
-    - {action: "wait", value: "1.5"}
-    - {action: "tap_text", target: "Continue"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "scroll_to_text", target: "TV IP address"}
+    - {action: "assert_ui_text", value: "TV IP address"}
+    - {action: "assert_ui_text", value: "Port"}
+    - {action: "scroll_to_text", target: "Pair with a 6-digit code (Android 11+)"}
+    - {action: "tap_text", target: "Pair with a 6-digit code (Android 11+)"}
+    - {action: "wait", value: "1"}
+    - {action: "scroll_to_text", target: "6-digit pairing code"}
+    - {action: "assert_ui_text", value: "6-digit pairing code"}
+    - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Launcher look"}
-    - {action: "assert_ui_text", value: "OLED Pure Black"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
@@ -121,12 +114,12 @@
     - {action: "assert_ui_text", value: "Connect your TV"}
   visual_expectations:
     - "In-app back arrow returns to the first step"
-    - "Ready summary shows the picked launcher look"
+    - "Brand chips update the numbered TV debugging steps"
+    - "Connect step exposes manual IP/port fields and secret pairing code form"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
     - "Unhandled error banner or stacktrace visible on screen"
-    - "A feature can be switched off by picking another one"
 
 - id: tvfreedom_onboarding_skip_rerun
   name: "Onboarding: Skip, then Settings re-run"
@@ -148,7 +141,7 @@
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
-    - {action: "assert_ui_text", value: "Step 1 of 6"}
+    - {action: "assert_ui_text", value: "Step 1 of 4"}
     - {action: "tap_text", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
@@ -173,24 +166,14 @@
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Mark ready"}
-    - {action: "tap_text", target: "Mark ready"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_not_text", value: "Mark ready"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV right here"}
-    - {action: "tap_text", target: "Continue (connect later)"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Set your safety guardrails"}
-    - {action: "tap_text", target: "Continue"}
-    - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Choose your clean TV look"}
-    - {action: "tap_text", target: "Continue"}
+    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Guardrails"}
-    - {action: "assert_ui_text", value: "critical apps hidden"}
+    - {action: "scroll_to_text", target: "Safety"}
+    - {action: "assert_ui_text", value: "Safety"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}

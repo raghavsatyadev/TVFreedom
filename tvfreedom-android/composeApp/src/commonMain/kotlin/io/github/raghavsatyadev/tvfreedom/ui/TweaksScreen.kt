@@ -356,7 +356,7 @@ fun TweaksContent(
 
     warnDownload?.let { launcher ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { warnDownload = null },
             icon = { Icon(Icons.Download, null) },
@@ -377,7 +377,7 @@ fun TweaksContent(
 
     tw.pendingDownload?.let { dl ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onCancelDownload,
             icon = { Icon(Icons.Shield, null) },
@@ -402,7 +402,7 @@ fun TweaksContent(
 
     confirmSwitch?.let { launcher ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmSwitch = null },
             icon = { Icon(Icons.Home, null) },
@@ -431,7 +431,7 @@ fun TweaksContent(
 
     tw.askAccessibility?.let { launcher ->
         AlertDialog(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissAccessibility,
             icon = { Icon(Icons.Shield, null) },

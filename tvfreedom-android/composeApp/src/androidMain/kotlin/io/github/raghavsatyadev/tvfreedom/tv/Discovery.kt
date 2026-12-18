@@ -159,8 +159,12 @@ class Discovery(private val ctx: Context) {
         if (name.isEmpty() || name == ip) "" else name.removeSuffix(".local").removeSuffix(".lan")
     }.getOrDefault("")
 
-    private fun open(ip: String, port: Int) = runCatching {
-        Socket().use { it.connect(InetSocketAddress(ip, port), 400) }
+    suspend fun isReachable(ip: String, port: Int, timeoutMs: Int = 2500): Boolean = withContext(Dispatchers.IO) {
+        open(ip, port, timeoutMs)
+    }
+
+    private fun open(ip: String, port: Int, timeoutMs: Int = 400) = runCatching {
+        Socket().use { it.connect(InetSocketAddress(ip, port), timeoutMs) }
         true
     }.getOrDefault(false)
 

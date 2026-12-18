@@ -168,7 +168,7 @@ private fun PairCard(
 fun RenameTvDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember(current) { mutableStateOf(current) }
     AlertDialog(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Edit, null) },
@@ -195,7 +195,7 @@ fun RenameTvDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> U
 @Composable
 fun ForgetTvDialog(name: String, onForget: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).widthIn(max = 520.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
