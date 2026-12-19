@@ -70,13 +70,13 @@ internal fun LocalWifiNeededCard(onRequestLocalNetwork: () -> Unit) {
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Local Wi-Fi discovery is off. Allow access to find TVs automatically, or type your TV's IP and port below.",
+                text = "The app cannot look for TVs yet. Allow access, or type your TV's address below.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             FilledTonalButton(onClick = onRequestLocalNetwork, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Wifi, null, Modifier.padding(end = 6.dp).size(18.dp))
-                Text("Allow local Wi-Fi")
+                Text("Allow local network")
             }
         }
     }
@@ -140,10 +140,10 @@ internal fun LiveStageCard(
     val approvalDone = stage is OnboardingConnectStage.ReadingInfo || stage is OnboardingConnectStage.Connected
     val connectedDone = stage is OnboardingConnectStage.Connected
     val statusText = when (stage) {
-        is OnboardingConnectStage.CheckingReachability -> "Checking reachability for ${stage.address}..."
-        is OnboardingConnectStage.WaitingApproval -> "TV is reachable. Approve \"Allow debugging?\" on your TV screen."
+        is OnboardingConnectStage.CheckingReachability -> "Looking for ${stage.address}..."
+        is OnboardingConnectStage.WaitingApproval -> "Found it. Choose Allow on your TV screen."
         is OnboardingConnectStage.Pairing -> "Pairing with ${stage.address}..."
-        is OnboardingConnectStage.FindingAfterPair -> "Paired. Finding ${stage.host}'s debugging port..."
+        is OnboardingConnectStage.FindingAfterPair -> "Paired. Connecting to ${stage.host}..."
         is OnboardingConnectStage.ReadingInfo -> "Reading TV details..."
         is OnboardingConnectStage.Connected -> "Connected to ${stage.name}"
         else -> ""
@@ -164,13 +164,13 @@ internal fun LiveStageCard(
                 Text(statusText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ProgressBadge("1. Reachable", active = stage is OnboardingConnectStage.CheckingReachability, done = reachableDone, modifier = Modifier.weight(1f))
-                ProgressBadge("2. Approve TV", active = stage is OnboardingConnectStage.WaitingApproval, done = approvalDone, modifier = Modifier.weight(1f))
-                ProgressBadge("3. Connected", active = stage is OnboardingConnectStage.ReadingInfo, done = connectedDone, modifier = Modifier.weight(1f))
+                ProgressBadge("1. Find", active = stage is OnboardingConnectStage.CheckingReachability, done = reachableDone, modifier = Modifier.weight(1f))
+                ProgressBadge("2. Allow", active = stage is OnboardingConnectStage.WaitingApproval, done = approvalDone, modifier = Modifier.weight(1f))
+                ProgressBadge("3. Connect", active = stage is OnboardingConnectStage.ReadingInfo, done = connectedDone, modifier = Modifier.weight(1f))
             }
             if (stage is OnboardingConnectStage.WaitingApproval && keyFingerprint.isNotEmpty()) {
                 Text(
-                    text = "Key fingerprint: $keyFingerprint",
+                    text = "The TV should show this key: $keyFingerprint",
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
@@ -268,9 +268,9 @@ internal fun DiscoveredTvsSection(
         } else if (!scanning) {
             Text(
                 text = if (localNetworkGranted) {
-                    "No TVs found on Wi-Fi yet. Check that TV debugging is turned on, or enter the IP and port below."
+                    "No TVs found on Wi-Fi yet. Check that TV debugging is turned on, or type the TV's address below."
                 } else {
-                    "Enter your TV's IP and port below."
+                    "You can still type the TV's address below."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,

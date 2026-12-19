@@ -155,28 +155,28 @@ fun TvFreedomOnboardingContent(
             add(
                 OnboardingStep.WalkthroughStep(
                     id = STEP_FEATURES,
-                    eyebrow = "Welcome to TVFreedom",
+                    eyebrow = "TVFreedom",
                     title = "A clean TV without ads",
                     subtitle = "Manage what runs on your TV from this phone over Wi-Fi.",
                     features = listOf(
                         OnboardingFeature(
-                            title = "Remove ads and bloatware",
-                            description = "Checks your TV against safe lists for 520+ models, or picks apps by hand.",
+                            title = "Remove ads and unwanted apps",
+                            description = "Suggests what is safe to remove on your TV model. You choose what goes.",
                             icon = OnboardingIcons.Sparkle,
                         ),
                         OnboardingFeature(
-                            title = "Clean home screen and clock",
-                            description = "Replaces ad-heavy TV menus with a fast launcher and a clock screensaver.",
+                            title = "Simpler home screen and clock",
+                            description = "Replaces the TV's ad-filled home screen and adds a clock screensaver.",
                             icon = Icons.Home,
                         ),
                         OnboardingFeature(
-                            title = "Built-in safety and backup",
-                            description = "Essential TV apps stay locked. Every run saves a restore point so you can undo changes.",
+                            title = "Changes can be undone",
+                            description = "Apps the TV needs stay locked, and a backup is saved before each clean-up.",
                             icon = OnboardingIcons.Shield,
                         ),
                         OnboardingFeature(
                             title = "Remote, apps, and files",
-                            description = "Send apps, files, and remote keys over Wi-Fi without a computer.",
+                            description = "Control the TV and send apps or files to it from this phone.",
                             icon = Icons.Remote,
                         ),
                     ),
@@ -188,7 +188,7 @@ fun TvFreedomOnboardingContent(
                     id = STEP_TV_DEBUGGING,
                     eyebrow = "TV setup",
                     title = "Turn on TV debugging",
-                    subtitle = "Enable Developer options on your TV and keep both devices on the same Wi-Fi.",
+                    subtitle = "Your TV needs this once so the phone can connect. Pick your TV brand for the steps.",
                 ) {
                     val pickedBrand = answers.text(STEP_TV_DEBUGGING)?.toIntOrNull() ?: 0
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,23 +206,23 @@ fun TvFreedomOnboardingContent(
                 add(
                     OnboardingStep.PermissionStep(
                         id = STEP_LOCAL_NETWORK,
-                        eyebrow = "Wi-Fi discovery",
+                        eyebrow = "Find your TV",
                         title = "Allow local network access",
-                        subtitle = "Lets TVFreedom find Android TVs on your Wi-Fi automatically.",
+                        subtitle = "Android asks for this before an app can look for TVs on your Wi-Fi.",
                         granted = localNetworkGranted,
                         actionLabel = "Allow local network",
                         onRequest = onRequestLocalNetwork,
                         reasons = listOf(
                             OnboardingFeature(
-                                title = "Automatic TV discovery",
-                                description = "Finds TVs on your home network without typing IP addresses.",
+                                title = "Finds your TV for you",
+                                description = "You will not need to type the TV's address.",
                                 icon = Icons.Wifi,
                             ),
                         ),
                         required = false,
                         notNowLabel = "Not now",
                         deniedMessage = if (localNetworkDenied && !localNetworkGranted) {
-                            "Wi-Fi discovery is off. You can still enter your TV's IP address on the next screen."
+                            "Access is off. You can still type your TV's IP address on the next screen."
                         } else {
                             null
                         },
@@ -236,9 +236,9 @@ fun TvFreedomOnboardingContent(
                     eyebrow = "Connect",
                     title = if (tvConnected) "Connected to $connectedTvName" else "Connect your TV",
                     subtitle = if (tvConnected) {
-                        "Your TV is ready on ${connectedTvAddress.orEmpty()}."
+                        "You can continue."
                     } else {
-                        "Pick a TV found on your Wi-Fi, or enter its IP address and port."
+                        "Pick your TV from the list, or type its address."
                     },
                     primaryActionLabel = if (tvConnected) "Continue" else "Connect later",
                 ) {
@@ -268,32 +268,23 @@ fun TvFreedomOnboardingContent(
             add(
                 OnboardingStep.ReadyStep(
                     id = STEP_READY,
-                    eyebrow = "All set",
-                    title = if (tvConnected) "Ready for $connectedTvName" else "Your TVFreedom setup is ready",
+                    eyebrow = "Summary",
+                    title = if (tvConnected) "$connectedTvName is connected" else "Your TV is not connected yet",
                     subtitle = if (tvConnected) {
-                        "Nothing changes on your TV until you review the list and type GO."
+                        "Nothing changes on your TV until you review the list and confirm."
                     } else {
-                        "You can connect your TV anytime from the home screen."
+                        "Turn on debugging on the TV, then tap Scan Wi-Fi on the home screen."
                     },
                     summaryItems = listOf(
                         OnboardingSummaryHighlight(
-                            label = "TV status",
+                            label = "TV",
                             value = if (tvConnected) "$connectedTvName (${connectedTvAddress.orEmpty()})" else "Not connected yet",
-                            icon = Icons.Tv,
+                            icon = if (tvConnected) OnboardingIcons.Check else null,
                         ),
                         OnboardingSummaryHighlight(
-                            label = "Safety",
-                            value = "Backups save before changes, critical TV apps stay locked, and Restore undoes runs.",
-                            icon = Icons.Shield,
-                        ),
-                        OnboardingSummaryHighlight(
-                            label = "Next step",
-                            value = if (tvConnected) {
-                                "Open your TV to review the clean-up plan, apps, or home screen designs."
-                            } else {
-                                "Turn on debugging on your TV, then tap Scan Wi-Fi on the home screen."
-                            },
-                            icon = Icons.Next,
+                            label = "Undo",
+                            value = "Use Restore to undo a clean-up",
+                            icon = null,
                         ),
                     ),
                     primaryActionLabel = if (tvConnected) "Open $connectedTvName" else "Open TVFreedom",
@@ -324,14 +315,14 @@ private fun DebuggingModesCard() {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Two debugging options", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Which one does my TV have?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                text = "Network debugging (port 5555): Older Android TV, Xiaomi / Mi TV, NVIDIA Shield, and Fire TV. Enter the TV's IP and port 5555, then approve the prompt on the TV.",
+                text = "Older Android TV, Xiaomi, NVIDIA Shield and Fire TV: the TV shows a prompt when the phone connects. Choose Allow.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
             Text(
-                text = "Wireless debugging (6-digit code): Google TV and Android TV 11+. Turn on Wireless debugging, then open Pair device with pairing code if this phone is not paired yet.",
+                text = "Google TV and Android TV 11 or newer: open Wireless debugging on the TV, then Pair device with pairing code. The TV shows a 6-digit code to type here.",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )

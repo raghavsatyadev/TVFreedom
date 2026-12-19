@@ -135,7 +135,7 @@ fun BrandSetupGuideContent(
         }
         if (fingerprint.isNotEmpty()) {
             Text(
-                "This phone's ADB key: $fingerprint",
+                "If the TV shows a key, it should be $fingerprint",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp),

@@ -22,7 +22,7 @@ fun TvFreedomViewModel.startOnboardingScan(userTriggered: Boolean = false) {
                 onboardingConnectStage = if (userTriggered) {
                     OnboardingConnectStage.Failed(
                         address = "",
-                        message = "This phone is not on Wi-Fi. Join the TV's Wi-Fi, or enter its IP and port below.",
+                        message = "This phone is not on Wi-Fi. Join the TV's Wi-Fi, or type its address below.",
                     )
                 } else {
                     onboardingConnectStage

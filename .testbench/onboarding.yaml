@@ -22,12 +22,12 @@
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
     - {action: "assert_ui_text", value: "Step 1 of 4"}
-    - {action: "assert_ui_text", value: "Remove ads and bloatware"}
+    - {action: "assert_ui_text", value: "Remove ads and unwanted apps"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "scroll_to_text", target: "Two debugging options"}
-    - {action: "assert_ui_text", value: "Two debugging options"}
+    - {action: "scroll_to_text", target: "Which one does my TV have?"}
+    - {action: "assert_ui_text", value: "Which one does my TV have?"}
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Connect your TV"}
@@ -35,9 +35,9 @@
     - {action: "assert_ui_text", value: "Connecting is optional"}
     - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Safety"}
-    - {action: "assert_ui_text", value: "Safety"}
+    - {action: "assert_ui_text", value: "Your TV is not connected yet"}
+    - {action: "scroll_to_text", target: "Restore"}
+    - {action: "assert_ui_text", value: "Restore"}
     - {action: "assert_ui_text", value: "Not connected yet"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
@@ -51,7 +51,7 @@
   visual_expectations:
     - "Four-segment progress bar over read-only feature rows, nothing to pick"
     - "TV debugging step lists numbered brand steps plus port 5555 and pairing-code notes"
-    - "Ready step shows Not connected yet, safety summary, and lands on Connect your TV"
+    - "Ready step shows Not connected yet, the Restore note, and lands on Connect your TV"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
@@ -106,7 +106,7 @@
     - {action: "assert_ui_text", value: "6-digit pairing code"}
     - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
+    - {action: "assert_ui_text", value: "Your TV is not connected yet"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
@@ -171,9 +171,9 @@
     - {action: "assert_ui_text", value: "Connect your TV"}
     - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Your TVFreedom setup is ready"}
-    - {action: "scroll_to_text", target: "Safety"}
-    - {action: "assert_ui_text", value: "Safety"}
+    - {action: "assert_ui_text", value: "Your TV is not connected yet"}
+    - {action: "scroll_to_text", target: "Restore"}
+    - {action: "assert_ui_text", value: "Restore"}
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}

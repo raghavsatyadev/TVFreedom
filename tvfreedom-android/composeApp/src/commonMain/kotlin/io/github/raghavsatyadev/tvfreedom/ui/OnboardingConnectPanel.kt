@@ -166,7 +166,7 @@ fun OnboardingConnectPanel(
             shapes = ButtonDefaults.shapes(),
         ) {
             Icon(Icons.Link, null, Modifier.padding(end = 6.dp).size(18.dp))
-            Text(if (showPair) "Hide pairing code entry" else "Pair with a 6-digit code (Android 11+)")
+            Text(if (showPair) "Hide pairing code" else "Pair with a 6-digit code (Android 11+)")
         }
 
         AnimatedVisibility(showPair) {
@@ -203,7 +203,7 @@ fun OnboardingConnectPanel(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Connecting is optional. Without a TV, you can browse Settings and home layouts, while cleaning, app tools, remote control, and file transfer wait until a TV is connected.",
+                    text = "Connecting is optional. You can look around the app now and connect the TV later.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp),
@@ -247,7 +247,7 @@ private fun ManualIpPortCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Or enter IP address and port", style = MaterialTheme.typography.titleSmall)
+            Text("Or type the TV's address", style = MaterialTheme.typography.titleSmall)
             HostPortRow(
                 host = ip,
                 port = port,
@@ -291,7 +291,7 @@ private fun PairingFormCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Wireless debugging pairing", style = MaterialTheme.typography.titleSmall)
+            Text("Pair with a code", style = MaterialTheme.typography.titleSmall)
             Text(
                 text = "On the TV open Developer options > Wireless debugging > Pair device with pairing code.",
                 style = MaterialTheme.typography.bodySmall,
@@ -300,8 +300,8 @@ private fun PairingFormCard(
             HostPortRow(
                 host = pairIp,
                 port = pairPort,
-                hostLabel = "Pairing IP",
-                portLabel = "Pair port",
+                hostLabel = "IP address",
+                portLabel = "Port",
                 portPlaceholder = "37841",
                 portImeAction = ImeAction.Next,
                 submitted = submitted,
