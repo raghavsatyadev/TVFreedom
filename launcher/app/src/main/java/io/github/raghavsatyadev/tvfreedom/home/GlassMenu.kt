@@ -136,19 +136,31 @@ class GlassMenu(private val act: Activity, private val root: ViewGroup, private 
 
     private fun showNear(anchor: View, preferAbove: Boolean) {
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val width = minOf(maxOf(minWidth, panel.measuredWidth), root.width - 2 * EDGE_DP.dp())
-        val at = IntArray(2)
-        anchor.getLocationInWindow(at)
-        val gap = 10.dp()
         val edge = EDGE_DP.dp()
-        val roomBelow = root.height - (at[1] + anchor.height) - gap - edge
-        val roomAbove = at[1] - gap - edge
+        val width = minOf(maxOf(minWidth, panel.measuredWidth), (root.width - 2 * edge).coerceAtLeast(1))
         val want = panel.measuredHeight
-        val above = if (preferAbove) want <= roomAbove || roomAbove >= roomBelow else want > roomBelow && roomAbove > roomBelow
-        val height = minOf(want, if (above) roomAbove else roomBelow)
-        val y = if (above) at[1] - gap - height else at[1] + anchor.height + gap
-        // Centred on the anchor, kept inside the screen.
-        val x = (at[0] + anchor.width / 2 - width / 2).coerceIn(edge, maxOf(edge, root.width - width - edge))
+        val isRootAnchor = anchor === root
+        val height: Int
+        val x: Int
+        val y: Int
+        val above: Boolean
+        if (isRootAnchor) {
+            above = false
+            height = minOf(want, (root.height - 2 * edge).coerceAtLeast(1)).coerceAtLeast(1)
+            x = ((root.width - width) / 2).coerceAtLeast(edge)
+            y = ((root.height - height) / 2).coerceAtLeast(edge)
+        } else {
+            val at = IntArray(2)
+            anchor.getLocationInWindow(at)
+            val gap = 10.dp()
+            val roomBelow = root.height - (at[1] + anchor.height) - gap - edge
+            val roomAbove = at[1] - gap - edge
+            above = if (preferAbove) want <= roomAbove || roomAbove >= roomBelow else want > roomBelow && roomAbove > roomBelow
+            height = minOf(want, if (above) roomAbove else roomBelow).coerceAtLeast(1)
+            y = if (above) at[1] - gap - height else at[1] + anchor.height + gap
+            // Centred on the anchor, kept inside the screen.
+            x = (at[0] + anchor.width / 2 - width / 2).coerceIn(edge, maxOf(edge, root.width - width - edge))
+        }
         popup.width = width
         popup.height = height
 

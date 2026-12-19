@@ -368,7 +368,8 @@ class A2uiAppGridView(
                         } else false
                     }
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        val isTop = mode == "dock" || mode == "rail" || ((mode == "vrail" || mode == "list") && holder.bindingAdapterPosition == 0) || holder.bindingAdapterPosition < columns
+                        val effectiveCols = if (tileStyle == "banner") columns.coerceIn(2, 4) else columns.coerceIn(2, 6)
+                        val isTop = mode == "dock" || mode == "rail" || ((mode == "vrail" || mode == "list") && holder.bindingAdapterPosition == 0) || holder.bindingAdapterPosition < effectiveCols
                         if (isTop && topFocusTargetId != View.NO_ID) {
                             act.findViewById<View>(topFocusTargetId)?.requestFocus(); true
                         } else false

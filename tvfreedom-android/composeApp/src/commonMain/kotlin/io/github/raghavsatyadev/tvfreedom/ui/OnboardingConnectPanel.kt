@@ -186,11 +186,7 @@ fun OnboardingConnectPanel(
                 onSubmitPair = {
                     onUpdateAnswers { a -> a.withFlag(FLAG_SUBMITTED_PAIR, true) }
                     if (TvLink.validateHost(pairIpValue) == null && TvLink.validatePort(pairPortValue) == null && pairCodeValue.length == 6) {
-                        val codeSnapshot = pairCodeValue
-                        onUpdateAnswers { a ->
-                            a.copy(secrets = a.secrets - OnboardingAnswers.fieldKey(STEP_ID, OnboardingPairCodeField.id))
-                        }
-                        onPair(pairIpValue, pairPortValue, codeSnapshot)
+                        onPair(pairIpValue, pairPortValue, pairCodeValue)
                     }
                 },
             )

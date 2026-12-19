@@ -113,6 +113,8 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
             val watch = if (long) launch { snapshotFlow { progress() }.collect { platform.updateJob(it) } } else null
             try {
                 block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val why = "Something went wrong: ${Text.why(e)}"
                 log(why)

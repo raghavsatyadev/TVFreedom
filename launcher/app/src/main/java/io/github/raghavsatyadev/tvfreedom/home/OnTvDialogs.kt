@@ -220,12 +220,17 @@ object OnTvDialogs {
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
                     apps.favourites.move(item.pkg, -1, apps.favouriteApps.map { it.pkg })
-                    onMoved(item.key); true
+                    onMoved(item.key)
+                    banner.post { banner.requestFocus() }
+                    true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     apps.favourites.move(item.pkg, 1, apps.favouriteApps.map { it.pkg })
-                    onMoved(item.key); true
+                    onMoved(item.key)
+                    banner.post { banner.requestFocus() }
+                    true
                 }
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                     root.removeView(banner); onMoved(item.key); true
                 }

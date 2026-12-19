@@ -38,20 +38,33 @@ class NanoClassifier(private val waitOpen: suspend () -> Unit = {}) : Classifier
 
     /** "ready", or why not. Downloads the model first when the phone can. */
     suspend fun prepare(log: (String) -> Unit): String {
-        when (model.checkStatus()) {
+        val status = try {
+            model.checkStatus()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return "Gemini Nano unavailable: ${e.message ?: e.javaClass.simpleName}"
+        }
+        when (status) {
             FeatureStatus.AVAILABLE -> return READY
             FeatureStatus.UNAVAILABLE -> return "Gemini Nano is not available on this phone"
             else -> Unit // DOWNLOADABLE or DOWNLOADING
         }
         log("downloading Gemini Nano (once)")
         var result = "download did not finish"
-        model.download().takeWhile { s ->
-            when (s) {
-                is DownloadStatus.DownloadCompleted -> { result = READY; false }
-                is DownloadStatus.DownloadFailed -> { result = "download failed: ${s.e.message}"; false }
-                else -> true
-            }
-        }.collect {}
+        try {
+            model.download().takeWhile { s ->
+                when (s) {
+                    is DownloadStatus.DownloadCompleted -> { result = READY; false }
+                    is DownloadStatus.DownloadFailed -> { result = "download failed: ${s.e.message}"; false }
+                    else -> true
+                }
+            }.collect {}
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return "download failed: ${e.message ?: e.javaClass.simpleName}"
+        }
         return result
     }
 

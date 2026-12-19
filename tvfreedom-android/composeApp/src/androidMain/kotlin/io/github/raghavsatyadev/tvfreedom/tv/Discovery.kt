@@ -99,15 +99,18 @@ class Discovery(private val ctx: Context) {
             if (host != null && port > 0) found["$host:$port"] = Candidate("$host:$port", "mDNS $kind ${info.serviceName}", kind == "pairing")
         }
         if (Build.VERSION.SDK_INT >= 34) {
-            nsd.registerServiceInfoCallback(info, executor, object : NsdManager.ServiceInfoCallback {
+            val cb = object : NsdManager.ServiceInfoCallback {
                 override fun onServiceInfoCallbackRegistrationFailed(code: Int) = Unit
                 override fun onServiceUpdated(s: NsdServiceInfo) {
                     add(s.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress, s.port)
                     runCatching { nsd.unregisterServiceInfoCallback(this) }
                 }
-                override fun onServiceLost() = Unit
+                override fun onServiceLost() {
+                    runCatching { nsd.unregisterServiceInfoCallback(this) }
+                }
                 override fun onServiceInfoCallbackUnregistered() = Unit
-            })
+            }
+            runCatching { nsd.registerServiceInfoCallback(info, executor, cb) }
         } else {
             enqueueResolve {
                 runCatching {

@@ -120,9 +120,11 @@ fun TvFreedomNav(vm: TvFreedomViewModel) {
         backStackFor(s.screen, s.busy, hasTv, onboarded, s.containerOrigins)
     }
     val backStack = remember { mutableStateListOf<Screen>().apply { addAll(desired) } }
-    if (backStack.size != desired.size || backStack.indices.any { backStack[it] != desired[it] }) {
-        backStack.clear()
-        backStack.addAll(desired)
+    androidx.compose.runtime.SideEffect {
+        if (backStack.size != desired.size || backStack.indices.any { backStack[it] != desired[it] }) {
+            backStack.clear()
+            backStack.addAll(desired)
+        }
     }
     val onBack: () -> Unit = {
         if (s.screen == Screen.TV) vm.disconnect()

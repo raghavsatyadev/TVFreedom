@@ -143,6 +143,7 @@ class MainActivity : Activity() {
         unregisterUnlockReceiver()
         castKeepAlive.stop()
         AudioAndLightExtras.release()
+        renderer.quickPanel.dispose()
         renderer.onDestroy()
     }
 
@@ -207,6 +208,12 @@ class MainActivity : Activity() {
                         event.keyCode == android.view.KeyEvent.KEYCODE_NOTIFICATION) &&
                     !AppOverrides.isKioskLocked(this)
                 ) {
+                    // Let focused app tiles handle KEYCODE_MENU to open their context menu.
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_MENU &&
+                        currentFocus?.let { it.isLongClickable } == true
+                    ) {
+                        return super.dispatchKeyEvent(event)
+                    }
                     renderer.quickPanel.openPanel()
                     return true
                 }

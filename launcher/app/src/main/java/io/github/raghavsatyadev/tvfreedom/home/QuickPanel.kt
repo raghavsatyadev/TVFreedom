@@ -38,6 +38,7 @@ class QuickPanel(
     private val density = act.resources.displayMetrics.density
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: FrameLayout? = null
+    private var previousFocus: View? = null
     private var webBridge: LanWebBridge? = null
     private var voiceLiftOn = false
     private var sleepMinutes = 0
@@ -50,6 +51,7 @@ class QuickPanel(
 
     fun openPanel() {
         if (overlay != null) return
+        previousFocus = act.currentFocus
         val sc = FrameLayout(act).apply {
             setBackgroundColor(0x66000000)
             alpha = 0f
@@ -87,6 +89,14 @@ class QuickPanel(
         fun addAction(label: String, sub: String, onClick: () -> Unit): View {
             val row = buildRow(label, sub)
             row.setOnClickListener { onClick() }
+            row.setOnKeyListener { _, code, e ->
+                if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    KeyEvent.KEYCODE_BACK -> { close(); true }
+                    else -> false
+                }
+            }
             if (firstRow == null) firstRow = row
             list.addView(row)
             return row
@@ -119,11 +129,21 @@ class QuickPanel(
             Toast.makeText(act, if (freed > 0) "Freed ~$freed MB RAM" else "Background apps trimmed", Toast.LENGTH_SHORT).show()
         }
 
-        addAction("Sleep timer", if (sleepMinutes > 0) "Active: $sleepMinutes min (+30 min)" else "Off (tap to add +30 min)") {
-            sleepMinutes += 30
+        addAction("Sleep timer", if (sleepMinutes > 0) "Active: $sleepMinutes min (tap to cycle)" else "Off (tap for 30 min)") {
+            sleepMinutes = when (sleepMinutes) {
+                0 -> 30
+                30 -> 60
+                60 -> 90
+                90 -> 120
+                else -> 0
+            }
             handler.removeCallbacks(sleepTick)
-            handler.postDelayed(sleepTick, sleepMinutes * 60_000L)
-            Toast.makeText(act, "Sleep timer set for $sleepMinutes min", Toast.LENGTH_SHORT).show()
+            if (sleepMinutes > 0) {
+                handler.postDelayed(sleepTick, sleepMinutes * 60_000L)
+                Toast.makeText(act, "Sleep timer set for $sleepMinutes min", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(act, "Sleep timer turned off", Toast.LENGTH_SHORT).show()
+            }
             close()
         }
 
@@ -226,8 +246,20 @@ class QuickPanel(
         webBridge = null
         val sc = overlay ?: return false
         overlay = null
-        sc.animate().alpha(0f).setDuration(140L).withEndAction { root.removeView(sc) }.start()
+        val restore = previousFocus
+        previousFocus = null
+        sc.animate().alpha(0f).setDuration(140L).withEndAction {
+            root.removeView(sc)
+            restore?.post { restore.requestFocus() }
+        }.start()
         return true
+    }
+
+    fun dispose() {
+        handler.removeCallbacks(sleepTick)
+        webBridge?.stop()
+        webBridge = null
+        previousFocus = null
     }
 
     private fun buildRow(title: String, subtitle: String): LinearLayout {
