@@ -52,6 +52,7 @@ data class UiState(
     val notice: String = "",
     val log: List<String> = emptyList(),
     val searched: Boolean = false,
+    val scanning: Boolean = false,
     val candidates: List<Candidate> = emptyList(),
     val savedTvs: List<SavedTv> = emptyList(),
     val savedTv: SavedTv? = null,

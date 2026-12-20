@@ -80,7 +80,7 @@ fun TvFreedomViewModel.loadSavedTvs() {
 
 /** Quiet rescan while on ConnectScreen: refreshes candidates every 10 s without blocking the UI. */
 suspend fun TvFreedomViewModel.quietDiscover() {
-    if (state.busy || state.screen != Screen.CONNECT) return
+    if (state.busy || state.scanning || state.screen != Screen.CONNECT) return
     if (link.localIp() == null) return
     val found = runCatching { withContext(Dispatchers.IO) { link.find() } }.getOrNull() ?: return
     if (state.screen == Screen.CONNECT) {
@@ -89,7 +89,9 @@ suspend fun TvFreedomViewModel.quietDiscover() {
 }
 
 /** Connect to a remembered TV: tries last ip:port, then relocates by serial over mDNS/LAN if its port or IP moved. */
-fun TvFreedomViewModel.connectSaved(saved: SavedTv) = job("Connecting to ${saved.displayName}") {
+fun TvFreedomViewModel.connectSaved(saved: SavedTv) {
+    discoverJob?.cancel()
+    job("Connecting to ${saved.displayName}") {
     typedAddress = saved.address
     val direct = tryConnectAddress(saved.host, saved.port, expectSerial = saved.serial)
     if (direct != null) {
@@ -105,6 +107,7 @@ fun TvFreedomViewModel.connectSaved(saved: SavedTv) = job("Connecting to ${saved
         }
     }
     tell("Could not reach ${saved.displayName} (${saved.address}). Check it is on the same Wi-Fi with debugging on.")
+    }
 }
 
 fun TvFreedomViewModel.renameSavedTv(id: String, name: String) {

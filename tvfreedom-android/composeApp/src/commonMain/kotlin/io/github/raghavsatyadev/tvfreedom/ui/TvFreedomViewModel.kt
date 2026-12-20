@@ -169,7 +169,19 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         }
     }
 
-    fun discover() = job("Looking for TVs") { search() }
+    internal var discoverJob: kotlinx.coroutines.Job? = null
+
+    fun discover() {
+        if (state.busy || state.scanning) return
+        discoverJob = viewModelScope.launch {
+            update { copy(scanning = true, notice = "") }
+            try {
+                search()
+            } finally {
+                update { copy(scanning = false) }
+            }
+        }
+    }
 
     private suspend fun search() {
         // The last results stay on screen until the new ones arrive, so a rescan doesn't empty the page.
@@ -188,7 +200,10 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
 
     fun hidePair() = update { copy(showPair = false) }
 
-    fun connect(address: String) = job("Connecting") { typedAddress = address.trim(); open(address) }
+    fun connect(address: String) {
+        discoverJob?.cancel()
+        job("Connecting") { typedAddress = address.trim(); open(address) }
+    }
 
     private suspend fun open(address: String) {
         val (host, port) = TvLink.parseAddress(address) ?: return tell("\"$address\" is not an address. Use ip:port, e.g. 192.168.1.20:5555.")
@@ -211,7 +226,9 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     }
 
     /** Pair, then find the TV's own debugging port and connect to it, so the user doesn't have to. */
-    fun pair(address: String, code: String) = job("Pairing") {
+    fun pair(address: String, code: String) {
+        discoverJob?.cancel()
+        job("Pairing") {
         val (host, port) = TvLink.parseAddress(address) ?: return@job tell("\"$address\" is not an address. Use the ip:port the TV shows.")
         update { copy(pairAddress = address) }
         val r = link.pair(host, port, code)
@@ -223,6 +240,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
             update { copy(headline = "Connecting") }
             open(same.address)
         } else tell("Paired. Now pick the TV below, or type the address shown on its Wireless debugging screen.")
+        }
     }
 
     fun disconnect() {

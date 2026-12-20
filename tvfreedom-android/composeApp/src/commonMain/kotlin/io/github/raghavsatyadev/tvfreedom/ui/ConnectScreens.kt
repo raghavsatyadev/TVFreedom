@@ -124,7 +124,11 @@ fun ConnectHomeContent(
     }
 
     val primarySaved = state.savedTvs.firstOrNull()
-    val primaryCandidate = state.candidates.firstOrNull()
+    val savedAddresses = remember(state.savedTvs) { state.savedTvs.mapTo(hashSetOf()) { it.address } }
+    val foundCandidates = remember(state.candidates, savedAddresses) {
+        state.candidates.filterNot { c -> !c.pairing && c.address in savedAddresses }
+    }
+    val primaryCandidate = foundCandidates.firstOrNull() ?: state.candidates.firstOrNull()
 
     Page(
         title = "TVFreedom",
@@ -133,7 +137,7 @@ fun ConnectHomeContent(
             ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange)
             OverflowMenu(
                 listOf(
-                    OverflowMenuItem("Rescan", rememberVectorPainter(Icons.Refresh), enabled = !state.busy, onClick = onDiscover),
+                    OverflowMenuItem("Rescan", rememberVectorPainter(Icons.Refresh), enabled = !state.busy && !state.scanning, onClick = onDiscover),
                     OverflowMenuItem("Settings", rememberVectorPainter(Icons.Settings), onClick = onSettings),
                 ),
             )
@@ -150,7 +154,7 @@ fun ConnectHomeContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     TvRadarSweepOrb(
-                        scanning = state.busy,
+                        scanning = state.scanning,
                         candidateCount = state.candidates.size,
                         onScan = onDiscover,
                     )
@@ -215,13 +219,13 @@ fun ConnectHomeContent(
             }
         }
 
-        if (state.candidates.isNotEmpty()) {
+        if (foundCandidates.isNotEmpty()) {
             item(key = "wifi:label") { GroupLabel("Found on this Wi-Fi") }
-            state.candidates.forEachIndexed { i, c ->
+            foundCandidates.forEachIndexed { i, c ->
                 item(key = "cand:${c.address}") {
                     SegmentedListItem(
                         onClick = { onConnectCandidate(c) },
-                        shapes = seg(i, state.candidates.size),
+                        shapes = seg(i, foundCandidates.size),
                         colors = segColors(),
                         enabled = !state.busy,
                         leadingContent = { Icon(if (c.pairing) Icons.Link else Icons.Tv, null) },
@@ -229,7 +233,7 @@ fun ConnectHomeContent(
                         supportingContent = {
                             Text(when {
                                 c.pairing -> "Pair with a 6-digit code"
-                                c.why.startsWith("mDNS") -> "Wireless debugging"
+                                c.why.startsWith("mDNS tls") -> "Wireless debugging"
                                 else -> "Network debugging"
                             })
                         },
