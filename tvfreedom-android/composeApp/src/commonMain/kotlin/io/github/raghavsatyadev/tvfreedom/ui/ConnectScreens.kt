@@ -123,12 +123,10 @@ fun ConnectHomeContent(
         if (state.showPair) showAdvancedSheet = true
     }
 
-    val primarySaved = state.savedTvs.firstOrNull()
     val savedAddresses = remember(state.savedTvs) { state.savedTvs.mapTo(hashSetOf()) { it.address } }
     val foundCandidates = remember(state.candidates, savedAddresses) {
         state.candidates.filterNot { c -> !c.pairing && c.address in savedAddresses }
     }
-    val primaryCandidate = foundCandidates.firstOrNull() ?: state.candidates.firstOrNull()
 
     Page(
         title = "TVFreedom",
@@ -143,59 +141,21 @@ fun ConnectHomeContent(
             )
         },
     ) {
-        // Hero card + ONE clear primary action
+        // Hero card: radar only
         item(key = "hero:disconnected") {
             Card(
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 20.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     TvRadarSweepOrb(
                         scanning = state.scanning,
                         candidateCount = state.candidates.size,
                         onScan = onDiscover,
                     )
-                    Text(
-                        text = "Connect your TV",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Then remove ads and bloatware, set a clean home screen, or pick packages yourself.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    when {
-                        primarySaved != null -> {
-                            val origin = ContainerOrigin(savedTvContainerKey(primarySaved.id), ROW_CORNER)
-                            MainAction(
-                                text = "Connect ${primarySaved.displayName}",
-                                icon = Icons.Tv,
-                                enabled = !state.busy,
-                                onClick = { onConnectSaved(primarySaved, origin) },
-                            )
-                        }
-                        primaryCandidate != null -> {
-                            val label = primaryCandidate.hostname.ifBlank { primaryCandidate.address }
-                            MainAction(
-                                text = if (primaryCandidate.pairing) "Pair $label" else "Connect $label",
-                                icon = if (primaryCandidate.pairing) Icons.Link else Icons.Tv,
-                                enabled = !state.busy,
-                                onClick = { onConnectCandidate(primaryCandidate) },
-                            )
-                        }
-                        else -> {
-                            MainAction(
-                                text = "Scan Wi-Fi for TV",
-                                icon = Icons.Search,
-                                enabled = !state.busy,
-                                onClick = onDiscover,
-                            )
-                        }
-                    }
                 }
             }
         }
