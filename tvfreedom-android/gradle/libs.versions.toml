@@ -4,8 +4,8 @@
 [versions]
 compileSdk = "37"
 minSdk = "26"
-versionCode = "15"
-versionName = "0.5.6"
+versionCode = "16"
+versionName = "0.5.7"
 
 okio = "3.18.2"
 libadb = "3.1.1"
