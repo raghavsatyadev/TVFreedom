@@ -138,10 +138,10 @@ internal fun TvRadarSweepOrb(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            modifier = Modifier.size(144.dp),
+            modifier = Modifier.size(220.dp),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -164,12 +164,12 @@ internal fun TvRadarSweepOrb(
 
                 // Concentric radar rings
                 val ringColor = if (scanning) scheme.primary else scheme.outlineVariant
-                for (fraction in floatArrayOf(0.52f, 0.76f, 0.96f)) {
+                for (fraction in floatArrayOf(0.48f, 0.72f, 0.96f)) {
                     drawCircle(
                         color = ringColor.copy(alpha = if (scanning) 0.30f else 0.45f),
                         radius = r * fraction,
                         center = center,
-                        style = Stroke(width = 1.2.dp.toPx()),
+                        style = Stroke(width = 1.4.dp.toPx()),
                     )
                 }
 
@@ -205,16 +205,16 @@ internal fun TvRadarSweepOrb(
                 val blips = candidateCount.coerceIn(0, BlipAngles.size)
                 for (i in 0 until blips) {
                     val rad = BlipAngles[i] * PI.toFloat() / 180f
-                    val dist = r * 0.76f
+                    val dist = r * 0.72f
                     val pt = Offset(center.x + cos(rad) * dist, center.y + sin(rad) * dist)
                     drawCircle(
                         color = scheme.tertiary.copy(alpha = 0.28f * activeBlip),
-                        radius = 10.dp.toPx() * activeBlip,
+                        radius = 12.dp.toPx() * activeBlip,
                         center = pt,
                     )
                     drawCircle(
                         color = scheme.tertiary,
-                        radius = 4.5.dp.toPx(),
+                        radius = 5.5.dp.toPx(),
                         center = pt,
                     )
                 }
@@ -223,7 +223,7 @@ internal fun TvRadarSweepOrb(
             // Central interactive orb
             Box(
                 modifier = Modifier
-                    .size(62.dp)
+                    .size(76.dp)
                     .graphicsLayer {
                         scaleX = pressScale
                         scaleY = pressScale
@@ -249,7 +249,7 @@ internal fun TvRadarSweepOrb(
                     imageVector = Icons.Tv,
                     contentDescription = null,
                     tint = coreFg,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(34.dp),
                 )
             }
         }
