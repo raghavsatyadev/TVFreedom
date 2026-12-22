@@ -29,9 +29,10 @@ class LogoProvider : ContentProvider() {
         }
     }
 
+    // context!!, not requireContext(): that one needs Android 11 and crashes the launcher on older TVs.
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         enforceShellOrSelf()
-        val target = targetFile(requireContext(), uri)
+        val target = targetFile(context!!, uri)
         val flags = if (mode.contains("w")) {
             ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
         } else {
@@ -42,7 +43,7 @@ class LogoProvider : ContentProvider() {
 
     override fun delete(uri: Uri, selection: String?, args: Array<String>?): Int {
         enforceShellOrSelf()
-        return if (targetFile(requireContext(), uri).delete()) 1 else 0
+        return if (targetFile(context!!, uri).delete()) 1 else 0
     }
 
     override fun query(

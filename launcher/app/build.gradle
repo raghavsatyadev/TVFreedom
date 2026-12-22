@@ -28,8 +28,8 @@ android {
         applicationId 'io.github.raghavsatyadev.tvfreedom.home'
         minSdk 26
         targetSdk 37
-        versionCode 38
-        versionName '2.45'
+        versionCode 39
+        versionName '2.46'
         resValue 'string', 'weather_place', local('tvfreedom.weather.place')
         resValue 'string', 'weather_latitude', local('tvfreedom.weather.latitude')
         resValue 'string', 'weather_longitude', local('tvfreedom.weather.longitude')
@@ -54,6 +54,8 @@ android {
         // does not apply; without this, lintVitalRelease fails assembleRelease.
         // QUERY_ALL_PACKAGES: a home screen lists every app; Play's rule for it does not apply either.
         disable 'ExpiredTargetSdkVersion', 'QueryAllPackagesPermission'
+        // A call newer than the TV's Android crashes the launcher there, so it stops the release build.
+        fatal 'NewApi'
     }
 
     compileOptions {
