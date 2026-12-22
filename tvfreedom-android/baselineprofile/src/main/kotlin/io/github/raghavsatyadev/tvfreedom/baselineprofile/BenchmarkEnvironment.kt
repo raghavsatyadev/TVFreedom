@@ -53,6 +53,19 @@ internal fun MacrobenchmarkScope.clickOptional(label: String): Boolean {
     return true
 }
 
+/**
+ * Leaves the first-run guide and turns down the logs prompt that opens shortly after it; both cover
+ * the app on a fresh install. Fails when the home screen still isn't there, so a blocked run never
+ * ships a profile without the main screens.
+ */
+internal fun MacrobenchmarkScope.dismissFirstRun() {
+    clickOptional("Skip")
+    clickOptional("Not now")
+    check(hasLabel("More options")) { "The home screen never appeared" }
+}
+
+internal fun MacrobenchmarkScope.hasLabel(label: String): Boolean = find(label) != null
+
 internal fun MacrobenchmarkScope.pressBackAndSettle() {
     device.pressBack()
     settle()

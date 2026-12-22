@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
  * (see .github/workflows/baseline-profile.yml); never in a normal build.
  *
  * No TV is attached on a managed device, so the journeys stay on what the phone shows alone:
- * first-run setup, finding a TV, and Settings.
+ * finding a TV, the manual connect sheet, and Settings.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -31,6 +31,7 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
             awaitAppWindow()
+            dismissFirstRun()
             settle()
         }
 
@@ -46,33 +47,34 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
             awaitAppWindow()
+            dismissFirstRun()
             settle()
 
-            // CUJ 1: first-run setup (only on the first launch after a data clear): scroll the
-            // brand guide, then "Find my TV" leads on to the Connect screen.
-            setupJourney()
+            // CUJ 1: Home: rescan for TVs from the menu.
+            scanJourney()
 
-            // CUJ 2: Connect screen: rescan for TVs, open and dismiss the pairing-code sheet.
+            // CUJ 2: the manual connect sheet, its pairing-code dialog and the brand guide.
             connectJourney()
 
             // CUJ 3: Settings and back.
             settingsJourney()
         }
 
-    private fun MacrobenchmarkScope.setupJourney() {
-        if (!clickOptional("Pick your TV brand")) return
+    private fun MacrobenchmarkScope.scanJourney() {
+        if (clickOptional("More options")) clickOptional("Rescan")
         scrollDownAndUp()
-        clickOptional("Find my TV")
     }
 
     private fun MacrobenchmarkScope.connectJourney() {
-        clickOptional("Rescan")
-        scrollDownAndUp()
-        if (clickOptional("Pair with a code")) clickOptional("Cancel")
+        if (!clickOptional("Manual IP")) return
+        if (clickOptional("Pair with a 6-digit")) clickOptional("Cancel")
+        if (clickOptional("How to turn on debugging")) scrollDownAndUp()
+        // The guide and the sheet may each take a back press.
+        repeat(2) { if (!hasLabel("More options")) pressBackAndSettle() }
     }
 
     private fun MacrobenchmarkScope.settingsJourney() {
-        if (!clickOptional("Settings")) return
+        if (!clickOptional("More options") || !clickOptional("Settings")) return
         scrollDownAndUp()
         pressBackAndSettle()
     }
