@@ -30,12 +30,30 @@ jobs:
         with:
           path: artifacts
 
+      # The phone app downloads TVFreedomHome.apk (the TV launcher) from the newest release. It is built
+      # locally, because TVs only accept updates signed with the same key, and kept in a draft release
+      # named launcher-<versionCode>. A release without it would break TV setup, so fail instead.
+      - name: Get the TV launcher
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          code=$(sed -nE 's/^ *versionCode +([0-9]+).*/\1/p' launcher/app/build.gradle)
+          gh release download "launcher-$code" -p TVFreedomHome.apk -D artifacts/launcher -R "$GITHUB_REPOSITORY" ||
+            { echo "::error::Draft release launcher-$code has no TVFreedomHome.apk. Build the launcher and upload it first."; exit 1; }
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging artifacts/launcher/TVFreedomHome.apk > badging.txt
+          grep -q "name='io.github.raghavsatyadev.tvfreedom.home' versionCode='$code'" badging.txt ||
+            { echo "::error::TVFreedomHome.apk is not launcher version $code"; head -1 badging.txt; exit 1; }
+
       - name: Name the files
         run: |
           set -euo pipefail
           ver="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = tag ] || ver=0.0.0-test
           mkdir out
           cp "$(find artifacts/apk -name "*.apk" | head -1)" "out/TVFreedom-$ver.apk"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then cp artifacts/launcher/TVFreedomHome.apk out/; fi
           (cd out && sha256sum * > SHA256SUMS.txt)
           ls -l out
 
