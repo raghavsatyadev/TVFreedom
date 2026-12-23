@@ -11,10 +11,12 @@ import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
+import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.SafetyGates
 import io.github.raghavsatyadev.tvfreedom.tv.TvBackupMarker
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
 import io.github.raghavsatyadev.tvfreedom.tv.Undo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 
@@ -131,9 +133,9 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         .filter { it != HomeOps.LAUNCHER && Guard.keepReason(it).let { why -> why.isEmpty() || why == "launcher/setup" } }
         .map { ListEntry(DISABLE, it, "stock home screen") }
 
-    /** Home screens someone installed (not part of the TV), other than ours: these are uninstalled. */
+    /** Home screens someone installed (not part of the TV), other than ours: disabled so rollback keeps their data. */
     private suspend fun otherLaunchers(ops: TvOps): List<ListEntry> = (ops.homePackages() intersect ops.packages("-3"))
-        .filter { it != HomeOps.LAUNCHER }.sorted().map { ListEntry(UNINSTALL, it, "another home screen") }
+        .filter { it != HomeOps.LAUNCHER }.sorted().map { ListEntry(DISABLE, it, "another home screen") }
 
     /** The current screensaver's app, when this model has no tested list and the guard allows it. */
     private fun guessDream(current: String): List<ListEntry> {
@@ -162,9 +164,13 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         val rows = draft.homeOff.map { Removal(it.pkg, it.action, 4, it.comment, "home setup") }
         val runDir = storage.writeHomeRun(info, 4, rows, emptyMap())
         log("phase 4 saved: ${runDir.name}")
-        val undo: suspend (Tv) -> Unit = {
-            Undo.run(it, storage.undoLines(runDir)).forEach(log)
-            rollBack(it, rows, null, draft.currentHome)
+        val undo: suspend (Tv) -> List<String> = {
+            val failed = rollBack(it, rows, null, draft.currentHome).toMutableList()
+            val res = Undo.run(it, storage.undoLines(runDir))
+            res.messages.forEach(log)
+            storage.writeUndoLines(runDir, res.failed)
+            failed += res.failed.map(Undo::describe)
+            failed
         }
         try {
             ensureLauncher(tv, draft, choice)
@@ -183,6 +189,9 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             log("TV backup marker: ${SafetyGates.writeTvMarker(tv, marker).ifEmpty { "saved" }}")
             runner.begin(tv, "Turning off the old home screen")
             val capCheck = SafetyGates.checkLastCapabilities(tv, rows.map { it.pkg }.toSet())
+            if (capCheck.error != null) {
+                error("Could not check TV safety gates (${capCheck.error}). Kept the stock home screen enabled.")
+            }
             rows.forEach { r ->
                 val blocked = capCheck.blocked[r.pkg]
                 if (blocked != null) log("skipped ${r.pkg}: $blocked")
@@ -204,8 +213,23 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
                 log("${ExtraOps.MI_TV_PLUS} $op ignore (was $old): $out")
             }
         } catch (e: Exception) {
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
             runner.verified(runDir, false)
-            runCatching { undo(tv) }
+            val rollbackFailed = try {
+                undo(tv)
+            } catch (_: TimeoutCancellationException) {
+                rows.map { it.pkg }
+            } catch (u: CancellationException) {
+                throw u
+            } catch (_: Exception) {
+                rows.map { it.pkg }
+            }
+            if (rollbackFailed.isNotEmpty()) {
+                throw IllegalStateException(
+                    "${e.message ?: "Phase failed"}; could not restore ${rollbackFailed.joinToString(", ")}; use Restore",
+                    e,
+                )
+            }
             throw e
         }
         return Pending(runDir, undo = undo)
@@ -220,7 +244,7 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         val rows = draft.dreamOff.map { Removal(it.pkg, DISABLE, 5, it.comment, "home setup") }
         val runDir = storage.writeHomeRun(info, 5, rows, mapOf(HomeOps.SCREENSAVER to draft.oldScreensaver))
         log("phase 5 saved: ${runDir.name}")
-        val undo: suspend (Tv) -> Unit = { rollBack(it, rows, draft.oldScreensaver) }
+        val undo: suspend (Tv) -> List<String> = { rollBack(it, rows, draft.oldScreensaver) }
         try {
             ensureLauncher(tv, draft, choice)
             val home = HomeOps(tv)
@@ -237,8 +261,23 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
             rows.forEach { r -> log("disable ${r.pkg}: ${ops.apply(ListEntry(DISABLE, r.pkg, r.reason)).ifEmpty { "ok" }}") }
             if (rows.isEmpty()) log("the old screensaver is already off")
         } catch (e: Exception) {
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
             runner.verified(runDir, false)
-            runCatching { undo(tv) }
+            val rollbackFailed = try {
+                undo(tv)
+            } catch (_: TimeoutCancellationException) {
+                rows.map { it.pkg } + "screensaver"
+            } catch (u: CancellationException) {
+                throw u
+            } catch (_: Exception) {
+                rows.map { it.pkg } + "screensaver"
+            }
+            if (rollbackFailed.isNotEmpty()) {
+                throw IllegalStateException(
+                    "${e.message ?: "Phase failed"}; could not restore ${rollbackFailed.joinToString(", ")}; use Restore",
+                    e,
+                )
+            }
             throw e
         }
         val check: suspend (Tv) -> Boolean = { back ->
@@ -319,16 +358,79 @@ class HomeSetup(private val storage: Storage, private val runner: Runner, privat
         })
     }
 
+    private fun saysError(out: String) = out.contains("error", true) || out.contains("exception", true)
+
     /** A phase didn't check out: turn back on what it turned off (and the old screensaver) rather than leave it half done. */
-    private suspend fun rollBack(tv: Tv, rows: List<Removal>, oldScreensaver: String?, oldHome: String? = null) {
+    private suspend fun rollBack(tv: Tv, rows: List<Removal>, oldScreensaver: String?, oldHome: String? = null): List<String> {
         runner.begin(tv, "Undoing a change")
         val ops = TvOps(tv, tv.address)
-        rows.asReversed().filter { it.action == DISABLE }.forEach { log("enable ${it.pkg}: ${ops.enable(it.pkg).ifEmpty { "ok" }}") }
+        val failed = mutableListOf<String>()
+        rows.asReversed().forEach { r ->
+            try {
+                when (r.action) {
+                    DISABLE -> {
+                        val out = ops.enable(r.pkg)
+                        log("enable ${r.pkg}: ${out.ifEmpty { "ok" }}")
+                        if (!Parse.isEnableOk(out)) failed += r.pkg
+                    }
+                    UNINSTALL -> {
+                        val out = ops.reinstall(r.pkg)
+                        log("reinstall ${r.pkg}: $out")
+                        if (!Parse.isReinstallOk(out)) failed += r.pkg
+                    }
+                }
+            } catch (_: TimeoutCancellationException) {
+                log("rollback ${r.pkg}: timed out")
+                failed += r.pkg
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("rollback ${r.pkg}: ${e.message}")
+                failed += r.pkg
+            }
+        }
         // Two home screens on make the TV ask which to use: open the one it had before.
-        oldHome?.takeIf { '/' in it && !it.startsWith(HomeOps.LAUNCHER) && !it.startsWith("android/") }
-            ?.let { log("home screen back to $it: ${HomeOps(tv).setHome(it).ifEmpty { "ok" }}") }
-        oldScreensaver?.let { log("screensaver back to $it: ${HomeOps(tv).setScreensaver(it).ifEmpty { "ok" }}") }
-        ops.key("KEYCODE_HOME")
+        oldHome?.takeIf { '/' in it && !it.startsWith(HomeOps.LAUNCHER) && !it.startsWith("android/") }?.let {
+            try {
+                val out = HomeOps(tv).setHome(it)
+                log("home screen back to $it: ${out.ifEmpty { "ok" }}")
+                if (saysError(out)) failed += "home screen"
+            } catch (_: TimeoutCancellationException) {
+                log("home screen back to $it: timed out")
+                failed += "home screen"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("home screen back to $it: ${e.message}")
+                failed += "home screen"
+            }
+        }
+        oldScreensaver?.let {
+            try {
+                val out = HomeOps(tv).setScreensaver(it)
+                log("screensaver back to $it: ${out.ifEmpty { "ok" }}")
+                if (saysError(out)) failed += "screensaver"
+            } catch (_: TimeoutCancellationException) {
+                log("screensaver back to $it: timed out")
+                failed += "screensaver"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("screensaver back to $it: ${e.message}")
+                failed += "screensaver"
+            }
+        }
+        try {
+            ops.key("KEYCODE_HOME")
+        } catch (_: TimeoutCancellationException) {
+            log("KEYCODE_HOME: timed out")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("KEYCODE_HOME: ${e.message}")
+        }
+        if (failed.isNotEmpty()) log("rollback could not restore: ${failed.joinToString(", ")}")
+        return failed
     }
 
     companion object {

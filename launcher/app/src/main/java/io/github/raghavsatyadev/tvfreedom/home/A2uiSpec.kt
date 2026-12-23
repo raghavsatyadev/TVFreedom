@@ -138,8 +138,8 @@ data class A2uiSurfaceSpec(
                 try {
                     val parsed = parse(f.readText(Charsets.UTF_8))
                     if (parsed != null && parsed.components.containsKey(parsed.rootId)) return parsed
-                } catch (_: Exception) {
-                    // Fall back cleanly to default surface.
+                } catch (_: Throwable) {
+                    // Fall back cleanly to default surface (including StackOverflowError on deep nesting).
                 }
             }
             return fromLegacyLook(ctx)
@@ -311,7 +311,8 @@ data class A2uiSurfaceSpec(
                 comps[id] = A2uiNode(id, comp, o)
             }
             add("root", "Column") {
-                put("padding", 44)
+                put("paddingHorizontal", 48)
+                put("paddingVertical", 27)
                 put("gap", 14)
                 put("children", rootChildren)
             }

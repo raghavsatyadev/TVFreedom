@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,8 +71,10 @@ fun A2uiCustomizerScreen(vm: TvFreedomViewModel) {
         headline = s.headline,
         notice = s.notice,
         aiReady = vm.aiWritesDesigns(),
-        onBack = { vm.go(Screen.DESIGNS) },
-        onUpdateDoc = vm::updateDraftA2ui,
+        rawJson = vm.customizerRawJson,
+        onRawJsonChange = { vm.customizerRawJson = it },
+        onBack = { vm.customizerRawJson = null; vm.go(Screen.DESIGNS) },
+        onUpdateDoc = { vm.customizerRawJson = null; vm.updateDraftA2ui(it) },
         onPickWallpaper = vm::pickWallpaper,
         onClearWallpaper = vm::clearWallpaper,
         onSavePreset = vm::saveCustomPreset,
@@ -95,6 +98,8 @@ fun A2uiCustomizerContent(
     headline: String,
     notice: String,
     aiReady: Boolean,
+    rawJson: String? = null,
+    onRawJsonChange: (String) -> Unit = {},
     onBack: () -> Unit,
     onUpdateDoc: (A2uiDocument) -> Unit,
     onPickWallpaper: (ByteArray) -> Unit = {},
@@ -104,10 +109,10 @@ fun A2uiCustomizerContent(
     onOpenSettings: () -> Unit,
     onSend: () -> Unit,
 ) {
-    var tab by remember { mutableIntStateOf(0) }
-    var focusedIdx by remember { mutableIntStateOf(0) }
-    var showSaveDialog by remember { mutableStateOf(false) }
-    var presetName by remember(design.name) { mutableStateOf(design.name) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var focusedIdx by rememberSaveable { mutableIntStateOf(0) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var presetName by rememberSaveable(design.name) { mutableStateOf(design.name) }
     val previewApps = apps.ifEmpty { PREVIEW_SAMPLE_APPS }
 
     Scaffold(
@@ -210,6 +215,8 @@ fun A2uiCustomizerContent(
                     )
                     4 -> AiJsonTab(
                         doc = design.a2ui,
+                        rawJson = rawJson,
+                        onRawJsonChange = onRawJsonChange,
                         aiReady = aiReady,
                         busy = busy,
                         onAskAiTweak = onAskAiTweak,

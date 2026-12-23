@@ -28,6 +28,10 @@ object Text {
 
     /** What went wrong, for the log: the message, else the exception's class name. */
     fun why(t: Throwable): String = t.message ?: t::class.simpleName ?: "error"
+
+    /** "1 app", "2 apps" (or custom plural). */
+    fun count(n: Int, singular: String, plural: String = "${singular}s"): String =
+        "$n ${if (n == 1) singular else plural}"
 }
 
 /** The map's entries sorted by key, as an ordered map (the common stand-in for toSortedMap()). */

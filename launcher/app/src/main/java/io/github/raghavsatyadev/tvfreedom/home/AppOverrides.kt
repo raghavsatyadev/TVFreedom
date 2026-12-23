@@ -26,6 +26,8 @@ object AppOverrides {
 
     private var failedAttempts = 0
     private var lockoutUntilMs = 0L
+    private var lastGoodJson: String? = null
+    private var readFailed = false
 
     fun isHidden(ctx: Context, pkg: String): Boolean = pkg in hiddenSet(ctx)
 
@@ -154,21 +156,32 @@ object AppOverrides {
 
     private fun readJson(ctx: Context): JSONObject {
         val file = File(ctx.filesDir, FILE_NAME)
-        if (!file.isFile) return JSONObject()
+        if (!file.isFile) {
+            readFailed = false
+            return JSONObject()
+        }
         return try {
-            JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+            val text = AtomicFile(file).readFully().toString(Charsets.UTF_8)
+            val obj = JSONObject(text)
+            lastGoodJson = text
+            readFailed = false
+            obj
         } catch (_: Throwable) {
-            JSONObject()
+            readFailed = true
+            lastGoodJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         }
     }
 
     private fun writeJson(ctx: Context, obj: JSONObject) {
+        if (readFailed) return // never overwrite an existing file we failed to read
         try {
+            val text = obj.toString()
             val af = AtomicFile(File(ctx.filesDir, FILE_NAME))
             val out = af.startWrite()
             try {
-                out.write(obj.toString().toByteArray(Charsets.UTF_8))
+                out.write(text.toByteArray(Charsets.UTF_8))
                 af.finishWrite(out)
+                lastGoodJson = text
             } catch (t: Throwable) {
                 af.failWrite(out)
             }

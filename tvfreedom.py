@@ -20,6 +20,7 @@ firmware updates, which the guard otherwise keeps). See docs/phone-go.md.
 """
 import argparse
 import os
+import subprocess
 import sys
 
 import tv
@@ -98,7 +99,10 @@ def make_plan(args):
     print(f"\n{info['brand']} {info['model']} ({info['device']}), Android {info['android']},"
           f" home {info['home'] or '?'}")
     bdir = tv.backup(f"tvfreedom-{known.slug(info['model'])}-{info['serial'] or 'noserial'}")
-    p = plan.build(info, plan.facts(info["host"]), args.agent, args.uninstall_user_apps, args.stop_updates)
+    try:
+        p = plan.build(info, plan.facts(info["host"]), args.agent, args.uninstall_user_apps, args.stop_updates)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        sys.exit(str(e))
     pdir = plan.save(p)
     plan.show(p)
     print(f"\nplan saved: {os.path.relpath(pdir, tv.ROOT)}  backup: {os.path.relpath(bdir, tv.ROOT)}")
@@ -122,8 +126,10 @@ def cmd_go(args):
     if not rows:
         print("Nothing applied.")
         return
+    has_uninstall = any(r["action"] == "uninstall" for r in rows)
+    extra_warn = " User apps uninstalled lose their data." if has_uninstall else ""
     print(f"\nThis will change {len(rows)} packages on {info['model']} at {info['host']}"
-          f" (disable-user / uninstall --user 0 only), wait 30 s, reboot and check the home screen.")
+          f" (disable-user / uninstall --user 0 only), wait 30 s, reboot and check the home screen.{extra_warn}")
     if ask("Type GO to apply: ") != "GO":
         print("Cancelled. Nothing was changed.")
         return
@@ -132,13 +138,37 @@ def cmd_go(args):
         fh.write(f"# Applied by tvfreedom.py to {info['model']} {info['serial']}: phases {chosen}\n")
         fh.writelines(f"{r['action']} {r['pkg']}  # {r['reason']}\n" for r in rows)
     adbio.use(info["host"])
-    tv.apply(applied)  # one adb call per package, logged, then the 30 s save wait
-    ok, host = verify.reboot_and_check(info["host"], info["serial"], pdir)
-    known.mark_verified(pdir, ok)
-    if ok:
-        print(f"Done. Undo any time: python tvfreedom.py restore {host}")
+    ok_rows, failed_rows, timed_out = tv.apply(applied)  # one adb call per package, logged, then the 30 s save wait
+    keep_pkgs = {p for _, p in ok_rows}
+    if timed_out and failed_rows:
+        keep_pkgs.add(failed_rows[-1][1])
+    with open(applied, "w", encoding="utf-8") as fh:
+        fh.write(f"# Applied by tvfreedom.py to {info['model']} {info['serial']}: phases {chosen}\n")
+        fh.writelines(f"{r['action']} {r['pkg']}  # {r['reason']}\n" for r in rows if r["pkg"] in keep_pkgs)
+    if timed_out:
+        known.mark_verified(pdir, False)
+        if ask("TV timed out mid-apply. Type RESTORE to undo what changed: ") == "RESTORE":
+            restore.restore_list(info["host"], applied)
+        else:
+            print(f"Undo any time: python tvfreedom.py restore {info['host']}")
         return
-    if host and ask("Home screen check failed. Type RESTORE to undo this run: ") == "RESTORE":
+    if not ok_rows:
+        known.mark_verified(pdir, False)
+        print("No packages were changed.")
+        return
+    ok, host = verify.reboot_and_check(info["host"], info["serial"], pdir)
+    known.mark_verified(pdir, ok and bool(ok_rows))
+    if ok:
+        if failed_rows:
+            print(f"Done with {len(failed_rows)} failed: {', '.join(p for _, p in failed_rows)}.")
+            print(f"Undo any time: python tvfreedom.py restore {host}")
+        else:
+            print(f"Done. Undo any time: python tvfreedom.py restore {host}")
+        return
+    if not host:
+        print("The TV did not come back. Undo when it is reachable: python tvfreedom.py restore")
+        return
+    if ask("Home screen check failed. Type RESTORE to undo this run: ") == "RESTORE":
         restore.restore_list(host, applied)
         verify.reboot_and_check(host, info["serial"], pdir)
 
@@ -159,7 +189,10 @@ def cmd_restore(args):
         sys.exit("Nothing chosen.")
     kind, path = options[int(choice) - 1]
     if kind == "backup":
-        enable, reinstall = restore.diff_to_backup(host, path)
+        try:
+            enable, reinstall = restore.diff_to_backup(host, path)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            sys.exit(str(e))
         print(f"enable {len(enable)}: {' '.join(enable) or '-'}\n"
               f"reinstall {len(reinstall)}: {' '.join(reinstall) or '-'}\n"
               "(only undoes changes made after this backup)")
@@ -171,7 +204,10 @@ def cmd_restore(args):
     if ask("Type RESTORE to apply: ") != "RESTORE":
         print("Cancelled. Nothing was changed.")
         return
-    restore.restore_all(host, path, info["model"]) if kind == "backup" else restore.restore_list(host, path)
+    try:
+        restore.restore_all(host, path, info["model"]) if kind == "backup" else restore.restore_list(host, path)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        sys.exit(str(e))
     if ask("Reboot and check the home screen? (y/N) ").lower() == "y":
         verify.reboot_and_check(host, info["serial"])
 
@@ -203,11 +239,18 @@ def cmd_verify(args):
         verify.reboot_and_check(info["host"], info["serial"])
 
 
+def cmd_studio(args):
+    from tvfreedom_core import web_studio
+    info = pick_tv(args)
+    web_studio.run_studio(info["host"], port=args.port, adb_bin=tv.ADB)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["setup", "go", "plan", "restore", "discover", "pair", "verify"])
+    ap.add_argument("command", choices=["setup", "go", "plan", "restore", "discover", "pair", "verify", "studio"])
     ap.add_argument("host", nargs="?", help="ip:port of the TV (skips discovery)")
     ap.add_argument("code", nargs="?", help="pairing code (pair only)")
+    ap.add_argument("--port", type=int, default=8765, help="localhost port for the Web Studio (default 8765)")
     ap.add_argument("--agent", help="agent preset or command (default $TVFREEDOM_AGENT or claude)")
     ap.add_argument("--subnet", help="scan this subnet instead of the phone's /24")
     ap.add_argument("--uninstall-user-apps", action="store_true",

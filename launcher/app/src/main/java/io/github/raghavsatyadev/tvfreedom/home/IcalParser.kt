@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -25,8 +26,14 @@ object IcalParser {
         return parseUpcoming(text, System.currentTimeMillis(), max)
     }
 
+    private fun cacheFileFor(ctx: Context, url: String): File {
+        val hash = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+            .take(8).joinToString("") { "%02x".format(it) }
+        return File(ctx.cacheDir, "ical_cache_$hash.ics")
+    }
+
     private fun fetchOrCache(ctx: Context, url: String): String? {
-        val cache = File(ctx.cacheDir, CACHE_FILE)
+        val cache = cacheFileFor(ctx, url)
         val now = System.currentTimeMillis()
         if (cache.isFile && now - cache.lastModified() < MAX_AGE_MS) {
             return runCatching { cache.readText() }.getOrNull()
@@ -70,7 +77,8 @@ object IcalParser {
                     }
                     inEvent = false
                 }
-                inEvent && line.startsWith("SUMMARY:") -> summary = line.substringAfter("SUMMARY:").replace("\\,", ",").trim()
+                inEvent && (line.startsWith("SUMMARY:") || line.startsWith("SUMMARY;")) ->
+                    summary = line.substringAfter(':').replace("\\,", ",").trim()
                 inEvent && line.startsWith("DTSTART") -> dtStart = line.substringAfter(':').trim()
             }
         }

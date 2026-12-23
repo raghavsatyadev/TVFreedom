@@ -264,8 +264,13 @@ class AdbTv(override val host: String, override val port: Int, private val keys:
 
     /** Reboot the TV and drop this connection (the daemon goes away with it). */
     override suspend fun reboot(): Unit = withContext(Dispatchers.IO) {
-        runCatching { mgr?.openStream("reboot:")?.close() }
-        close()
+        try {
+            mgr?.openStream("reboot:")?.close()
+        } catch (e: Exception) {
+            Log.d(TAG, "reboot $address: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            close()
+        }
     }
 
     override fun close() {

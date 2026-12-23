@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun BrandListPickerDialog(
     onPick: (Community.Model) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember(initialBrand) { mutableStateOf(initialBrand) }
+    var query by rememberSaveable(initialBrand) { mutableStateOf(initialBrand) }
     val filtered = remember(models, query) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) models
@@ -79,7 +80,7 @@ fun BrandListPickerDialog(
                                 onClick = { onPick(m) },
                                 shapes = seg(i, filtered.size),
                                 colors = segColors(),
-                                supportingContent = { Text("$count apps · ${m.models.take(3).joinToString(", ").ifEmpty { m.id }}") },
+                                supportingContent = { Text("${io.github.raghavsatyadev.tvfreedom.core.Text.count(count, "app")} · ${m.models.take(3).joinToString(", ").ifEmpty { m.id }}") },
                             ) { Text("${m.brand} — ${m.id}") }
                         }
                     }
@@ -103,7 +104,7 @@ fun ManualAppPickerDialog(
     val info = s.info ?: return
     val keep = remember { vm.storage.keep() }
     val inPlan = remember(s.plan) { s.plan?.remove?.map { it.pkg }?.toSet().orEmpty() }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var hideCritical by remember { mutableStateOf(vm.settings.hideCriticalSystemPackages) }
 
     val guardReasons = remember(facts, inPlan, keep, info.ime) {
@@ -200,7 +201,7 @@ fun ManualAppPickerDialog(
 @Composable
 fun CustomListCard(vm: TvFreedomViewModel) {
     val s = vm.state
-    var url by remember(vm.settings.customListUrl) { mutableStateOf(vm.settings.customListUrl) }
+    var url by rememberSaveable(vm.settings.customListUrl) { mutableStateOf(vm.settings.customListUrl) }
     val bad = url.isNotBlank() && !url.trim().startsWith("https://")
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(

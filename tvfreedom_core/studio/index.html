@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="__CSRF__">
+<title>TVFreedom Studio — __SERIAL__</title>
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="mark" aria-hidden="true">TV</div>
+      <div>
+        <h1>TVFreedom Local Studio</h1>
+        <p class="sub">Bound to <code class="tnum">127.0.0.1</code> · Target <code class="tnum">__SERIAL__</code></p>
+      </div>
+    </div>
+    <div class="header-controls">
+      <span id="jsonBadge" class="pill-badge tnum">Valid JSON</span>
+      <button type="button" class="btn-tonal" id="themeBtn">Light theme</button>
+    </div>
+  </header>
+
+  <section class="stats-strip" aria-label="Studio telemetry">
+    <div class="stat-tile"><div class="stat-label">Payload size</div><div id="statBytes" class="stat-value tnum">0 B</div></div>
+    <div class="stat-tile"><div class="stat-label">Components</div><div id="statKeys" class="stat-value tnum">0</div></div>
+    <div class="stat-tile"><div class="stat-label">Last push</div><div id="statRtt" class="stat-value tnum">—</div></div>
+  </section>
+
+  <main class="workspace">
+    <section class="pane" aria-labelledby="editorTitle">
+      <div class="pane-head">
+        <h2 id="editorTitle" class="pane-title">A2UI Home Layout JSON</h2>
+        <span class="sub tnum">Ctrl+Enter to push</span>
+      </div>
+      <div class="presets">
+        <button type="button" class="btn-chip" data-sample="cinema">Cinema dusk</button>
+        <button type="button" class="btn-chip" data-sample="minimal">Minimal clock</button>
+        <button type="button" class="btn-chip" data-sample="editorial">Editorial rail</button>
+        <button type="button" class="btn-chip" id="formatBtn">Format JSON</button>
+        <button type="button" class="btn-chip" id="undoSampleBtn" hidden>Undo sample</button>
+      </div>
+      <textarea
+        id="a2ui"
+        aria-labelledby="editorTitle"
+        spellcheck="false"
+        placeholder='{"createSurface":{"surfaceId":"tv-home","theme":{"backdrop":"cinema","accent":"#C6BFFF","bgColor":"#13101F"}},"updateComponents":{"root":"root","components":[{"id":"root","component":"Column","children":["bar","grid"]},{"id":"bar","component":"StatusBar"},{"id":"grid","component":"AppGrid","mode":"dock","columns":5}]}}'
+      ></textarea>
+      <div class="push-opts">
+        <label class="check-row">
+          <input type="checkbox" id="showOnTv" checked>
+          <span>Show on TV after push <small>(restarts TVFreedom Home)</small></span>
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn-primary" id="pushBtn">Push Layout to TV</button>
+        <button type="button" class="btn-tonal" id="shotBtn">Capture TV</button>
+      </div>
+      <div id="st" class="status-line tnum" role="status" aria-live="polite">
+        <span id="stText">Ready when you are — paste or pick a layout above.</span>
+        <span id="stTime"></span>
+      </div>
+    </section>
+
+    <section class="pane" aria-labelledby="stageTitle">
+      <div class="pane-head">
+        <h2 id="stageTitle" class="pane-title">TV screenshot</h2>
+        <span id="frameMeta" class="sub tnum" role="status" aria-live="polite">No screenshot captured yet</span>
+      </div>
+      <div class="tv-stage">
+        <div id="emptyState" class="tv-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="13" rx="3"></rect><path d="M8 21h8M12 17v4"></path>
+          </svg>
+          <h3>Inspect your TV screen</h3>
+          <p>Push an A2UI layout or click Capture TV to pull a lossless PNG over ADB.</p>
+        </div>
+        <img id="img" alt="TV screenshot">
+      </div>
+    </section>
+  </main>
+</div>
+<script src="/samples.js"></script>
+<script src="/studio.js"></script>
+</body>
+</html>

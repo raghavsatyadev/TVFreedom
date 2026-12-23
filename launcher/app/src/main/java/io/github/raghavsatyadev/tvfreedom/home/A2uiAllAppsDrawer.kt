@@ -32,6 +32,9 @@ class A2uiAllAppsDrawer(
 ) {
     private val density = act.resources.displayMetrics.density
     private var overlay: FrameLayout? = null
+    private var titleView: TextView? = null
+    private var recyclerView: RecyclerView? = null
+    private val drawerItems = ArrayList<A2uiApps.AppItem>()
     private var launchingActivity: Boolean = false
     private var colors = A2uiColors.resolve(spec.theme, Palette.of(Palette.DEFAULT_SEED), A2uiWallpaperInfo.EMPTY)
 
@@ -72,6 +75,7 @@ class A2uiAllAppsDrawer(
             includeFontPadding = true
             Flex.use(this, Flex.MEDIUM)
         }
+        titleView = title
         val hint = TextView(act).apply {
             text = "Hold OK to pin \u00B7 Back to return home"
             setTextColor(colors.onBgMuted)
@@ -102,9 +106,10 @@ class A2uiAllAppsDrawer(
             overScrollMode = View.OVER_SCROLL_NEVER
             setPadding(dp(8f), dp(12f), dp(8f), dp(24f))
         }
-        val items = apps.allApps
+        drawerItems.clear()
+        drawerItems.addAll(apps.allApps)
         rv.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            override fun getItemCount() = items.size
+            override fun getItemCount() = drawerItems.size
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val tile = A2uiTileView(parent.context, cfg, apps)
                 tile.layoutParams = RecyclerView.LayoutParams(
@@ -115,7 +120,7 @@ class A2uiAllAppsDrawer(
             }
 
             override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-                val item = items[position]
+                val item = drawerItems[position]
                 val tile = holder.itemView as A2uiTileView
                 tile.bind(item, colors.copy(onSurface = colors.onBg))
                 tile.card.setOnClickListener {
@@ -141,12 +146,33 @@ class A2uiAllAppsDrawer(
                 }
             }
         }
+        recyclerView = rv
         box.addView(rv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         sc.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        OnTvDialogs.blockHome()
         root.addView(sc, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = sc
         sc.animate().alpha(1f).setDuration(180L).start()
         rv.post { (rv.findViewHolderForAdapterPosition(0)?.itemView as? A2uiTileView)?.card?.requestFocus() }
+    }
+
+    fun refresh(preferredKey: String? = null) {
+        if (overlay == null) return
+        val rv = recyclerView ?: return
+        drawerItems.clear()
+        drawerItems.addAll(apps.allApps)
+        titleView?.text = "All apps (${drawerItems.size})"
+        rv.adapter?.notifyDataSetChanged()
+        val idx = preferredKey?.let { k -> drawerItems.indexOfFirst { it.key == k } }?.takeIf { it >= 0 } ?: 0
+        rv.post {
+            val vh = rv.findViewHolderForAdapterPosition(idx)
+            if (vh != null) {
+                (vh.itemView as? A2uiTileView)?.card?.requestFocus()
+            } else if (drawerItems.isNotEmpty()) {
+                rv.scrollToPosition(idx)
+                rv.post { (rv.findViewHolderForAdapterPosition(idx)?.itemView as? A2uiTileView)?.card?.requestFocus() }
+            }
+        }
     }
 
     fun closeImmediateIfLaunching() {
@@ -154,15 +180,21 @@ class A2uiAllAppsDrawer(
         launchingActivity = false
         val sc = overlay ?: return
         overlay = null
+        recyclerView = null
+        titleView = null
         root.removeView(sc)
+        OnTvDialogs.unblockHome()
     }
 
     fun close(): Boolean {
         launchingActivity = false
         val sc = overlay ?: return false
         overlay = null
+        recyclerView = null
+        titleView = null
         sc.animate().alpha(0f).setDuration(150L).withEndAction {
             root.removeView(sc)
+            OnTvDialogs.unblockHome()
             onDismissed()
         }.start()
         return true
@@ -170,6 +202,7 @@ class A2uiAllAppsDrawer(
 
     /** Long-press menu for an app tile: Pin/Unpin, Move left/right, App info. */
     fun showAppMenu(item: A2uiApps.AppItem, anchor: View) {
+        val locked = AppOverrides.isKioskLocked(act) || AppOverrides.isKidsMode(act)
         val favs = apps.favourites
         val favIdx = favs.indexOf(item.pkg)
         val installedFavs = apps.favouriteApps.map { it.pkg }
@@ -179,40 +212,39 @@ class A2uiAllAppsDrawer(
             close()
             apps.launch(item)
         }
-        if (favIdx >= 0) {
-            if (!AppOverrides.isKioskLocked(act)) {
+        if (!locked) {
+            if (favIdx >= 0) {
                 menu.addRow(R.drawable.ic_arrow_right, "Lift & Move", -1) {
+                    close()
                     OnTvDialogs.startLiftMove(act, root, apps, item) { key -> onAppsChanged(key) }
                 }
-            }
-            if (favIdx > 0) {
-                menu.addRow(R.drawable.ic_arrow_left, act.getString(R.string.move_left), -1) {
-                    favs.move(item.pkg, -1, installedFavs)
+                if (favIdx > 0) {
+                    menu.addRow(R.drawable.ic_arrow_left, act.getString(R.string.move_left), -1) {
+                        favs.move(item.pkg, -1, installedFavs)
+                        onAppsChanged(item.key)
+                    }
+                }
+                if (favIdx < installedFavs.size - 1) {
+                    menu.addRow(R.drawable.ic_arrow_right, act.getString(R.string.move_right), -1) {
+                        favs.move(item.pkg, 1, installedFavs)
+                        onAppsChanged(item.key)
+                    }
+                }
+                menu.addRow(R.drawable.ic_star_off, act.getString(R.string.remove_favourite), -1) {
+                    favs.remove(item.pkg)
+                    onAppsChanged(null)
+                }
+            } else {
+                menu.addRow(R.drawable.ic_star, act.getString(R.string.add_favourite), -1) {
+                    favs.add(item.pkg)
                     onAppsChanged(item.key)
                 }
             }
-            if (favIdx < installedFavs.size - 1) {
-                menu.addRow(R.drawable.ic_arrow_right, act.getString(R.string.move_right), -1) {
-                    favs.move(item.pkg, 1, installedFavs)
-                    onAppsChanged(item.key)
-                }
+            menu.addRow(R.drawable.ic_settings, "App info", -1) {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.pkg}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try { act.startActivity(intent) } catch (_: Exception) {}
             }
-            menu.addRow(R.drawable.ic_star_off, act.getString(R.string.remove_favourite), -1) {
-                favs.remove(item.pkg)
-                onAppsChanged(null)
-            }
-        } else {
-            menu.addRow(R.drawable.ic_star, act.getString(R.string.add_favourite), -1) {
-                favs.add(item.pkg)
-                onAppsChanged(item.key)
-            }
-        }
-        menu.addRow(R.drawable.ic_settings, "App info", -1) {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.pkg}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            try { act.startActivity(intent) } catch (_: Exception) {}
-        }
-        if (!AppOverrides.isKioskLocked(act)) {
             menu.addRow(R.drawable.ic_settings, "Rename", -1) {
                 OnTvDialogs.showRenameDialog(act, item.pkg, item.label) { onAppsChanged(item.key) }
             }
@@ -226,6 +258,7 @@ class A2uiAllAppsDrawer(
 
     /** Picker to pin an unpinned app to the dock favourites. */
     fun showAddFavourite(anchor: View) {
+        if (AppOverrides.isKioskLocked(act) || AppOverrides.isKidsMode(act)) return
         val candidates = apps.otherApps
         if (candidates.isEmpty()) return
         val menu = GlassMenu(act, root, dp(280f))

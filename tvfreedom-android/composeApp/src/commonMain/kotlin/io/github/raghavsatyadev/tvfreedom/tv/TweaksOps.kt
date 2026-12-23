@@ -77,15 +77,20 @@ class TweaksOps(private val tv: Tv) {
         )
     }
 
-    suspend fun setPrivateDns(enable: Boolean, host: String): Pair<Boolean, String> {
+    suspend fun setPrivateDns(enable: Boolean, host: String, onUndo: (String) -> Unit = {}): Pair<Boolean, String> {
         val ops = ExtraOps(tv)
-        if (!enable) {
-            ops.putSetting("global", "private_dns_mode", "off")
-            return true to "Private DNS turned off."
-        }
-        val clean = Parse.hostname(host)
         val oldMode = ops.setting("global", "private_dns_mode")
         val oldHost = ops.setting("global", "private_dns_specifier")
+        if (!enable) {
+            onUndo(Undo.setting("global", "private_dns_mode", oldMode))
+            ops.putSetting("global", "private_dns_mode", "off")
+            val now = ops.setting("global", "private_dns_mode")
+            return if (now == "off" || now == "null") true to "Private DNS turned off."
+            else false to "Could not turn off Private DNS (still $now)."
+        }
+        val clean = Parse.hostname(host)
+        onUndo(Undo.setting("global", "private_dns_specifier", oldHost))
+        onUndo(Undo.setting("global", "private_dns_mode", oldMode))
         ops.putSetting("global", "private_dns_specifier", clean)
         ops.putSetting("global", "private_dns_mode", "hostname")
         var ok = false
@@ -98,7 +103,13 @@ class TweaksOps(private val tv: Tv) {
             ops.putSetting("global", "private_dns_specifier", oldHost)
             return false to "DNS check failed for $clean after 20s — reverted to previous DNS so the TV keeps internet."
         }
-        return true to "Private DNS set to $clean and verified. Note: some streaming apps (e.g. JioHotstar) may need allowlisting in your DNS dashboard."
+        val confirmed = ops.setting("global", "private_dns_mode") == "hostname" &&
+            ops.setting("global", "private_dns_specifier") == clean
+        return if (confirmed) {
+            true to "Private DNS set to $clean and verified. Note: some streaming apps (e.g. JioHotstar) may need allowlisting in your DNS dashboard."
+        } else {
+            false to "The TV did not keep Private DNS set to $clean."
+        }
     }
 
     /** Check and recover Chromecast (`com.google.android.apps.mediashell`) on Android TV / Google TV. */
@@ -119,25 +130,42 @@ class TweaksOps(private val tv: Tv) {
     }
 
     /** Fix RTC-less budget TVs losing clock after boot by configuring NTP server & 10s timeout. */
-    suspend fun fixNtpClock(): String {
+    suspend fun fixNtpClock(onUndo: (String) -> Unit = {}): Pair<Boolean, String> {
         val ops = ExtraOps(tv)
+        onUndo(Undo.setting("global", "ntp_server", ops.setting("global", "ntp_server")))
+        onUndo(Undo.setting("global", "ntp_timeout", ops.setting("global", "ntp_timeout")))
         ops.putSetting("global", "ntp_server", "time.google.com")
         ops.putSetting("global", "ntp_timeout", "10000")
-        return "NTP clock sync set to time.google.com (10s timeout)."
+        val ok = ops.setting("global", "ntp_server") == "time.google.com" && ops.setting("global", "ntp_timeout") == "10000"
+        return if (ok) true to "NTP clock sync set to time.google.com (10s timeout)."
+        else false to "The TV did not keep the time server setting."
     }
 
-    /** Reset HDMI overscan (`wm overscan reset`) for TVs clipping screen edges. */
-    suspend fun resetOverscan(): String {
-        tv.sh("wm overscan reset 2>/dev/null || true")
-        return "HDMI overscan reset to default."
+    /** Reset HDMI overscan (`wm overscan reset`) for TVs clipping screen edges (one-way reset; no undo line). */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun resetOverscan(onUndo: (String) -> Unit = {}): Pair<Boolean, String> {
+        val out = tv.sh("wm overscan reset 2>&1").trim()
+        return if (out.contains("Exception", ignoreCase = true) || out.contains("Unknown command", ignoreCase = true) || out.contains("Error", ignoreCase = true)) {
+            false to "Could not reset overscan: $out"
+        } else {
+            true to "HDMI overscan reset to default."
+        }
     }
 
-    suspend fun setAnimations(scale: String): String {
+    suspend fun setAnimations(scale: String, onUndo: (String) -> Unit = {}): Pair<Boolean, String> {
         val clean = Parse.settingValue(scale)
         val ops = ExtraOps(tv)
+        onUndo(Undo.setting("global", "window_animation_scale", ops.setting("global", "window_animation_scale")))
+        onUndo(Undo.setting("global", "transition_animation_scale", ops.setting("global", "transition_animation_scale")))
         ops.putSetting("global", "window_animation_scale", clean)
         ops.putSetting("global", "transition_animation_scale", clean)
-        return when (clean) {
+        val w = ops.setting("global", "window_animation_scale")
+        val t = ops.setting("global", "transition_animation_scale")
+        val expected = clean.toDoubleOrNull()
+        val ok = (w == clean || (expected != null && w.toDoubleOrNull() == expected)) &&
+            (t == clean || (expected != null && t.toDoubleOrNull() == expected))
+        if (!ok) return false to "The TV did not keep the animation speed setting."
+        return true to when (clean) {
             "0.5" -> "Animations set to 0.5x (faster)."
             "0", "0.0" -> "Animations turned off."
             else -> "Animations restored to default (1.0x)."
@@ -154,17 +182,19 @@ class TweaksOps(private val tv: Tv) {
         return (freeAfter - freeBefore).coerceAtLeast(0L)
     }
 
+    data class SwitchHomeResult(val ok: Boolean, val message: String, val stockLeftDisabled: Boolean = false)
+
     /**
      * Switch Home safely to [targetPkg].
      * Never disables any launcher until Home resolves to [targetPkg]; only the TV's own built-in launcher
      * is ever turned off (when [disableStock] is true and Home is verified).
      */
-    suspend fun switchHome(targetPkg: String, stockPkg: String, disableStock: Boolean): Pair<Boolean, String> {
+    suspend fun switchHome(targetPkg: String, stockPkg: String, disableStock: Boolean): SwitchHomeResult {
         val safeTarget = Parse.safePackage(targetPkg)
         val activities = tv.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
             .lines().map { it.trim() }.filter { '/' in it }
         val component = activities.firstOrNull { it.startsWith("$safeTarget/") }
-            ?: return false to "$safeTarget is not installed as a home screen on this TV."
+            ?: return SwitchHomeResult(false, "$safeTarget is not installed as a home screen on this TV.")
         val homeOps = HomeOps(tv)
         homeOps.setHome(component)
         var resolved = TvOps(tv, tv.address).homeActivity().substringBefore('/')
@@ -177,26 +207,43 @@ class TweaksOps(private val tv: Tv) {
             resolved = TvOps(tv, tv.address).homeActivity().substringBefore('/')
             if (resolved != safeTarget) {
                 // Safety rollback: immediately re-enable stock launcher if target didn't take Home!
-                tv.sh("pm enable $safeStock")
-                return false to "Could not verify $safeTarget as Home — kept the TV's built-in home screen enabled."
+                val enableOut = tv.sh("pm enable $safeStock")
+                if (!Parse.isEnableOk(enableOut)) {
+                    return SwitchHomeResult(
+                        ok = false,
+                        message = "Could not verify $safeTarget as Home, and could not re-enable $safeStock (${enableOut.ifEmpty { "refused" }}). Use Restore.",
+                        stockLeftDisabled = true,
+                    )
+                }
+                return SwitchHomeResult(false, "Could not verify $safeTarget as Home — kept the TV's built-in home screen enabled.")
             }
             stockTurnedOff = true
+        }
+        if (resolved != safeTarget) {
+            return SwitchHomeResult(false, "The home screen did not change (still ${resolved.ifEmpty { "unknown" }}).")
         }
         tv.sh("input keyevent ${KeyCodes.HOME}")
         val detail = if (stockTurnedOff) "Home switched to $safeTarget (TV's built-in launcher turned off; switch back anytime)."
         else "Home set to $safeTarget."
-        return true to detail
+        return SwitchHomeResult(true, detail)
     }
 
     /** Switch back to the TV's own built-in home screen, re-enabling it if it was turned off. */
     suspend fun restoreStockHome(stockPkg: String): Pair<Boolean, String> {
         if (stockPkg.isEmpty()) return false to "Could not identify the TV's built-in home screen."
         val safeStock = Parse.safePackage(stockPkg)
-        tv.sh("pm enable $safeStock")
+        val enableOut = tv.sh("pm enable $safeStock")
+        if (!Parse.isEnableOk(enableOut)) {
+            return false to "Could not turn on the TV's built-in home screen: ${enableOut.ifEmpty { "refused" }}"
+        }
         val activities = tv.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
             .lines().map { it.trim() }.filter { '/' in it }
         val component = activities.firstOrNull { it.startsWith("$safeStock/") }
         if (component != null) HomeOps(tv).setHome(component)
+        val resolved = TvOps(tv, tv.address).homeActivity().substringBefore('/')
+        if (resolved != safeStock) {
+            return false to "The home screen did not change (still ${resolved.ifEmpty { "unknown" }})."
+        }
         tv.sh("input keyevent ${KeyCodes.HOME}")
         return true to "Switched back to the TV's built-in home screen ($safeStock)."
     }

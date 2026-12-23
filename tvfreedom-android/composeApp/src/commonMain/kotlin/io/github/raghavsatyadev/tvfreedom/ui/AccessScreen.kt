@@ -183,7 +183,7 @@ fun AccessContent(
             onDismissRequest = { confirmRevoke = false },
             icon = { Icon(Icons.Shield, null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Revoke other ADB keys?") },
-            text = { Text("Removes every other computer authorized to reach this TV over ADB, keeping only this phone (or opens Developer options if the TV locks the key file).") },
+            text = { Text("Removes every other computer authorized to reach this TV over ADB, keeping only this phone (or opens Developer options if the TV locks the key file). This can't be undone from the phone.") },
             confirmButton = {
                 Button(
                     onClick = { confirmRevoke = false; onRevokeOthers() },

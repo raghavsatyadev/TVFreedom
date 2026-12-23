@@ -264,7 +264,11 @@ class A2uiAppGridView(
         adapter.submit(items)
         if (showHint && (mode == "dock" || mode == "rail")) {
             val total = apps.allApps.size
-            hintText.text = if (total > 0) "Down for all $total apps" else ""
+            hintText.text = when (total) {
+                0 -> ""
+                1 -> "Down for 1 app"
+                else -> "Down for all $total apps"
+            }
             hintText.visibility = if (total > 0) VISIBLE else GONE
         }
     }

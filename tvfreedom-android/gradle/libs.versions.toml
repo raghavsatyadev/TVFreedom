@@ -12,7 +12,7 @@ libadb = "3.1.1"
 conscrypt = "2.10.0"
 bouncycastle = "1.87"
 mlkit-genai = "1.0.0"
-anthropic = "3.19.0"
+anthropic = "3.27.0"
 
 [libraries]
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

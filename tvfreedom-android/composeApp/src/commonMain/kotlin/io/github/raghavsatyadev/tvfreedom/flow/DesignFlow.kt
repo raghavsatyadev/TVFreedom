@@ -15,6 +15,8 @@ import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
 import io.github.raghavsatyadev.tvfreedom.tv.look
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 
 /**
@@ -87,9 +89,26 @@ class DesignFlow(private val storage: Storage, private val log: (String) -> Unit
                 log("A2UI write error: $err")
                 return "the home screen could not save the A2UI layout ($err)"
             }
-            val verify = home.config()
-            if (verify != null && verify.a2uiBytes <= 0L) {
-                log("A2UI write did not persist (0 bytes)")
+            val expected = json.trim()
+            var persisted = false
+            for (attempt in 1..8) {
+                val got = try {
+                    home.readA2ui()
+                } catch (_: TimeoutCancellationException) {
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (got == expected) {
+                    persisted = true
+                    break
+                }
+                if (attempt < 8) delay(250)
+            }
+            if (!persisted) {
+                log("A2UI read-back did not match sent layout")
                 return "the home screen did not keep the A2UI layout"
             }
             return OK

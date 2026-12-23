@@ -6,6 +6,7 @@ confirmation sit between its answer and any adb write. Bad or missing answers me
 import json
 import os
 import re
+import shutil
 import subprocess
 
 import tv
@@ -63,8 +64,13 @@ def build_prompt(info, items, examples, keep):
 
 
 def run(cmd, prompt, timeout=900):
+    parts = tv.split_cmd(cmd)
+    if parts:
+        resolved = shutil.which(parts[0])
+        if resolved:
+            parts[0] = resolved
     try:
-        r = subprocess.run(tv.split_cmd(cmd), input=prompt.encode("utf-8"), capture_output=True,
+        r = subprocess.run(parts, input=prompt.encode("utf-8"), capture_output=True,
                            timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"agent failed: {e}")

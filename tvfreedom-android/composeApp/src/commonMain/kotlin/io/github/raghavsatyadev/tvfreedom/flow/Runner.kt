@@ -6,6 +6,7 @@ import io.github.raghavsatyadev.tvfreedom.core.ListEntry
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.Planner
 import io.github.raghavsatyadev.tvfreedom.core.Removal
+import io.github.raghavsatyadev.tvfreedom.core.Text
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.store.RestoreOption
 import io.github.raghavsatyadev.tvfreedom.store.Storage
@@ -32,6 +33,16 @@ data class RunResult(
     val ramBefore: Int? = null,
     val ramAfter: Int? = null,
     val screen: Path? = null,
+    val failedPackages: List<String> = emptyList(),
+    val failedUndo: List<String> = emptyList(),
+    val rebooted: Boolean = true,
+)
+
+/** Result of restoring a list or a backup. */
+data class RestoreResult(
+    val restored: Int,
+    val failed: List<String>,
+    val failedUndo: List<String> = emptyList(),
 )
 
 /**
@@ -60,7 +71,14 @@ class Runner(
     suspend fun backup(tv: Tv, info: TvInfo): Path {
         begin(tv, "Backing up the TV")
         log("backing up the package lists")
-        val dir = storage.writeBackup(info, TvOps(tv, tv.address).backupFiles())
+        val files = TvOps(tv, tv.address).backupFiles()
+        if (!Parse.validPackageList(files["packages-all.txt"].orEmpty(), allowEmpty = false) ||
+            !Parse.validPackageList(files["packages-enabled.txt"].orEmpty(), allowEmpty = false) ||
+            !Parse.validPackageList(files["packages-disabled.txt"].orEmpty(), allowEmpty = true)
+        ) {
+            error("The backup did not work. Nothing was changed.")
+        }
+        val dir = storage.writeBackup(info, files)
         log("backup saved: ${dir.name}")
         return dir
     }
@@ -90,20 +108,29 @@ class Runner(
      */
     suspend fun apply(tv: Tv, info: TvInfo, runDir: Path, phases: List<Int>, rows: List<Removal>,
                       applied: List<Removal> = rows): Pending {
-        storage.writeApplied(runDir, info, phases, applied)
-        begin(tv, "Changing ${rows.size} apps")
+        val prior = applied.dropLast(rows.size)
+        begin(tv, "Changing ${Text.count(rows.size, "app")}")
         val ops = TvOps(tv, tv.address)
         val capCheck = SafetyGates.checkLastCapabilities(tv, rows.map { it.pkg }.toSet())
+        if (capCheck.error != null) {
+            error("Could not check TV safety gates (${capCheck.error}). Nothing was changed.")
+        }
+        storage.writeApplied(runDir, info, phases, applied)
+        val succeeded = mutableListOf<Removal>()
+        val failed = mutableListOf<String>()
         rows.forEach { r ->
             val blockedWhy = capCheck.blocked[r.pkg]
             if (blockedWhy != null) {
                 log("skipped ${r.pkg}: $blockedWhy")
             } else {
                 SafetyGates.persistentAdwareNote(r.pkg)?.let { log("note ${r.pkg}: $it") }
-                log("${r.action} ${r.pkg}: ${ops.apply(ListEntry(r.action, r.pkg, r.reason)).ifEmpty { "ok" }}")
+                val out = ops.apply(ListEntry(r.action, r.pkg, r.reason))
+                log("${r.action} ${r.pkg}: ${out.ifEmpty { "ok" }}")
+                if (Parse.isApplyOk(r.action, out)) succeeded += r else failed += r.pkg
             }
         }
-        return Pending(runDir)
+        storage.writeApplied(runDir, info, phases, prior + succeeded)
+        return Pending(runDir, succeeded = succeeded, failedApps = failed)
     }
 
     /** Mark a run as checked (learned from) or not, after the restart at the end. */
@@ -113,48 +140,91 @@ class Runner(
      * Undo a list (newest line first, like tv.py restore), then put back any setting the run changed.
      * A run that is undone is no longer learned from.
      */
-    suspend fun restoreList(tv: Tv, option: RestoreOption) {
-        begin(tv, "Restoring ${option.entries.size} apps")
-        option.dir?.let { storage.markVerified(it, false) }
+    suspend fun restoreList(tv: Tv, option: RestoreOption): RestoreResult {
+        begin(tv, "Restoring ${Text.count(option.entries.size, "app")}")
         val ops = TvOps(tv, tv.address)
+        var restored = 0
+        val failed = mutableListOf<String>()
         option.entries.asReversed().forEach { e ->
             val verb = if (e.action == "disable") "enable" else "reinstall"
-            log("$verb ${e.pkg}: ${ops.undo(e).ifEmpty { "ok" }}")
+            val out = ops.undo(e)
+            log("$verb ${e.pkg}: ${out.ifEmpty { "ok" }}")
+            val ok = if (e.action == "disable") Parse.isEnableOk(out) else Parse.isReinstallOk(out)
+            if (ok) restored++ else failed += e.pkg
         }
         option.dir?.let { storage.savedSettings(it) }?.forEach { (key, value) ->
             if (key != HomeOps.SCREENSAVER) return@forEach
             log("screensaver back to $value: ${HomeOps(tv).setScreensaver(value).ifEmpty { "ok" }}")
         }
+        val failedUndo = mutableListOf<String>()
         option.dir?.let { dir ->
-            Undo.run(tv, storage.undoLines(dir)).forEach(log) // phase 6: app-ops, settings, SmartTube
-            if (dir.name.startsWith("extra-")) storage.clearRun(dir) // undone: not offered (or replayed) again
+            val undoRes = Undo.run(tv, storage.undoLines(dir))
+            undoRes.messages.forEach(log)
+            failedUndo += undoRes.failed
+            if (failed.isEmpty() && failedUndo.isEmpty()) {
+                storage.markVerified(dir, false)
+                if (dir.name.startsWith("extra-")) storage.clearRun(dir) // undone: not offered (or replayed) again
+            } else {
+                storage.writeUndoLines(dir, undoRes.failed)
+            }
         }
         saveWait(tv)
+        return RestoreResult(restored, failed, failedUndo)
     }
 
     /** What "everything back to this backup" would do: (to enable, to reinstall). */
     suspend fun diffToBackup(tv: Tv, backupDir: Path): Pair<List<String>, List<String>> {
+        val backupAllRaw = storage.readFile(backupDir / "packages-all.txt")
+        val backupOffRaw = storage.readFile(backupDir / "packages-disabled.txt")
+        if (!Parse.validPackageList(backupAllRaw, allowEmpty = false) ||
+            !Parse.validPackageList(backupOffRaw, allowEmpty = true)
+        ) {
+            error("This backup is incomplete or damaged and cannot be used to restore.")
+        }
         val ops = TvOps(tv, tv.address)
-        val thenAll = Parse.backupNames(storage.readFile(backupDir / "packages-all.txt"))
-        val thenOff = Parse.names(storage.readFile(backupDir / "packages-disabled.txt"))
-        val nowAll = ops.packages()
-        val nowOff = ops.packages("-d")
+        val nowAllRaw = ops.packagesRaw()
+        val nowOffRaw = ops.packagesRaw("-d")
+        if (!Parse.validPackageList(nowAllRaw, allowEmpty = false) ||
+            !Parse.validPackageList(nowOffRaw, allowEmpty = true)
+        ) {
+            error("Could not read the TV's current apps. Nothing was changed.")
+        }
+        val thenAll = Parse.backupNames(backupAllRaw)
+        val thenOff = Parse.names(backupOffRaw)
+        val nowAll = Parse.names(nowAllRaw)
+        val nowOff = Parse.names(nowOffRaw)
         return ((nowOff - thenOff) intersect thenAll).sorted() to (thenAll - nowAll).sorted()
     }
 
-    suspend fun restoreBackup(tv: Tv, info: TvInfo, backupDir: Path) {
+    suspend fun restoreBackup(tv: Tv, info: TvInfo, backupDir: Path): RestoreResult {
         begin(tv, "Restoring the backup")
-        storage.unlearnSince(info, backupDir)
+        val (enable, reinstall) = diffToBackup(tv, backupDir)
+        val failedUndo = mutableListOf<String>()
         // The backup only has package lists: phase 6's other changes are put back from their own runs.
         storage.extraRunsSince(info, backupDir).forEach { run ->
-            Undo.run(tv, storage.undoLines(run)).forEach(log)
-            storage.clearRun(run)
+            val undoRes = Undo.run(tv, storage.undoLines(run))
+            undoRes.messages.forEach(log)
+            if (undoRes.failed.isEmpty()) storage.clearRun(run) else {
+                storage.writeUndoLines(run, undoRes.failed)
+                failedUndo += undoRes.failed
+            }
         }
-        val (enable, reinstall) = diffToBackup(tv, backupDir)
         val ops = TvOps(tv, tv.address)
-        reinstall.forEach { log("reinstall $it: ${ops.reinstall(it)}") }
-        enable.forEach { log("enable $it: ${ops.enable(it).ifEmpty { "ok" }}") }
+        var restored = 0
+        val failed = mutableListOf<String>()
+        reinstall.forEach {
+            val out = ops.reinstall(it)
+            log("reinstall $it: $out")
+            if (Parse.isReinstallOk(out)) restored++ else failed += it
+        }
+        enable.forEach {
+            val out = ops.enable(it)
+            log("enable $it: ${out.ifEmpty { "ok" }}")
+            if (Parse.isEnableOk(out)) restored++ else failed += it
+        }
+        if (failed.isEmpty() && failedUndo.isEmpty()) storage.unlearnSince(info, backupDir)
         saveWait(tv)
+        return RestoreResult(restored, failed, failedUndo)
     }
 
     /** Android saves package state lazily; flush buffers and wait so a reboot keeps it. */
@@ -173,19 +243,26 @@ class Runner(
      */
     suspend fun rebootAndCheck(tv: Tv, info: TvInfo, shotDir: Path? = null, expectHome: String? = null): RunResult {
         begin(tv, "Restarting the TV")
+        val preOps = TvOps(tv, tv.address)
+        val bootBefore = preOps.bootId()
+        val uptimeBefore = if (bootBefore.isEmpty()) preOps.uptimeSeconds() else null
         log("rebooting the TV")
         tv.reboot()
-        val back = waitBoot(tv, info.serial)
+        val (back, rebooted) = waitBoot(tv, info.serial, bootBefore, uptimeBefore)
         if (back == null) {
             log("the TV did not come back over adb within 4 min. Check it on screen.")
-            return RunResult(null, false)
+            return RunResult(null, false, rebooted = false)
+        }
+        if (!rebooted) {
+            log("the TV did not restart")
+            return RunResult(back, false, rebooted = false)
         }
         begin(back, "Checking the home screen")
         val ok = homeOk(back, expectHome)
         log(if (ok) "home screen OK" else "home screen NOT reached")
         val ram = usedRam(back)
         val shot = shotDir?.let { screenshot(back, it) }
-        return RunResult(back, ok, ramAfter = ram, screen = shot)
+        return RunResult(back, ok, ramAfter = ram, screen = shot, rebooted = true)
     }
 
     /** What the TV shows now, saved as [dir]/screen.png; null if screencap gave no PNG. */
@@ -194,17 +271,30 @@ class Runner(
         return storage.writePng(dir / "screen.png", png)
     }
 
-    private suspend fun waitBoot(tv: Tv, serial: String): Tv? {
+    private suspend fun waitBoot(tv: Tv, serial: String, bootBefore: String, uptimeBefore: Double?): Pair<Tv?, Boolean> {
         delay(20_000)
         var current = tv
         var misses = 0
+        var seenSameBoot = false
         val deadline = TimeSource.Monotonic.markNow() + 240.seconds
         while (deadline.hasNotPassedNow()) {
             if (current.connect(15) == ConnectResult.Ok) {
                 val ops = TvOps(current, current.address)
                 if (runCatching { ops.getprop("sys.boot_completed") }.getOrNull() == "1") {
+                    val bootAfter = ops.bootId()
+                    val restarted = when {
+                        bootBefore.isNotEmpty() && bootAfter.isNotEmpty() -> bootAfter != bootBefore
+                        uptimeBefore != null -> ops.uptimeSeconds()?.let { it < uptimeBefore } ?: true
+                        else -> true
+                    }
+                    if (!restarted) {
+                        if (seenSameBoot) return current to false
+                        seenSameBoot = true
+                        delay(10_000)
+                        continue
+                    }
                     delay(10_000) // the TV's adbd may restart once more right after boot; let it settle
-                    return current
+                    return current to true
                 }
             } else if (current.port != 5555 || ++misses % 3 == 0) {
                 // Wireless debugging may move the port; a router may give the TV a new address after a restart.
@@ -213,7 +303,7 @@ class Runner(
             delay(10_000)
         }
         current.close()
-        return null
+        return null to false
     }
 
     /**

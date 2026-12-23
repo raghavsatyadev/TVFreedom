@@ -1,6 +1,8 @@
 package io.github.raghavsatyadev.tvfreedom.tv
 
 import io.github.raghavsatyadev.tvfreedom.core.Guard
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,6 +22,7 @@ data class TvBackupMarker(
 /** Result of live pre-flight safety checks run before touching TV packages or Home. */
 data class CapabilityCheck(
     val blocked: Map<String, String>,
+    val error: String? = null,
 )
 
 /**
@@ -52,6 +55,8 @@ object SafetyGates {
             "This OEM adware can re-enable itself after reboot; if it returns, use reversible uninstall for user 0."
         } else null
 
+    val FALLBACK_HOMES = setOf("com.android.settings", "com.android.tv.settings")
+
     /** Parse all `cname=<pkg>` Wi-Fi profile owners from `dumpsys wifi`. Pure for unit tests. */
     fun parseWifiOwners(dumpsysWifi: String): Set<String> =
         Regex("""cname=([A-Za-z0-9_.]+)""").findAll(dumpsysWifi)
@@ -70,16 +75,26 @@ object SafetyGates {
      */
     suspend fun checkLastCapabilities(tv: Tv, candidates: Set<String>): CapabilityCheck {
         if (candidates.isEmpty()) return CapabilityCheck(emptyMap())
-        val raw = runCatching {
+        val raw = try {
             tv.sh(
                 "echo ===HOME===; cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME; " +
                     "echo ===SETTINGS===; cmd package query-activities --brief -a android.settings.SETTINGS; " +
                     "echo ===TVINPUT===; cmd package query-services --brief -a android.media.tv.TvInputService"
             )
-        }.getOrDefault("")
+        } catch (e: TimeoutCancellationException) {
+            return CapabilityCheck(emptyMap(), error = "could not check: timed out")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return CapabilityCheck(emptyMap(), error = "could not check: ${e.message ?: "no reply"}")
+        }
         val s = MonitorParse.sections(raw)
+        val homes = parsePackages(s["HOME"].orEmpty()) - FALLBACK_HOMES
+        if (homes.isEmpty()) {
+            return CapabilityCheck(emptyMap(), error = "could not check the TV's home screen")
+        }
         val blocked = linkedMapOf<String, String>()
-        protectLast(parsePackages(s["HOME"].orEmpty()), candidates, "last HOME screen on this TV", blocked)
+        protectLast(homes, candidates, "last HOME screen on this TV", blocked)
         protectLast(parsePackages(s["SETTINGS"].orEmpty()), candidates, "last Settings app on this TV", blocked)
         protectLast(parsePackages(s["TVINPUT"].orEmpty()), candidates, "last TV Input service on this TV", blocked)
         return CapabilityCheck(blocked)

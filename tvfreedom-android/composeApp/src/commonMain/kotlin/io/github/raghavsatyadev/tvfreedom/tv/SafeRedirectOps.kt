@@ -17,9 +17,10 @@ object SafeRedirectOps {
      * Appends cleanly to `enabled_accessibility_services`, grants `WRITE_SECURE_SETTINGS` for self-healing,
      * sets `alarm_manager_constants min_futurity=0` on Fire OS, and grants TCL `APP_AUTO_START`.
      */
-    suspend fun enableSafeRedirect(tv: Tv, brand: String): String {
+    suspend fun enableSafeRedirect(tv: Tv, brand: String, onUndo: (String) -> Unit = {}): Pair<Boolean, String> {
         val b = brand.lowercase()
         val notes = mutableListOf<String>()
+        val ops = ExtraOps(tv)
         // Grant WRITE_SECURE_SETTINGS so BootReceiver can self-heal after reboot/upgrade.
         tv.sh("pm grant ${HomeOps.LAUNCHER} android.permission.WRITE_SECURE_SETTINGS")
         val cur = tv.sh("settings get secure enabled_accessibility_services").trim()
@@ -27,22 +28,29 @@ object SafeRedirectOps {
         val next = (parts.filterNot { it == REDIRECT_COMPONENT } + REDIRECT_COMPONENT).joinToString(":")
         tv.sh("settings put secure enabled_accessibility_services ${HomeOps.quote(next)}")
         tv.sh("settings put secure accessibility_enabled 1")
+        if (!isSafeRedirectEnabled(tv)) {
+            return false to "Could not turn on Safe Redirect on this TV."
+        }
         notes += "Safe Redirect enabled (stock launcher stays intact)"
 
         if ("amazon" in b || "fire" in b) {
+            val oldAlarm = ops.setting("global", "alarm_manager_constants")
+            onUndo(Undo.setting("global", "alarm_manager_constants", oldAlarm))
             tv.sh("settings put global alarm_manager_constants min_futurity=0")
-            notes += "Fire OS 5s delay bypass configured"
+            if (ops.setting("global", "alarm_manager_constants") == "min_futurity=0") {
+                notes += "Fire OS 5s delay bypass configured"
+            }
         }
         if ("tcl" in b) {
             tv.sh("cmd appops set ${HomeOps.LAUNCHER} APP_AUTO_START allow 2>/dev/null || true")
             tv.sh("cmd appops set ${HomeOps.LAUNCHER} WRITE_SETTINGS allow 2>/dev/null || true")
             notes += "TCL auto-start granted"
         }
-        return notes.joinToString(" · ")
+        return true to notes.joinToString(" · ")
     }
 
-    /** Disable Safe Redirect Mode, removing only TVFreedom's service component. */
-    suspend fun disableSafeRedirect(tv: Tv): String {
+    /** Disable Safe Redirect Mode, removing TVFreedom's service component and restoring Fire OS alarm_manager_constants. */
+    suspend fun disableSafeRedirect(tv: Tv, oldAlarmConstants: String? = null): Pair<Boolean, String> {
         val cur = tv.sh("settings get secure enabled_accessibility_services").trim()
         val parts = if (cur.isEmpty() || cur == "null") emptyList() else cur.split(':').filter { it.isNotBlank() }
         val without = parts.filterNot { it == REDIRECT_COMPONENT || it.startsWith("${HomeOps.LAUNCHER}/") }.joinToString(":")
@@ -51,7 +59,15 @@ object SafeRedirectOps {
         } else {
             tv.sh("settings put secure enabled_accessibility_services ${HomeOps.quote(without)}")
         }
-        return "Safe Redirect disabled."
+        val ops = ExtraOps(tv)
+        if (oldAlarmConstants != null) {
+            ops.putSetting("global", "alarm_manager_constants", oldAlarmConstants)
+        } else if (ops.setting("global", "alarm_manager_constants") == "min_futurity=0") {
+            ops.putSetting("global", "alarm_manager_constants", "null")
+        }
+        runCatching { tv.sh("pm revoke ${HomeOps.LAUNCHER} android.permission.WRITE_SECURE_SETTINGS 2>/dev/null") }
+        return if (!isSafeRedirectEnabled(tv)) true to "Safe Redirect disabled."
+        else false to "Could not turn off Safe Redirect on this TV."
     }
 
     /** Check if Safe Redirect Mode is currently enabled in `enabled_accessibility_services`. */

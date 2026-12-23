@@ -22,8 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
@@ -115,7 +117,18 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
     val ignored = vm.state.ignoredApps.sorted()
     Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
         item(key = "appearance:label") { GroupLabel("Appearance") }
-        item(key = "appearance:switch") { ExpressiveThemeSwitchRow(vm.themeMode, vm::pickThemeMode) }
+        item(key = "appearance:switch") {
+            ExpressiveThemeSwitchRow(
+                mode = vm.themeMode,
+                onModeChange = vm::pickThemeMode,
+                // The row adds its own 16 dp side margin on top of the list's; widen it to line up with the other cards.
+                modifier = Modifier.layout { measurable, constraints ->
+                    val extra = 32.dp.roundToPx()
+                    val placeable = measurable.measure(constraints.offset(horizontal = extra))
+                    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+                },
+            )
+        }
         item(key = "setup:label") { GroupLabel("Re-run Setup Guide") }
         item(key = "help:setup") {
             SegmentedListItem(

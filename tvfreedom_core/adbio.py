@@ -9,17 +9,19 @@ import time
 import tv
 
 
-def adb(*args, host=None, timeout=60):
+def adb(*args, host=None, timeout=60, raise_on_timeout=False):
     cmd = [*tv.ADB, *(["-s", host] if host else []), *args]
     try:
         r = subprocess.run(cmd, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
+        if raise_on_timeout:
+            raise
         return ""
     return (r.stdout + r.stderr).decode("utf-8", "replace").replace("\r\n", "\n").strip()
 
 
-def sh(host, cmd):
-    return adb("shell", cmd, host=host)
+def sh(host, cmd, raise_on_timeout=False):
+    return adb("shell", cmd, host=host, raise_on_timeout=raise_on_timeout)
 
 
 def state(host):
@@ -91,25 +93,42 @@ def home_activity(host):
     return lines[-1] if lines else ""
 
 
-def home_packages(host):
+def home_packages(host, raise_on_timeout=False):
     """Every package with a HOME activity (the guard never touches these)."""
     out = sh(host, "cmd package query-activities --brief -a android.intent.action.MAIN"
-                   " -c android.intent.category.HOME")
+                   " -c android.intent.category.HOME", raise_on_timeout=raise_on_timeout)
     return {l.strip().split("/")[0] for l in out.splitlines() if "/" in l}
 
 
-def packages(host, flag=""):
+def packages_raw(host, flag="", raise_on_timeout=False):
+    return sh(host, f"pm list packages {flag}".strip(), raise_on_timeout=raise_on_timeout)
+
+
+def packages(host, flag="", raise_on_timeout=False):
     """Package names for `pm list packages <flag>`; with -f returns {pkg: apk path}."""
-    out = sh(host, f"pm list packages {flag}".strip())
+    out = packages_raw(host, flag, raise_on_timeout=raise_on_timeout)
     if flag == "-f":
         return dict((m[1], m[0]) for m in re.findall(r"^package:(.+)=([^=\s]+)\r?$", out, re.M))
     return {l[8:].strip() for l in out.splitlines() if l.startswith("package:")}
 
 
-def uids(host):
+def uids(host, raise_on_timeout=False):
     """{pkg: uid}. A uid under 10000 (system, phone, bluetooth, nfc ...) marks a core package on any brand."""
-    out = sh(host, "pm list packages -U")
+    out = sh(host, "pm list packages -U", raise_on_timeout=raise_on_timeout)
     return {m[0]: int(m[1]) for m in re.findall(r"^package:(\S+) uid:(\d+)", out, re.M)}
+
+
+def boot_id(host):
+    out = sh(host, "cat /proc/sys/kernel/random/boot_id").strip()
+    return out if re.match(r"^[0-9a-fA-F-]{16,}$", out) else ""
+
+
+def uptime_seconds(host):
+    out = sh(host, "cat /proc/uptime").strip().split()
+    try:
+        return float(out[0]) if out else None
+    except ValueError:
+        return None
 
 
 def focused_package(host):

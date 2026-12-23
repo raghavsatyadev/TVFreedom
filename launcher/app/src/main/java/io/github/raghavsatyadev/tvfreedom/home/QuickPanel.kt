@@ -1,11 +1,13 @@
 package io.github.raghavsatyadev.tvfreedom.home
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
@@ -33,23 +35,19 @@ class QuickPanel(
     private val root: FrameLayout,
     private val apps: A2uiApps,
     private val open: (Intent) -> Unit,
+    private val hasFixedColumns: Boolean = false,
+    private val onRemount: (reopenRow: String?) -> Unit = {},
     private val onLiveSettingChanged: () -> Unit,
 ) {
     private val density = act.resources.displayMetrics.density
-    private val handler = Handler(Looper.getMainLooper())
     private var overlay: FrameLayout? = null
     private var previousFocus: View? = null
     private var webBridge: LanWebBridge? = null
     private var voiceLiftOn = false
-    private var sleepMinutes = 0
-    private val sleepTick = Runnable {
-        sleepMinutes = 0
-        Toast.makeText(act, "Sleep timer finished", Toast.LENGTH_LONG).show()
-    }
 
     val isOpen: Boolean get() = overlay != null
 
-    fun openPanel() {
+    fun openPanel(focusRowTitle: String? = null) {
         if (overlay != null) return
         previousFocus = act.currentFocus
         val sc = FrameLayout(act).apply {
@@ -86,6 +84,11 @@ class QuickPanel(
         val list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
 
         var firstRow: View? = null
+        var targetRow: View? = null
+        fun trackRow(label: String, row: View) {
+            if (firstRow == null) firstRow = row
+            if (focusRowTitle != null && label == focusRowTitle) targetRow = row
+        }
         fun addAction(label: String, sub: String, onClick: () -> Unit): View {
             val row = buildRow(label, sub)
             row.setOnClickListener { onClick() }
@@ -97,84 +100,125 @@ class QuickPanel(
                     else -> false
                 }
             }
-            if (firstRow == null) firstRow = row
+            trackRow(label, row)
             list.addView(row)
             return row
         }
 
-        fun addStepper(label: String, valueText: () -> String, step: (Int) -> Unit) {
+        fun addStepper(label: String, valueText: () -> String, notifyLive: Boolean = true, step: (Int) -> Unit) {
             val row = buildRow(label, valueText())
             val subView = row.getChildAt(1) as TextView
             fun refresh() {
                 subView.text = "\u2039  ${valueText()}  \u203A"
             }
             refresh()
-            row.setOnClickListener { step(1); refresh(); onLiveSettingChanged() }
+            row.setOnClickListener { step(1); refresh(); if (notifyLive) onLiveSettingChanged() }
             row.setOnKeyListener { _, code, e ->
                 if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (code) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { step(-1); refresh(); onLiveSettingChanged(); true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> { step(1); refresh(); onLiveSettingChanged(); true }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { step(-1); refresh(); if (notifyLive) onLiveSettingChanged(); true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { step(1); refresh(); if (notifyLive) onLiveSettingChanged(); true }
                     KeyEvent.KEYCODE_BACK -> { close(); true }
                     else -> false
                 }
             }
-            if (firstRow == null) firstRow = row
+            trackRow(label, row)
             list.addView(row)
         }
 
+        val kidsMode = AppOverrides.isKidsMode(act)
+        val locked = kidsMode || AppOverrides.isKioskLocked(act)
         addAction("Free memory", "Stop idle background apps") {
             val freed = freeMemoryMb()
             stats.text = resourcesLine()
             Toast.makeText(act, if (freed > 0) "Freed ~$freed MB RAM" else "Background apps trimmed", Toast.LENGTH_SHORT).show()
         }
 
-        addAction("Sleep timer", if (sleepMinutes > 0) "Active: $sleepMinutes min (tap to cycle)" else "Off (tap for 30 min)") {
-            sleepMinutes = when (sleepMinutes) {
-                0 -> 30
-                30 -> 60
-                60 -> 90
-                90 -> 120
-                else -> 0
+        if (Build.VERSION.SDK_INT >= 28 && HomeRedirectService.instance != null) {
+            addAction("Sleep timer", if (sleepMinutes > 0) "Active: $sleepMinutes min (tap to cycle)" else "Off (tap for 30 min)") {
+                sleepMinutes = when (sleepMinutes) {
+                    0 -> 30
+                    30 -> 60
+                    60 -> 90
+                    90 -> 120
+                    else -> 0
+                }
+                sleepHandler.removeCallbacks(sleepTick)
+                if (sleepMinutes > 0) {
+                    sleepHandler.postDelayed(sleepTick, sleepMinutes * 60_000L)
+                    Toast.makeText(act, "Sleep timer set for $sleepMinutes min", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(act, "Sleep timer turned off", Toast.LENGTH_SHORT).show()
+                }
+                close()
             }
-            handler.removeCallbacks(sleepTick)
-            if (sleepMinutes > 0) {
-                handler.postDelayed(sleepTick, sleepMinutes * 60_000L)
-                Toast.makeText(act, "Sleep timer set for $sleepMinutes min", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(act, "Sleep timer turned off", Toast.LENGTH_SHORT).show()
+        }
+
+        if (!locked) {
+            if (!hasFixedColumns) {
+                addStepper("Dock columns", { "${Config.columns(act)} per row" }, notifyLive = false) { delta ->
+                    val next = (Config.columns(act) + delta).coerceIn(3, 7)
+                    Config.prefs(act).edit().putInt(Config.COLUMNS, next).commit()
+                    onRemount("Dock columns")
+                }
             }
-            close()
+
+            addStepper("OLED Burn-In Care", { if (Config.oledCare(act)) "On" else "Off" }) { _ ->
+                val next = !Config.oledCare(act)
+                Config.prefs(act).edit().putString(Config.OLED_CARE, if (next) "1" else "0").commit()
+            }
+
+            val modes = listOf("classic", "dots24", "museum", "splitflap")
+            addStepper("ClockDream mode", { Config.dreamMode(act) }) { delta ->
+                val cur = modes.indexOf(Config.dreamMode(act)).coerceAtLeast(0)
+                val next = modes[(cur + delta + modes.size) % modes.size]
+                Config.prefs(act).edit().putString(Config.DREAM_MODE, next).commit()
+            }
+
+            addAction("App Folders", "Open or create zero-bitmap 2x2 folders") {
+                close()
+                OnTvDialogs.showFoldersOverlay(act, root, apps)
+            }
         }
 
-        addStepper("Dock columns", { "${Config.columns(act)} per row" }) { delta ->
-            val next = (Config.columns(act) + delta).coerceIn(3, 7)
-            Config.prefs(act).edit().putInt(Config.COLUMNS, next).commit()
+        val hiddenPkgs = AppOverrides.hiddenSet(act).sorted()
+        if (hiddenPkgs.isNotEmpty() && !kidsMode) {
+            addAction("Hidden apps (${hiddenPkgs.size})", "Show hidden apps on Home again") {
+                close()
+                val showMenu = {
+                    val menu = GlassMenu(act, root, dp(300f))
+                    menu.addTitle("Hidden apps")
+                    for (pkg in hiddenPkgs) {
+                        val label = runCatching {
+                            act.packageManager.getApplicationLabel(act.packageManager.getApplicationInfo(pkg, 0)).toString()
+                        }.getOrDefault(pkg)
+                        menu.addRow(R.drawable.ic_star, "Show $label", -1) {
+                            AppOverrides.setHidden(act, pkg, false)
+                            onLiveSettingChanged()
+                        }
+                    }
+                    menu.showAbove(root)
+                }
+                if (AppOverrides.hasPin(act) && AppOverrides.isKioskLocked(act)) {
+                    OnTvDialogs.showPinDialog(act, root, "Enter 4-digit PIN", isSetup = false) { ok -> if (ok) showMenu() }
+                } else {
+                    showMenu()
+                }
+            }
         }
 
-        addStepper("OLED Burn-In Care", { if (Config.oledCare(act)) "On" else "Off" }) { _ ->
-            val next = !Config.oledCare(act)
-            Config.prefs(act).edit().putString(Config.OLED_CARE, if (next) "1" else "0").commit()
+        if (!locked) {
+            addStepper("Night Voice-Lift EQ", { if (voiceLiftOn) "On" else "Off" }) { _ ->
+                voiceLiftOn = !voiceLiftOn
+                AudioAndLightExtras.setNightVoiceLift(act, voiceLiftOn)
+            }
         }
 
-        val modes = listOf("classic", "dots24", "museum", "splitflap")
-        addStepper("ClockDream mode", { Config.dreamMode(act) }) { delta ->
-            val cur = modes.indexOf(Config.dreamMode(act)).coerceAtLeast(0)
-            val next = modes[(cur + delta + modes.size) % modes.size]
-            Config.prefs(act).edit().putString(Config.DREAM_MODE, next).commit()
-        }
-
-        addAction("App Folders", "Open or create zero-bitmap 2x2 folders") {
-            close()
-            OnTvDialogs.showFoldersOverlay(act, root, apps)
-        }
-
-        addStepper("Night Voice-Lift EQ", { if (voiceLiftOn) "On" else "Off" }) { _ ->
-            voiceLiftOn = !voiceLiftOn
-            AudioAndLightExtras.setNightVoiceLift(act, voiceLiftOn)
-        }
-
-        addAction("Kids Mode (PIN)", if (AppOverrides.isKidsMode(act)) "Active — enter PIN to exit" else "Off — restrict to allowlisted apps") {
+        addAction("Kids Mode (PIN)", if (kidsMode) "Active — enter PIN to exit" else "Off — restrict to allowlisted apps") {
+            if (!kidsMode && AppOverrides.kidsAllowlist(act).isEmpty() && apps.favouriteApps.isEmpty()) {
+                Toast.makeText(act, "Pin at least one app first", Toast.LENGTH_LONG).show()
+                return@addAction
+            }
             close()
             val setup = !AppOverrides.hasPin(act)
             val title = if (setup) "Set 4-digit Kids PIN" else "Enter 4-digit PIN"
@@ -182,8 +226,12 @@ class QuickPanel(
                 if (ok) {
                     val next = !AppOverrides.isKidsMode(act)
                     val allow = if (next && AppOverrides.kidsAllowlist(act).isEmpty()) apps.favouriteApps.map { it.pkg }.toSet() else null
+                    if (next && allow != null && allow.isEmpty()) {
+                        Toast.makeText(act, "Pin at least one app first", Toast.LENGTH_LONG).show()
+                        return@showPinDialog
+                    }
                     AppOverrides.setKidsMode(act, next, allow)
-                    onLiveSettingChanged()
+                    onRemount(null)
                 }
             }
         }
@@ -195,38 +243,40 @@ class QuickPanel(
             OnTvDialogs.showPinDialog(act, root, title, isSetup = setup) { ok ->
                 if (ok) {
                     AppOverrides.setKioskLocked(act, !AppOverrides.isKioskLocked(act))
-                    onLiveSettingChanged()
+                    onRemount(null)
                 }
             }
         }
 
-        addAction("Wi-Fi & Network", "Open TV network settings") { close(); open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-        addAction("Bluetooth & Remotes", "Pair remotes and audio") { close(); open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        addAction("Display & Sound", "Picture and audio settings") { close(); open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
-        addAction("Google Home Controls", "Smart-home panel (if installed)") {
-            close()
-            open(Intent("com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME"))
-        }
+        if (!locked) {
+            addAction("Wi-Fi & Network", "Open TV network settings") { close(); open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+            addAction("Bluetooth & Remotes", "Pair remotes and audio") { close(); open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            addAction("Display & Sound", "Picture and audio settings") { close(); open(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+            addAction("Google Home Controls", "Smart-home panel (if installed)") {
+                close()
+                open(Intent("com.google.android.libraries.tv.smarthome.intent.action.OPEN_SMART_HOME"))
+            }
 
-        val bridgeRow = buildRow("Phone Web Bridge (On-Demand)", "Off — click to open local browser & PIN for iOS/guests")
-        val bridgeSub = bridgeRow.getChildAt(1) as TextView
-        bridgeRow.setOnClickListener {
-            val existing = webBridge
-            if (existing != null) {
-                existing.stop()
-                webBridge = null
-                bridgeSub.text = "Off — click to open local browser & PIN for iOS/guests"
-            } else {
-                val b = LanWebBridge(act, open, onLiveSettingChanged)
-                if (b.start()) {
-                    webBridge = b
-                    bridgeSub.text = "Open ${b.url}  \u00B7  PIN: ${b.sessionPin} (closes when panel exits)"
+            val bridgeRow = buildRow("Phone Web Bridge (On-Demand)", "Off — click to open local browser & PIN for iOS/guests")
+            val bridgeSub = bridgeRow.getChildAt(1) as TextView
+            bridgeRow.setOnClickListener {
+                val existing = webBridge
+                if (existing != null) {
+                    existing.stop()
+                    webBridge = null
+                    bridgeSub.text = "Off — click to open local browser & PIN for iOS/guests"
                 } else {
-                    bridgeSub.text = "Could not find local Wi-Fi/Ethernet IPv4 address"
+                    val b = LanWebBridge(act, open) { onRemount(null) }
+                    if (b.start()) {
+                        webBridge = b
+                        bridgeSub.text = "Open ${b.url}  \u00B7  PIN: ${b.sessionPin} (closes when panel exits)"
+                    } else {
+                        bridgeSub.text = "Could not find local Wi-Fi/Ethernet IPv4 address"
+                    }
                 }
             }
+            list.addView(bridgeRow)
         }
-        list.addView(bridgeRow)
 
         scroll.addView(list)
         panel.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -235,10 +285,12 @@ class QuickPanel(
             setMargins(0, dp(24f), dp(24f), dp(24f))
         }
         sc.addView(panel, lp)
+        OnTvDialogs.blockHome()
         root.addView(sc, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         overlay = sc
         sc.animate().alpha(1f).setDuration(160L).start()
-        firstRow?.post { firstRow?.requestFocus() }
+        val focus = targetRow ?: firstRow
+        focus?.post { focus.requestFocus() }
     }
 
     fun close(): Boolean {
@@ -250,13 +302,13 @@ class QuickPanel(
         previousFocus = null
         sc.animate().alpha(0f).setDuration(140L).withEndAction {
             root.removeView(sc)
+            OnTvDialogs.unblockHome()
             restore?.post { restore.requestFocus() }
         }.start()
         return true
     }
 
     fun dispose() {
-        handler.removeCallbacks(sleepTick)
         webBridge?.stop()
         webBridge = null
         previousFocus = null
@@ -325,4 +377,15 @@ class QuickPanel(
     }
 
     private fun dp(v: Float): Int = (v * density).roundToInt()
+
+    companion object {
+        private val sleepHandler = Handler(Looper.getMainLooper())
+        private var sleepMinutes = 0
+        private val sleepTick = Runnable {
+            sleepMinutes = 0
+            if (Build.VERSION.SDK_INT >= 28) {
+                HomeRedirectService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+            }
+        }
+    }
 }

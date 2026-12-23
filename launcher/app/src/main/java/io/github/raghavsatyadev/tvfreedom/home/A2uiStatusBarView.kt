@@ -242,17 +242,21 @@ class A2uiStatusBarView(
     }
 
     private fun makePill(kind: String, iconsOnly: Boolean, fs: Float): TextView? {
-        val (idRes, iconRes, labelRes) = when (kind.lowercase()) {
+        val low = kind.lowercase()
+        if ((AppOverrides.isKidsMode(act) || AppOverrides.isKioskLocked(act)) && low in setOf("inputs", "wifi", "settings")) return null
+        val (idRes, iconRes, labelRes) = when (low) {
             "inputs" -> Triple(R.id.btnInputs, R.drawable.ic_input, R.string.inputs)
             "wifi" -> Triple(R.id.btnWifi, R.drawable.ic_wifi, R.string.wifi)
             "settings" -> Triple(R.id.btnSettings, R.drawable.ic_settings, R.string.settings)
             "apps" -> Triple(View.generateViewId(), R.drawable.ic_add, R.string.add_app)
             else -> return null
         }
+        val labelStr = act.getString(labelRes)
         val bg = GradientDrawable().apply { cornerRadius = dp(21f).toFloat() }
         val tv = TextView(act).apply {
             id = idRes
-            text = if (iconsOnly) "" else act.getString(labelRes)
+            text = if (iconsOnly) "" else labelStr
+            contentDescription = labelStr
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f * fs)
             includeFontPadding = true
             gravity = Gravity.CENTER
@@ -379,6 +383,8 @@ class A2uiStatusBarView(
                 }
             }
         } catch (_: Exception) {}
+        btn.contentDescription = label
+        if (pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island") return
         btn.text = label
     }
 

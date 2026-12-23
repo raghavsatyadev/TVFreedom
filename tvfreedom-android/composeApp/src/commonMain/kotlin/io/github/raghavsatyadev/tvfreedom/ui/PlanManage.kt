@@ -39,8 +39,9 @@ fun LazyListScope.planDetails(vm: TvFreedomViewModel, plan: Plan, showKept: Bool
     if (draft != null) listOf(4, 5).forEach { homePhase(vm, draft, it) }
     s.extrasDraft?.let { extrasPhase(vm, it) }
     if (plan.unanswered.isNotEmpty()) item {
-        Text(if (vm.settings.ai == Settings.Ai.NONE) "${plan.unanswered.size} apps no list knows were kept."
-            else "The AI had no answer for ${plan.unanswered.size} apps, so they were kept.",
+        val n = io.github.raghavsatyadev.tvfreedom.core.Text.count(plan.unanswered.size, "app")
+        Text(if (vm.settings.ai == Settings.Ai.NONE) "$n no list knows were kept."
+            else "The AI had no answer for $n, so they were kept.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     item {

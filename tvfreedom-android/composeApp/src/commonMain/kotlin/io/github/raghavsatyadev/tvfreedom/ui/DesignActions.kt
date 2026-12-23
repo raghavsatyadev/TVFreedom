@@ -134,6 +134,7 @@ fun TvFreedomViewModel.openFullPreview(d: Design) {
 
 /** Open the interactive A2UI Customizer Studio for [d]. */
 fun TvFreedomViewModel.openCustomizer(d: Design) {
+    customizerRawJson = null
     update {
         copy(
             screen = Screen.CUSTOMIZE_DESIGN,
@@ -182,6 +183,7 @@ fun TvFreedomViewModel.pickWallpaper(raw: ByteArray) {
             }
         }
         result.onSuccess { (jpg, analysis) ->
+            customizerRawJson = null
             setDesigns {
                 val applyWp: (Design) -> Design = { d ->
                     val doc = A2uiEditor.updateTheme(d.a2ui) {
@@ -211,6 +213,7 @@ fun TvFreedomViewModel.pickWallpaper(raw: ByteArray) {
 
 fun TvFreedomViewModel.clearWallpaper() {
     viewModelScope.launch(Dispatchers.IO) { storage.designs.clearWallpaper() }
+    customizerRawJson = null
     setDesigns {
         val dropWp: (Design) -> Design = { d ->
             val doc = A2uiEditor.updateTheme(d.a2ui) {
@@ -263,6 +266,7 @@ fun TvFreedomViewModel.writeDesign(request: String) = job("Generating A2UI home 
     try {
         flow().write(ai, request, base)
             .onSuccess { d ->
+                customizerRawJson = null
                 setDesigns { copy(ai = d, picked = d, draft = d) }
             }
             .onFailure { tell("No valid A2UI layout after ${DesignFlow.TRIES} tries. Last error: ${it.message}") }
@@ -280,6 +284,7 @@ fun TvFreedomViewModel.tweakDraftWithAi(request: String) = job("Refining A2UI la
     try {
         flow().write(ai, request, base)
             .onSuccess { d ->
+                customizerRawJson = null
                 setDesigns { copy(ai = d, draft = d, picked = d) }
                 tell("Updated layout with AI. You can keep tweaking or send to TV.")
             }

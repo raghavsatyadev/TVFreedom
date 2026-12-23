@@ -117,6 +117,14 @@ class Storage(
         return d
     }
 
+    /** Save a copy of the TV's old authorized ADB keys alongside its backups before revoking them. */
+    fun writeAdbKeysBackup(info: TvInfo, keysText: String): Path {
+        val d = newDir(backups, "adb-keys-${safe(info.model)}-${safe(info.serial.ifEmpty { "noserial" })}")
+        val file = d / "${stampNow()}-adb_keys.txt"
+        fs.writeText(file, keysText)
+        return file
+    }
+
     fun readFile(p: Path): String = fs.readText(p)
 
     fun readBytes(p: Path): ByteArray? = p.takeIf { fs.isFile(it) }?.let { fs.readBytes(it) }
@@ -132,6 +140,7 @@ class Storage(
     /** Write phaseN.txt files and plan.json under runs/<model>/ai-<stamp>/. */
     fun savePlan(plan: Plan): Path {
         val d = newDir(runs / safe(plan.info.model), "ai-${stampNow()}")
+        writeSerial(d, plan.info)
         plan.phases.forEach { phase ->
             fs.writeText(d / "phase$phase.txt", ListFiles.formatPhase(plan.info, phase, plan.remove.filter { it.phase == phase }))
         }
@@ -139,8 +148,10 @@ class Storage(
         return d
     }
 
-    fun writeApplied(runDir: Path, info: TvInfo, phases: List<Int>, rows: List<Removal>): Path =
-        (runDir / "applied.txt").also { fs.writeText(it, ListFiles.formatApplied(info, phases, rows)) }
+    fun writeApplied(runDir: Path, info: TvInfo, phases: List<Int>, rows: List<Removal>): Path {
+        writeSerial(runDir, info)
+        return (runDir / "applied.txt").also { fs.writeText(it, ListFiles.formatApplied(info, phases, rows)) }
+    }
 
     /**
      * A home-screen setup run: runs/<model>/home-<stamp>/ with applied.txt (what it turns off) and settings.txt
@@ -149,6 +160,7 @@ class Storage(
      */
     fun writeHomeRun(info: TvInfo, phase: Int, rows: List<Removal>, settings: Map<String, String>): Path {
         val d = newDir(runs / safe(info.model), "home-${stampNow()}")
+        writeSerial(d, info)
         writeApplied(d, info, listOf(phase), rows)
         fs.writeText(d / SETTINGS, settings.entries.joinToString("") { (k, v) -> "secure $k $v\n" })
         return d
@@ -160,12 +172,31 @@ class Storage(
      */
     fun writeExtraRun(info: TvInfo, rows: List<Removal>): Path {
         val d = newDir(runs / safe(info.model), "extra-${stampNow()}")
+        writeSerial(d, info)
         writeApplied(d, info, listOf(6), rows)
         fs.writeText(d / EXTRAS, "")
         return d
     }
 
+    private fun writeSerial(runDir: Path, info: TvInfo) {
+        val s = info.serial.trim()
+        if (s.isNotEmpty() && !fs.exists(runDir / SERIAL)) fs.writeText(runDir / SERIAL, s)
+    }
+
+    fun runSerial(runDir: Path): String = if (fs.exists(runDir / SERIAL)) fs.readText(runDir / SERIAL).trim() else ""
+
+    private fun matchesSerial(runDir: Path, info: TvInfo, includeUnstamped: Boolean): Boolean {
+        val s = runSerial(runDir)
+        if (s.isEmpty()) return includeUnstamped
+        val tvSerial = info.serial.trim()
+        return tvSerial.isEmpty() || s == tvSerial
+    }
+
     fun addUndo(runDir: Path, line: String) = fs.appendText(runDir / EXTRAS, line.trim() + "\n")
+
+    fun writeUndoLines(runDir: Path, lines: List<String>) {
+        fs.writeText(runDir / EXTRAS, if (lines.isEmpty()) "" else lines.joinToString("\n") + "\n")
+    }
 
     private fun lines(p: Path): List<String> = if (fs.exists(p)) fs.readText(p).lines() else emptyList()
 
@@ -173,17 +204,21 @@ class Storage(
 
     /** Phase 6 runs made after this backup, newest first: restoring the backup undoes them too. */
     fun extraRunsSince(info: TvInfo, backupDir: Path): List<Path> = fs.listOrNull(runs / safe(info.model)).orEmpty()
-        .filter { it.name.startsWith("extra-") && fs.modified(it) >= fs.modified(backupDir) }.sortedByDescending { it.name }
+        .filter { it.name.startsWith("extra-") && matchesSerial(it, info, includeUnstamped = false) && fs.modified(it) >= fs.modified(backupDir) }
+        .sortedByDescending { it.name }
 
-    /** Every TVFreedom run on this model, newest first. */
-    fun allRuns(info: TvInfo): List<Path> = fs.dirs(runs / safe(info.model)).sortedByDescending { it.name.substringAfter('-') }
+    /** Every TVFreedom run on this TV, newest first (excludes unstamped runs from older versions). */
+    fun allRuns(info: TvInfo): List<Path> = fs.dirs(runs / safe(info.model))
+        .filter { matchesSerial(it, info, includeUnstamped = false) }
+        .sortedByDescending { it.name.substringAfter('-') }
 
     private fun isRun(p: Path) = p.name.startsWith("ai-") || p.name.startsWith("home-") || p.name.startsWith("extra-")
 
     private fun textOf(p: Path) = if (fs.exists(p)) fs.readText(p) else ""
 
-    /** Every run on this model with what it recorded, for Restore's "By change" list. */
-    fun runRecords(info: TvInfo): List<RunRecord> = fs.dirs(runs / safe(info.model)).filter(::isRun)
+    /** Every run on this TV with what it recorded, for Restore's "By change" list. */
+    fun runRecords(info: TvInfo): List<RunRecord> = fs.dirs(runs / safe(info.model))
+        .filter { isRun(it) && matchesSerial(it, info, includeUnstamped = false) }
         .map { RunRecord(it, textOf(it / "applied.txt"), textOf(it / EXTRAS), textOf(it / SETTINGS)) }
 
     /** Write back a run's files after some of its changes were undone (only the files it has). */
@@ -229,7 +264,7 @@ class Storage(
     /** Runs verified after this backup are undone by restoring it: stop learning them. */
     fun unlearnSince(info: TvInfo, backupDir: Path) {
         val since = fs.modified(backupDir)
-        fs.listOrNull(runs / safe(info.model)).orEmpty().forEach { run ->
+        fs.listOrNull(runs / safe(info.model)).orEmpty().filter { matchesSerial(it, info, includeUnstamped = false) }.forEach { run ->
             val marker = run / VERIFIED
             if (fs.exists(marker) && fs.modified(marker) >= since) fs.delete(marker)
         }
@@ -238,12 +273,14 @@ class Storage(
     /** What restore can undo on this TV: TVFreedom runs (newest first), the repo's phase lists, then backups. */
     fun restoreOptions(info: TvInfo): List<RestoreOption> {
         val out = mutableListOf<RestoreOption>()
-        fs.listOrNull(runs / safe(info.model)).orEmpty().filter(::isRun)
+        fs.listOrNull(runs / safe(info.model)).orEmpty().filter { isRun(it) && matchesSerial(it, info, includeUnstamped = true) }
             .sortedByDescending { it.name.substringAfter('-') }.forEach { run ->
                 // A run with nothing left to undo (all of it put back) is not offered.
                 (run / "applied.txt").takeIf { fs.exists(it) }?.let { fs.readText(it) }
                     ?.takeIf { ListFiles.readEntries(it).isNotEmpty() || undoLines(run).isNotEmpty() || savedSettings(run).isNotEmpty() }?.let {
                     val title = ChangeList.groupTitle(run.name)
+                    val unstamped = runSerial(run).isEmpty() && info.serial.isNotBlank()
+                    val suffix = if (unstamped) " (may be from another TV of this model)" else ""
                     val label = when {
                         // Phase 5 saves the old screensaver; phase 4 doesn't.
                         run.name.startsWith("home-") -> if ("screensaver_components" in savedSettings(run)) {
@@ -251,7 +288,7 @@ class Storage(
                         } else "Home screen, ${title.substringAfter(", ")}: the old one back"
                         run.name.startsWith("extra-") -> "$title: background, settings, DNS and YouTube as they were"
                         else -> "$title: everything it applied"
-                    }
+                    } + suffix
                     out += RestoreOption(label, RestoreOption.Kind.LIST, it, run)
                 }
             }
@@ -293,6 +330,7 @@ class Storage(
         const val VERIFIED = "verified" // marker in a run dir: applied, rebooted and the home screen came back
         private const val SETTINGS = "settings.txt"
         private const val EXTRAS = "extras.txt"
+        private const val SERIAL = "serial.txt"
     }
 }
 

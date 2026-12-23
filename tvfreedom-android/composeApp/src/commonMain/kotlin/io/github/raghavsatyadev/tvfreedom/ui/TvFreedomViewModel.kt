@@ -53,6 +53,9 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     /** The Connect screen's address box. Kept here, so a failed connect or a list redraw keeps what was typed. */
     var typedAddress by mutableStateOf(settings.lastAddress)
 
+    /** Edited raw A2UI JSON in the customizer, kept in the ViewModel so rotation preserves large JSON. */
+    var customizerRawJson by mutableStateOf<String?>(null)
+
     /** Light or dark; the app root redraws in the new colours when it changes. */
     var themeMode by mutableStateOf(settings.themeMode)
         private set
@@ -95,9 +98,9 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         if (askOpen) "Open TVFreedom to go on: the AI on this phone only answers while TVFreedom is open." else state.status.ifEmpty { "Working" },
         state.runDone.size, state.runSteps.size, askOpen)
 
-    private val rebloat by lazy { Rebloat(storage, runner, ::log) }
-    private val runner by lazy { Runner(storage, link, ::log) { update { copy(headline = it) } } }
-    private val changeRestore by lazy { ChangeRestore(storage, runner, ::log) }
+    internal val rebloat by lazy { Rebloat(storage, runner, ::log) }
+    internal val runner by lazy { Runner(storage, link, ::log) { update { copy(headline = it) } } }
+    internal val changeRestore by lazy { ChangeRestore(storage, runner, ::log) }
     private val homeSetup by lazy { HomeSetup(storage, runner, ::log) }
     private val extras by lazy { Extras(storage, platform.net, runner, ::log) }
     private val phaseRun by lazy { PhaseRun(runner, homeSetup, extras, ::log) }
@@ -113,6 +116,12 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
             val watch = if (long) launch { snapshotFlow { progress() }.collect { platform.updateJob(it) } } else null
             try {
                 block()
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                val why = "Something went wrong: ${Text.why(e)}"
+                log(why)
+                if (state.screen == Screen.RUN && state.outcome == null)
+                    update { copy(outcome = Outcome(false, "Stopped", "$why. Check the TV; Restore can undo this run.")) }
+                else update { copy(notice = why) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -339,89 +348,28 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         o.last.tv?.let { tv = it }
         val undone = listOfNotNull("home screen".takeIf { 4 in o.done }, "screensaver".takeIf { 5 in o.done },
             "extras".takeIf { 6 in o.done })
-        val back = if (undone.isEmpty()) "" else "The old " + undone.joinToString(" and ") + " were put back. "
+        val back = when {
+            o.rollbackFailed.isNotEmpty() ->
+                "Could not restore ${o.rollbackFailed.joinToString(", ")}; use Restore. "
+            undone.isEmpty() -> ""
+            else -> "The old " + undone.joinToString(" and ") + " were put back. "
+        }
         val restore = if (o.done.any { it < 4 }) "To bring back the apps, open Restore and undo this run (the newest one)." else ""
         update {
             copy(outcome = when {
+                o.failed == null && o.failedApps.isNotEmpty() -> outcome(o.last, false,
+                    "${Text.count(o.failedApps.size, "app")} could not be changed",
+                    "Could not change: ${o.failedApps.joinToString(", ")}. Undo any time from Restore.")
                 o.failed == null -> outcome(o.last, true, "All done",
                     "The TV restarted once and its home screen opened. Undo any time from Restore.")
                 o.last.tv == null -> outcome(o.last, false, "The TV didn't come back",
                     "It didn't reconnect after the restart. Check the TV, then undo from Restore.")
+                !o.last.rebooted -> outcome(o.last, false, "The TV didn't restart",
+                    "The TV refused to restart. Restart it yourself, then check the home screen.")
                 else -> outcome(o.last, false, "The TV didn't check out after the restart",
                     (back + restore).trim())
             })
         }
-    }
-
-    fun openRestore() = job {
-        val info = state.info ?: return@job
-        val options = withContext(Dispatchers.IO) { storage.restoreOptions(info) }
-        update { copy(restoreOptions = options, restoreChoice = null, restorePreview = "", screen = Screen.RESTORE,
-            restoreTab = 0, changes = null, picked = emptySet()) }
-    }
-
-    fun restoreTab(tab: Int) {
-        update { copy(restoreTab = tab) }
-        if (tab == 1 && state.changes == null) readChanges()
-    }
-
-    private fun readChanges() = job("Checking what is still changed") {
-        val t = tv ?: return@job
-        val info = state.info ?: return@job
-        val groups = changeRestore.list(t, info)
-        update { copy(changes = groups, picked = picked.filterTo(mutableSetOf()) { id -> groups.any { g -> g.changes.any { it.id == id } } }) }
-    }
-
-    fun pickChange(id: String) = update { copy(picked = if (id in picked) picked - id else picked + id) }
-
-    /** Only called after the user typed RESTORE. */
-    fun undoChanges() = job("Restoring") {
-        val t = tv ?: return@job
-        val info = state.info ?: return@job
-        val picked = state.picked.takeIf { it.isNotEmpty() } ?: return@job
-        update { copy(screen = Screen.RUN, log = emptyList(), outcome = null, runSteps = emptyList(), changes = null) }
-        val r = changeRestore.undo(t, info, picked)
-        val home = if (r.keptHome) "The TVFreedom home screen stayed, because the TV's own home screen is off. " +
-            "Turn it back on first (it is in the list), then remove ours." else ""
-        update {
-            copy(outcome = if (r.left.isEmpty()) Outcome(true, "Undone", "Restart the TV and check the home screen if you like.")
-            else Outcome(false, "Some changes stayed", (listOf(home) + r.left.filter { it.id != ChangeRestore.HOME_ID }
-                .map { "Still changed: ${it.title}" }).filter { it.isNotEmpty() }.joinToString("\n")))
-        }
-    }
-
-    fun previewRestore(option: RestoreOption) = job {
-        val t = tv ?: return@job
-        val preview = if (option.kind == RestoreOption.Kind.FACTORY) rebloat.plan(t, state.info ?: return@job).describe()
-        else if (option.kind == RestoreOption.Kind.BACKUP) {
-            val (enable, reinstall) = runner.diffToBackup(t, option.dir!!)
-            listOfNotNull(
-                enable.takeIf { it.isNotEmpty() }?.let { "Turn back on (${it.size}): ${it.joinToString(", ")}" },
-                reinstall.takeIf { it.isNotEmpty() }?.let { "Reinstall (${it.size}): ${it.joinToString(", ")}" },
-            ).joinToString("\n\n")
-        } else (option.entries.map { "${if (it.action == "disable") "Turn back on" else "Reinstall"} ${it.pkg}" } +
-            option.dir?.let { storage.savedSettings(it) }.orEmpty().filterKeys { it == HomeOps.SCREENSAVER }
-                .map { "Screensaver back to ${it.value}" } +
-            option.dir?.let { storage.undoLines(it) }.orEmpty().asReversed().map(Undo::describe)).joinToString("\n")
-        update { copy(restoreChoice = option, restorePreview = preview) }
-    }
-
-    /** Only called after the user typed RESTORE. */
-    fun restore() = job("Restoring") {
-        val t = tv ?: return@job
-        val info = state.info ?: return@job
-        val option = state.restoreChoice ?: return@job
-        update { copy(screen = Screen.RUN, log = emptyList(), outcome = null, runSteps = emptyList()) }
-        if (option.kind == RestoreOption.Kind.FACTORY) {
-            val r = rebloat.run(t, info)
-            r.tv?.let { tv = it }
-            return@job update {
-                copy(outcome = if (r.ok) outcome(r, true, "Back to how it came", "Every app is back and the TV's own home screen opened.")
-                else outcome(r, false, "Home screen not reached", "Everything was put back, but check the TV's home screen."))
-            }
-        }
-        if (option.kind == RestoreOption.Kind.BACKUP) runner.restoreBackup(t, info, option.dir!!) else runner.restoreList(t, option)
-        update { copy(outcome = Outcome(true, "Restored", "Restart the TV and check the home screen if you like.")) }
     }
 
     fun rebootAndCheck() = job("Restarting the TV") {
@@ -431,8 +379,11 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         val r = runner.rebootAndCheck(t, info, storage.shotDir())
         r.tv?.let { tv = it }
         update {
-            copy(outcome = if (r.ok) outcome(r, true, "Home screen OK", "The TV restarted and its home screen opened.")
-            else outcome(r, false, "Home screen not reached", "Check the TV. If it's stuck, open Restore and undo the newest run."))
+            copy(outcome = when {
+                !r.rebooted -> outcome(r, false, "The TV didn't restart", "The TV refused to restart. Restart it yourself.")
+                r.ok -> outcome(r, true, "Home screen OK", "The TV restarted and its home screen opened.")
+                else -> outcome(r, false, "Home screen not reached", "Check the TV. If it's stuck, open Restore and undo the newest run.")
+            })
         }
     }
 
@@ -460,7 +411,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
         update { copy(brandColors = emptyList(), brandStamp = brandStamp + 1) }
     }
 
-    private fun outcome(r: RunResult, ok: Boolean, headline: String, body: String) =
+    internal fun outcome(r: RunResult, ok: Boolean, headline: String, body: String) =
         Outcome(ok, headline, body, r.ramBefore, r.ramAfter, r.screen)
 
     /** The home screen APK for the TV, from the newest GitHub release, and its versionCode. */

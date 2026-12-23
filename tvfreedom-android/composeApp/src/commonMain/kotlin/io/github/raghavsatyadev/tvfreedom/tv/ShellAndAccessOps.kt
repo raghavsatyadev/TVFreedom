@@ -91,11 +91,18 @@ class AccessOps(private val tv: Tv) {
      * Remove every authorized ADB key except this phone where permissions allow;
      * if SELinux blocks direct writes on stock firmware, open Developer options on the TV so the user can revoke.
      */
-    suspend fun revokeOthers(myKeyBase64: String): Pair<Boolean, String> {
+    suspend fun revokeOthers(myKeyBase64: String, onBackupKeys: (String) -> Unit = {}): Pair<Boolean, String> {
         val keptLine = if (myKeyBase64.isNotEmpty()) "$myKeyBase64 TVFreedom" else ""
         if (keptLine.isNotEmpty()) {
-            val test = tv.sh("printf '%s\\n' ${HomeOps.quote(keptLine)} > /data/misc/adb/adb_keys 2>&1 && echo OK")
-            if ("OK" in test) {
+            val oldKeys = runCatching { tv.sh("cat /data/misc/adb/adb_keys 2>/dev/null") }.getOrDefault("")
+            if (oldKeys.isNotBlank()) onBackupKeys(oldKeys)
+            val tmp = "/data/misc/adb/adb_keys.tmp"
+            val qLine = HomeOps.quote(keptLine)
+            val qKey = HomeOps.quote(myKeyBase64)
+            val test = tv.sh(
+                "printf '%s\\n' $qLine > $tmp 2>&1 && grep -Fq -- $qKey $tmp && mv $tmp /data/misc/adb/adb_keys 2>&1 && echo OK || (rm -f $tmp 2>/dev/null; echo FAIL)"
+            )
+            if (test.lines().any { it.trim() == "OK" }) {
                 runCatching { tv.sh("rm -f /data/misc/adb/adb_temp_keys.xml 2>/dev/null") }
                 return true to "Removed every other authorized computer; kept only this phone."
             }
@@ -107,6 +114,10 @@ class AccessOps(private val tv: Tv) {
 
     /** Answer the TV's "Allow debugging?" dialog right from the phone. */
     suspend fun answerDebugPrompt(allow: Boolean, alwaysAllow: Boolean): String {
+        val win = tv.sh("dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 4")
+        if ("UsbDebuggingActivity" !in win && "AdbDebuggingActivity" !in win && "AdbWifi" !in win) {
+            return "No prompt on the TV."
+        }
         if (!allow) {
             tv.sh("input keyevent ${KeyCodes.BACK}")
             return "Dismissed the debugging prompt on the TV."

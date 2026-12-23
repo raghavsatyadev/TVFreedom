@@ -2,13 +2,16 @@ package io.github.raghavsatyadev.tvfreedom.home
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -47,10 +50,11 @@ class LanWebBridge(
     fun start(): Boolean {
         if (running.get()) return true
         val ip = findLocalIpv4() ?: return false
+        val bindAddr = InetAddress.getByName(ip)
         var sock: ServerSocket? = null
         for (p in 8080..8089) {
             try {
-                sock = ServerSocket(p)
+                sock = ServerSocket(p, 50, bindAddr)
                 port = p
                 break
             } catch (_: Exception) {
@@ -86,7 +90,6 @@ class LanWebBridge(
             try {
                 val client = sock.accept()
                 client.soTimeout = 10_000
-                resetIdleTimer()
                 handleClient(client)
             } catch (_: Exception) {
                 if (!running.get() || sock.isClosed) break
@@ -134,6 +137,7 @@ class LanWebBridge(
                 respond(out, 401, "text/plain", "Invalid PIN")
                 return
             }
+            resetIdleTimer()
             val contentLen = headers["content-length"]?.toIntOrNull()?.coerceIn(0, MAX_BODY_BYTES) ?: 0
             val body = ByteArray(contentLen)
             var read = 0
@@ -158,10 +162,18 @@ class LanWebBridge(
                     }
                 }
                 method == "POST" && path == "/api/wallpaper" -> {
-                    if (body.size < 128) {
-                        respond(out, 400, "text/plain", "Empty image")
+                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(body, 0, body.size, opts)
+                    if (body.size < 128 || opts.outWidth <= 0 || opts.outHeight <= 0) {
+                        respond(out, 400, "text/plain", "Not a valid image")
                     } else {
-                        LogoProvider.wallpaperFile(ctx).writeBytes(body)
+                        val dst = LogoProvider.wallpaperFile(ctx)
+                        val tmp = File(dst.parentFile, "${dst.name}.tmp")
+                        tmp.writeBytes(body)
+                        if (!tmp.renameTo(dst)) {
+                            dst.writeBytes(body)
+                            tmp.delete()
+                        }
                         main.post { onConfigChanged() }
                         respond(out, 200, "text/plain", "Wallpaper updated (${body.size / 1024} KB)")
                     }

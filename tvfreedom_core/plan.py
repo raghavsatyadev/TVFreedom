@@ -15,14 +15,18 @@ from . import adbio, agent, guard, known
 
 
 def facts(host):
-    """Everything the classifier needs, read-only."""
-    paths = adbio.packages(host, "-f")
+    """Everything the classifier needs, read-only. Refuses to plan if core queries fail or return empty."""
+    paths = adbio.packages(host, "-f", raise_on_timeout=True)
+    home = adbio.home_packages(host, raise_on_timeout=True)
+    uids = adbio.uids(host, raise_on_timeout=True)
+    if not paths or not home or not uids:
+        raise RuntimeError("Could not read the TV's packages, UIDs, or home screen. Nothing was changed.")
     return {
         "paths": paths,
-        "disabled": adbio.packages(host, "-d"),
-        "user": adbio.packages(host, "-3"),
-        "home": adbio.home_packages(host),
-        "uids": adbio.uids(host),
+        "disabled": adbio.packages(host, "-d", raise_on_timeout=True),
+        "user": adbio.packages(host, "-3", raise_on_timeout=True),
+        "home": home,
+        "uids": uids,
     }
 
 
@@ -90,7 +94,7 @@ def build(info, f, agent_cmd=None, uninstall_user_apps=False, stop_updates=False
 
 def save(plan, stamp=None):
     """Write phaseN.txt files + plan.json under lists/<model>/ai-<stamp>/. Returns the dir."""
-    stamp = stamp or datetime.datetime.now().strftime("%Y-%m-%d-%H%M")
+    stamp = stamp or datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
     d = os.path.join(known.model_dir(plan["info"]["model"]), f"ai-{stamp}")
     os.makedirs(d, exist_ok=True)
     info = plan["info"]

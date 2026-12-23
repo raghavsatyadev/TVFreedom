@@ -28,8 +28,8 @@ android {
         applicationId 'io.github.raghavsatyadev.tvfreedom.home'
         minSdk 26
         targetSdk 37
-        versionCode 39
-        versionName '2.46'
+        versionCode 41
+        versionName '2.48'
         resValue 'string', 'weather_place', local('tvfreedom.weather.place')
         resValue 'string', 'weather_latitude', local('tvfreedom.weather.latitude')
         resValue 'string', 'weather_longitude', local('tvfreedom.weather.longitude')
@@ -66,7 +66,6 @@ android {
 
 dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
-    implementation 'androidx.dynamicanimation:dynamicanimation:1.1.0'
 }
 
 kotlin {

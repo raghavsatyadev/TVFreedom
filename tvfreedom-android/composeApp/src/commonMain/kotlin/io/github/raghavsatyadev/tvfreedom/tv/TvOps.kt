@@ -44,17 +44,32 @@ class TvOps(private val shell: Shell, private val host: String) {
         shell.sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
             .lines().filter { '/' in it }.map { it.trim().substringBefore('/') }.toSet()
 
-    suspend fun packages(flag: String = ""): Set<String> = Parse.names(shell.sh("pm list packages $flag".trim()))
+    suspend fun packagesRaw(flag: String = ""): String = shell.sh("pm list packages $flag".trim())
+
+    suspend fun packages(flag: String = ""): Set<String> = Parse.names(packagesRaw(flag))
 
     suspend fun paths(): Map<String, String> = Parse.paths(shell.sh("pm list packages -f"))
 
-    suspend fun facts() = Facts(
-        paths = paths(),
-        disabled = packages("-d"),
-        user = packages("-3"),
-        home = homePackages(),
-        uids = Parse.uids(shell.sh("pm list packages -U")),
-    )
+    suspend fun facts(): Facts {
+        val p = paths()
+        val h = homePackages()
+        val u = Parse.uids(shell.sh("pm list packages -U"))
+        if (p.isEmpty() || u.isEmpty() || h.isEmpty()) error("Could not read the TV")
+        return Facts(
+            paths = p,
+            disabled = packages("-d"),
+            user = packages("-3"),
+            home = h,
+            uids = u,
+        )
+    }
+
+    suspend fun bootId(): String = runCatching { shell.sh("cat /proc/sys/kernel/random/boot_id").trim() }.getOrDefault("")
+        .takeIf { Regex("^[0-9a-fA-F-]{16,}$").matches(it) } ?: ""
+
+    suspend fun uptimeSeconds(): Double? = runCatching {
+        shell.sh("cat /proc/uptime").trim().substringBefore(' ').toDoubleOrNull()
+    }.getOrNull()
 
     suspend fun focusedPackage(): String = Parse.focused(shell.sh("dumpsys window"))
 
@@ -145,4 +160,23 @@ object Parse {
             ?: Regex("mFocusedApp=.*? ([\\w.]+)/").find(out)
         return m?.groupValues?.get(1) ?: ""
     }
+
+    /** True if `pm list packages` output has only `package:` lines (and at least one unless [allowEmpty]). */
+    fun validPackageList(out: String, allowEmpty: Boolean = false): Boolean {
+        val lines = out.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.any { !it.startsWith("package:") }) return false
+        return allowEmpty || lines.isNotEmpty()
+    }
+
+    fun isApplyOk(action: String, out: String): Boolean =
+        if (action == UNINSTALL) out.contains("Success", ignoreCase = true)
+        else out.contains("new state: disabled-user", ignoreCase = true) ||
+            out.contains("new state: disabled", ignoreCase = true)
+
+    fun isEnableOk(out: String): Boolean =
+        out.contains("new state: enabled", ignoreCase = true) ||
+            out.contains("new state: default", ignoreCase = true)
+
+    fun isReinstallOk(out: String): Boolean =
+        "installed for user" in out && "reinstall from Play Store" !in out
 }

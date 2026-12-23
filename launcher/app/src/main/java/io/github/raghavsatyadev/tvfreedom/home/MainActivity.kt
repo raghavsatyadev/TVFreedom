@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     /** Started during Direct Boot (before unlock): settings and favourites so far are the built-in defaults. */
     private var lockedStart = false
     private var unlockReceiver: BroadcastReceiver? = null
+    private var backCallback: Any? = null
     private val stopStickyBg = Runnable { stopStickyBackgroundApps() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,12 +49,23 @@ class MainActivity : Activity() {
         }
         setContentView(root)
 
+        if (Build.VERSION.SDK_INT >= 33) {
+            val cb = android.window.OnBackInvokedCallback {
+                if (::renderer.isInitialized) renderer.onBackPressed()
+            }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                cb,
+            )
+            backCallback = cb
+        }
+
         lockedStart = !isUserUnlocked()
         if (lockedStart) registerUnlockReceiver()
         apps = A2uiApps(this)
         castKeepAlive = CastKeepAlive(this).also { it.start() }
         mountSurface()
-        handleMarketLaunch(intent)
+        if (savedInstanceState == null) handleMarketLaunch(intent)
         reportFullyDrawnAfterFirstDraw()
     }
 
@@ -81,6 +93,7 @@ class MainActivity : Activity() {
         if (data.scheme == "market" && data.host == "launch") {
             val pkg = data.getQueryParameter("id")?.trim().orEmpty()
             if (pkg.isNotEmpty()) {
+                if (AppOverrides.isKidsMode(this) && pkg !in AppOverrides.kidsAllowlist(this)) return
                 val launch = packageManager.getLeanbackLaunchIntentForPackage(pkg)
                     ?: packageManager.getLaunchIntentForPackage(pkg)
                 if (launch != null) open(launch)
@@ -88,8 +101,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun mountSurface() {
+    private fun mountSurface(reopenPanelRow: String? = null) {
         if (::renderer.isInitialized) {
+            renderer.quickPanel.dispose()
             renderer.onPause()
             renderer.onDestroy()
         }
@@ -101,8 +115,23 @@ class MainActivity : Activity() {
             ((if (wpFile.isFile) wpFile.lastModified() else 0L) shl 1)
         val spec = A2uiSurfaceSpec.load(this)
         val liveTvPkg = getString(R.string.live_tv_package).trim()
-        renderer = A2uiRenderer(this, root, spec, apps, liveTvPkg, ::open)
-        renderer.mount()
+        val remount: (String?) -> Unit = { row ->
+            mountSurface(reopenPanelRow = row)
+            if (resumed) renderer.onResume()
+        }
+        try {
+            renderer = A2uiRenderer(this, root, spec, apps, liveTvPkg, ::open, remount)
+            renderer.mount()
+        } catch (_: Throwable) {
+            if (::renderer.isInitialized) {
+                runCatching { renderer.quickPanel.dispose() }
+                runCatching { renderer.onDestroy() }
+            }
+            root.removeAllViews()
+            renderer = A2uiRenderer(this, root, A2uiSurfaceSpec.fromLegacyLook(this), apps, liveTvPkg, ::open, remount)
+            renderer.mount()
+        }
+        if (reopenPanelRow != null) renderer.quickPanel.openPanel(reopenPanelRow)
     }
 
     override fun onResume() {
@@ -139,6 +168,12 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (Build.VERSION.SDK_INT >= 33) {
+            (backCallback as? android.window.OnBackInvokedCallback)?.let {
+                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
+            }
+            backCallback = null
+        }
         root.removeCallbacks(stopStickyBg)
         unregisterUnlockReceiver()
         castKeepAlive.stop()
@@ -203,13 +238,13 @@ class MainActivity : Activity() {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             if (::renderer.isInitialized) renderer.onUserActivity()
             // Numeric keys 1-4 quick-switch HDMI 1-4, Menu/Notification opens Quick Settings panel on Home.
-            if (::renderer.isInitialized && !renderer.drawer.isOpen && !renderer.quickPanel.isOpen) {
-                if ((event.keyCode == android.view.KeyEvent.KEYCODE_MENU ||
-                        event.keyCode == android.view.KeyEvent.KEYCODE_NOTIFICATION) &&
-                    !AppOverrides.isKioskLocked(this)
+            if (::renderer.isInitialized && !renderer.drawer.isOpen && !renderer.quickPanel.isOpen && !OnTvDialogs.hasOpenOverlay) {
+                val locked = AppOverrides.isKidsMode(this) || AppOverrides.isKioskLocked(this)
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_MENU ||
+                    event.keyCode == android.view.KeyEvent.KEYCODE_NOTIFICATION
                 ) {
-                    // Let focused app tiles handle KEYCODE_MENU to open their context menu.
-                    if (event.keyCode == android.view.KeyEvent.KEYCODE_MENU &&
+                    // Let focused app tiles handle KEYCODE_MENU to open their context menu unless Kids/Kiosk is active.
+                    if (!locked && event.keyCode == android.view.KeyEvent.KEYCODE_MENU &&
                         currentFocus?.let { it.isLongClickable } == true
                     ) {
                         return super.dispatchKeyEvent(event)
@@ -217,24 +252,26 @@ class MainActivity : Activity() {
                     renderer.quickPanel.openPanel()
                     return true
                 }
-                if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - lastMuteMs in 80L..600L) {
-                        lastMuteMs = 0L
-                        lastHdmiToggle = if (lastHdmiToggle == 1) 2 else 1
-                        if (BrandInputs.openHdmiNumber(this, lastHdmiToggle, ::open)) return true
-                    } else {
-                        lastMuteMs = now
+                if (!locked) {
+                    if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastMuteMs in 80L..600L) {
+                            lastMuteMs = 0L
+                            lastHdmiToggle = if (lastHdmiToggle == 1) 2 else 1
+                            if (BrandInputs.openHdmiNumber(this, lastHdmiToggle, ::open)) return true
+                        } else {
+                            lastMuteMs = now
+                        }
                     }
+                    val hdmiNum = when (event.keyCode) {
+                        android.view.KeyEvent.KEYCODE_1 -> 1
+                        android.view.KeyEvent.KEYCODE_2 -> 2
+                        android.view.KeyEvent.KEYCODE_3 -> 3
+                        android.view.KeyEvent.KEYCODE_4 -> 4
+                        else -> 0
+                    }
+                    if (hdmiNum > 0 && BrandInputs.openHdmiNumber(this, hdmiNum, ::open)) return true
                 }
-                val hdmiNum = when (event.keyCode) {
-                    android.view.KeyEvent.KEYCODE_1 -> 1
-                    android.view.KeyEvent.KEYCODE_2 -> 2
-                    android.view.KeyEvent.KEYCODE_3 -> 3
-                    android.view.KeyEvent.KEYCODE_4 -> 4
-                    else -> 0
-                }
-                if (hdmiNum > 0 && BrandInputs.openHdmiNumber(this, hdmiNum, ::open)) return true
             }
         }
         return super.dispatchKeyEvent(event)
@@ -259,6 +296,8 @@ class MainActivity : Activity() {
         try {
             startActivity(i)
         } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show()
+        } catch (_: SecurityException) {
             Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show()
         }
     }

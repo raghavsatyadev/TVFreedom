@@ -28,6 +28,7 @@ class A2uiRenderer(
     private val apps: A2uiApps,
     private val liveTvPkg: String,
     private val open: (Intent) -> Unit,
+    private val onRemount: (reopenRow: String?) -> Unit = {},
 ) {
     private val density = act.resources.displayMetrics.density
     private val backdrop = A2uiBackdropView(act)
@@ -57,7 +58,9 @@ class A2uiRenderer(
         }
         activePalette = apps.paletteOf(idleSeed)
         activeColors = A2uiColors.resolve(spec.theme, activePalette, wallpaperInfo)
-        quickPanel = QuickPanel(act, root, apps, open) {
+        val fixedColumns = LogoProvider.a2uiFile(act).isFile &&
+            spec.components.values.any { it.component == "AppGrid" && it.int("columns", 0) > 0 }
+        quickPanel = QuickPanel(act, root, apps, open, fixedColumns, onRemount) {
             oledCare?.start()
             reloadApps(force = true)
         }
@@ -68,7 +71,7 @@ class A2uiRenderer(
             spec = spec,
             onAppsChanged = { key ->
                 reloadApps()
-                appGrids.firstOrNull()?.requestInitialFocus(key)
+                if (drawer.isOpen) drawer.refresh(key) else appGrids.firstOrNull()?.requestInitialFocus(key)
             },
             onDismissed = { appGrids.firstOrNull()?.requestInitialFocus() },
         )
@@ -85,6 +88,7 @@ class A2uiRenderer(
         val visited = HashSet<String>()
         val content = buildNode(spec.rootId, visited, parentHorizontal = false, widthFrac = 1f)
             ?: FrameLayout(act)
+        OnTvDialogs.resetHome(content as? ViewGroup)
         root.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         oledCare = OledCare(act, root, content)
 
@@ -100,15 +104,25 @@ class A2uiRenderer(
         applyPalette(activePalette, immediate = true)
     }
 
-    private fun buildNode(id: String, visited: MutableSet<String>, parentHorizontal: Boolean, widthFrac: Float = 1f, parentRowFillsH: Boolean = true): View? {
+    private fun buildNode(
+        id: String,
+        visited: MutableSet<String>,
+        parentHorizontal: Boolean,
+        widthFrac: Float = 1f,
+        parentRowFillsH: Boolean = true,
+        depth: Int = 0,
+    ): View? {
+        if (depth >= MAX_NODE_DEPTH) return null
         if (!visited.add(id)) return null
         val node = spec.components[id] ?: return null
         if (!spec.resolveBool(node, "visible", true)) return null
 
         val view: View = when (node.component) {
-            "Column" -> buildContainer(node, vertical = true, visited, widthFrac)
-            "Row" -> buildContainer(node, vertical = false, visited, widthFrac)
-            "Card" -> buildCard(node, visited, widthFrac)
+            "Column" -> buildContainer(node, vertical = true, visited, widthFrac, depth)
+            "Row" -> buildContainer(node, vertical = false, visited, widthFrac, depth)
+            "Card" -> A2uiCardHelper.buildCard(act, spec, density, colorViews, node, visited, widthFrac, depth) { cid, vis, frac, d ->
+                buildNode(cid, vis, parentHorizontal = false, widthFrac = frac, depth = d)
+            }
             "Spacer" -> Space(act)
             "StatusBar" -> buildStatusBar(node)
             "ClockHero" -> buildClockHero(node)
@@ -171,11 +185,15 @@ class A2uiRenderer(
         return view
     }
 
-    private fun buildContainer(node: A2uiNode, vertical: Boolean, visited: MutableSet<String>, widthFrac: Float): LinearLayout {
+    private fun buildContainer(node: A2uiNode, vertical: Boolean, visited: MutableSet<String>, widthFrac: Float, depth: Int): LinearLayout {
         val ps = spec.padScale()
         val pad = dp(node.int("padding", 0) * ps)
-        val padH = dp(node.int("paddingHorizontal", 0) * ps).takeIf { it > 0 } ?: pad
-        val padV = dp(node.int("paddingVertical", 0) * ps).takeIf { it > 0 } ?: pad
+        var padH = dp(node.int("paddingHorizontal", 0) * ps).takeIf { it > 0 } ?: pad
+        var padV = dp(node.int("paddingVertical", 0) * ps).takeIf { it > 0 } ?: pad
+        if (node.id == spec.rootId) {
+            padH = maxOf(padH, dp(48f))
+            padV = maxOf(padV, dp(27f))
+        }
         val gap = dp(node.int("gap", 12) * ps)
 
         return LinearLayout(act).apply {
@@ -191,7 +209,7 @@ class A2uiRenderer(
             for (cid in kids) {
                 val cWeight = spec.components[cid]?.float("weight", 0f) ?: 0f
                 val childFrac = if (!vertical && cWeight > 0f) widthFrac * (cWeight / totalRowW) else widthFrac
-                val child = buildNode(cid, visited, parentHorizontal = !vertical, widthFrac = childFrac, parentRowFillsH = rowFillsH) ?: continue
+                val child = buildNode(cid, visited, parentHorizontal = !vertical, widthFrac = childFrac, parentRowFillsH = rowFillsH, depth = depth + 1) ?: continue
                 if (added > 0 && gap > 0) {
                     val clp = child.layoutParams as? LinearLayout.LayoutParams
                     if (clp != null) {
@@ -202,57 +220,6 @@ class A2uiRenderer(
                 added++
             }
         }
-    }
-
-    private fun buildCard(node: A2uiNode, visited: MutableSet<String>, widthFrac: Float): FrameLayout {
-        val pad = dp(node.int("padding", 18) * spec.padScale())
-        val radius = dp(node.int("radius", spec.theme.cornerRadius).toFloat()).toFloat()
-        val style = node.str("style", spec.theme.surfaceStyle).lowercase()
-        val bg = GradientDrawable().apply { cornerRadius = radius }
-        val card = FrameLayout(act).apply {
-            clipChildren = false
-            clipToPadding = false
-            setPadding(pad, pad, pad, pad)
-            background = bg
-        }
-        val nodeBg = parseNodeHex(node.str("bgColor", ""))
-        colorViews.add { c ->
-            val fill = when {
-                nodeBg != 0 -> A2uiBackdropView.withAlpha(nodeBg, 0xCC)
-                spec.theme.trueBlack && style == "outline" -> 0x00000000
-                spec.theme.trueBlack -> 0xCC111218.toInt()
-                style == "tonal" || style == "elevated" -> if (c.isLight) {
-                    A2uiBackdropView.withAlpha(A2uiBackdropView.blend(c.surfaceFill, c.accent, 0.16f), 0xE6)
-                } else {
-                    A2uiBackdropView.withAlpha(c.accentContainer, 0xCC)
-                }
-                style == "outline" -> if (c.isLight) 0x18FFFFFF else 0x16000000
-                style == "flat" -> A2uiBackdropView.withAlpha(c.surfaceFill, 0xC4)
-                else -> c.dockFill
-            }
-            bg.setColor(fill)
-            val stroke = when (style) {
-                "flat" -> 0
-                "outline" -> A2uiBackdropView.withAlpha(c.accent, 0x72)
-                else -> c.border
-            }
-            bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
-        }
-        val childId = node.str("child", "").ifEmpty { node.strList("children").firstOrNull().orEmpty() }
-        if (childId.isNotEmpty()) {
-            val childSpec = spec.components[childId]
-            val fillH = childSpec?.component == "Column" || childSpec?.component == "Row" || childSpec?.component == "AppGrid"
-            buildNode(childId, visited, parentHorizontal = false, widthFrac = widthFrac)?.let {
-                card.addView(
-                    it,
-                    FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        if (fillH) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
-                    ),
-                )
-            }
-        }
-        return card
     }
 
     private fun buildStatusBar(node: A2uiNode): A2uiStatusBarView {
@@ -342,7 +309,7 @@ class A2uiRenderer(
             "overline" -> Flex.SEMIBOLD
             else -> Flex.REGULAR
         }
-        val nodeColor = parseNodeHex(node.str("textColor", ""))
+        val nodeColor = A2uiCardHelper.parseNodeHex(node.str("textColor", ""))
         val tv = TextView(act).apply {
             this.text = text
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * spec.theme.fontScale)
@@ -444,7 +411,8 @@ class A2uiRenderer(
         clockHeroes.forEach { it.start() }
         nowPlaying?.start()
         watchControllers.forEach { it.refresh() }
-        appGrids.firstOrNull()?.requestInitialFocus()
+        if (drawer.isOpen) drawer.refresh()
+        else if (!quickPanel.isOpen && !OnTvDialogs.hasOpenOverlay) appGrids.firstOrNull()?.requestInitialFocus()
     }
 
     fun onPause() {
@@ -468,12 +436,7 @@ class A2uiRenderer(
         wallpaperInfo.recycle()
     }
 
-    fun onBackPressed(): Boolean = quickPanel.close() || drawer.close()
-
-    private fun parseNodeHex(raw: String): Int {
-        val s = raw.trim()
-        return if (s.matches(Regex("^#[0-9A-Fa-f]{6}$"))) 0xFF000000.toInt() or Color.parseColor(s) else 0
-    }
+    fun onBackPressed(): Boolean = OnTvDialogs.closeTopOverlay() || quickPanel.close() || drawer.close()
 
     private fun parseGravity(name: String): Int = when (name.lowercase()) {
         "center" -> Gravity.CENTER
@@ -485,4 +448,8 @@ class A2uiRenderer(
     }
 
     private fun dp(v: Float): Int = (v * density).roundToInt()
+
+    private companion object {
+        const val MAX_NODE_DEPTH = 32
+    }
 }

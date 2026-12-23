@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.flow
 
 import io.github.raghavsatyadev.tvfreedom.core.DISABLE
+import io.github.raghavsatyadev.tvfreedom.core.Text
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
@@ -53,10 +54,13 @@ class ChangeRestore(private val storage: Storage, private val runner: Runner, pr
         val chosen = list(tv, info).flatMap { it.changes }.filter { it.id in picked }
         val ops = TvOps(tv, tv.address)
         val home = HomeOps(tv)
-        runner.begin(tv, "Undoing ${chosen.size} changes")
+        runner.begin(tv, "Undoing ${Text.count(chosen.size, "change")}")
         // Newest run first; in a run its extras, then its apps, then its screensaver, each newest line first.
+        val failedLines = mutableSetOf<String>()
         chosen.filter { it.run != null }.groupBy { it.run!!.dir }.values.forEach { inRun ->
-            Undo.run(tv, inRun.filter { it.kind == ChangeKind.EXTRA }.flatMap { it.lines }).forEach(log)
+            val undoRes = Undo.run(tv, inRun.filter { it.kind == ChangeKind.EXTRA }.flatMap { it.lines })
+            undoRes.messages.forEach(log)
+            failedLines += undoRes.failed
             inRun.filter { it.kind == ChangeKind.APP }.asReversed().forEach { c ->
                 val e = c.entry!!
                 log("${if (e.action == DISABLE) "enable" else "reinstall"} ${e.pkg}: ${ops.undo(e).ifEmpty { "ok" }}")
@@ -82,8 +86,12 @@ class ChangeRestore(private val storage: Storage, private val runner: Runner, pr
         }
         if (!keptHome || chosen.any { it.kind != ChangeKind.HOME }) runner.saveWait(tv)
         val still = list(tv, info).flatMap { it.changes }.map { it.id }.toSet()
-        // Favourites can't be read back, so once put back they count as done.
-        val (left, done) = chosen.partition { it.id in still && !(it.lines.isNotEmpty() && it.lines.all { l -> l.startsWith("favourites ") }) }
+        // Favourites and overscan can't be read back, so once put back they count as done unless their undo line failed.
+        val (left, done) = chosen.partition { c ->
+            val failed = c.lines.any { it in failedLines }
+            val writeOnly = c.lines.isNotEmpty() && c.lines.all { l -> l.startsWith("favourites ") || l.startsWith("overscan ") }
+            failed || (c.id in still && !writeOnly)
+        }
         forget(info, done.filter { it.run != null })
         return ChangeUndo(left, keptHome)
     }
@@ -107,6 +115,6 @@ class ChangeRestore(private val storage: Storage, private val runner: Runner, pr
 
     companion object {
         const val HOME_ID = "home"
-        private val FALLBACK_HOMES = setOf("com.android.settings", "com.android.tv.settings")
+        internal val FALLBACK_HOMES = io.github.raghavsatyadev.tvfreedom.tv.SafetyGates.FALLBACK_HOMES
     }
 }

@@ -129,7 +129,10 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
             val intent = ctx.packageManager.getLeanbackLaunchIntentForPackage(h.pkg) ?: continue
             out += h.timestampMs to Show(h.title, h.subtitle, h.art, intent, h.pkg, h.progress)
         }
-        return out.sortedByDescending { it.first }.map { it.second }
+        val kidsMode = AppOverrides.isKidsMode(ctx)
+        val allow = if (kidsMode) AppOverrides.kidsAllowlist(ctx) else emptySet()
+        val filtered = if (kidsMode) out.filter { it.second.pkg in allow } else out
+        return filtered.sortedByDescending { it.first }.map { it.second }
             .distinctBy { it.intent?.toUri(0) ?: "${it.pkg}/${it.title}" }.take(MAX)
     }
 

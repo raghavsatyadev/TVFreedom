@@ -5,6 +5,7 @@ import io.github.raghavsatyadev.tvfreedom.core.Guard
 import io.github.raghavsatyadev.tvfreedom.core.ListEntry
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.Removal
+import io.github.raghavsatyadev.tvfreedom.core.Text
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.store.Storage
 import io.github.raghavsatyadev.tvfreedom.tv.Tv
@@ -14,7 +15,9 @@ import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.hostname
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
 import io.github.raghavsatyadev.tvfreedom.tv.Undo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import io.github.raghavsatyadev.tvfreedom.store.Net
@@ -101,7 +104,22 @@ class Extras(private val storage: Storage, private val net: Net, private val run
             if (tube) smartTube(tv, ops, dir, rows, apk, c.keepYoutube)
             dns
         } catch (e: Exception) {
-            rollBack(tv, dir, rows)
+            if (e is CancellationException && e !is TimeoutCancellationException) throw e
+            val failed = try {
+                rollBack(tv, dir, rows)
+            } catch (_: TimeoutCancellationException) {
+                rows.map { it.pkg }
+            } catch (u: CancellationException) {
+                throw u
+            } catch (_: Exception) {
+                rows.map { it.pkg }
+            }
+            if (failed.isNotEmpty()) {
+                throw IllegalStateException(
+                    "${e.message ?: "Phase failed"}; could not restore ${failed.joinToString(", ")}; use Restore",
+                    e,
+                )
+            }
             throw e
         }
         val check: suspend (Tv) -> Boolean = { back ->
@@ -112,13 +130,13 @@ class Extras(private val storage: Storage, private val net: Net, private val run
             if (!names) log("the TV can't look names up through ${c.dnsHost} after the restart")
             names
         }
-        return Pending(dir, check) { rollBack(it, dir, rows) }
+        return Pending(dir, check, undo = { rollBack(it, dir, rows) })
     }
 
     private suspend fun lockdown(tv: Tv, ops: ExtraOps, dir: Path, d: ExtrasDraft, c: ExtrasChoice) {
         val targets = c.lockTargets(d)
         if (targets.isEmpty()) return
-        runner.begin(tv, "Stopping ${targets.size} apps running in the background")
+        runner.begin(tv, "Stopping ${Text.count(targets.size, "app")} running in the background")
         val op = ops.backgroundOp(d.sdk)
         for (pkg in targets) {
             val old = ops.appop(pkg, op)
@@ -199,12 +217,33 @@ class Extras(private val storage: Storage, private val net: Net, private val run
     private fun sha256(b: ByteArray) = b.toByteString().sha256().hex()
 
     /** Put back everything this run changed: its undo lines, then YouTube. */
-    private suspend fun rollBack(tv: Tv, dir: Path, rows: List<Removal>) {
+    private suspend fun rollBack(tv: Tv, dir: Path, rows: List<Removal>): List<String> {
         runner.begin(tv, "Undoing phase 6")
-        Undo.run(tv, storage.undoLines(dir)).forEach(log)
+        val undoRes = Undo.run(tv, storage.undoLines(dir))
+        undoRes.messages.forEach(log)
         val ops = TvOps(tv, tv.address)
-        rows.forEach { log("enable ${it.pkg}: ${ops.enable(it.pkg).ifEmpty { "ok" }}") }
+        val failedPkgs = mutableListOf<String>()
+        rows.forEach { r ->
+            try {
+                val out = ops.enable(r.pkg)
+                log("enable ${r.pkg}: ${out.ifEmpty { "ok" }}")
+                if (!Parse.isEnableOk(out)) failedPkgs += r.pkg
+            } catch (_: TimeoutCancellationException) {
+                log("rollback ${r.pkg}: timed out")
+                failedPkgs += r.pkg
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log("rollback ${r.pkg}: ${e.message}")
+                failedPkgs += r.pkg
+            }
+        }
         storage.markVerified(dir, false)
-        storage.clearRun(dir) // nothing left to undo: keep it off the Restore list
+        if (undoRes.failed.isEmpty() && failedPkgs.isEmpty()) {
+            storage.clearRun(dir) // nothing left to undo: keep it off the Restore list
+        } else {
+            storage.writeUndoLines(dir, undoRes.failed)
+        }
+        return failedPkgs + undoRes.failed.map(Undo::describe)
     }
 }

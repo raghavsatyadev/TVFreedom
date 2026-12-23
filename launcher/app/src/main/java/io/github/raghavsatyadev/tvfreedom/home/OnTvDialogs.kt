@@ -27,6 +27,34 @@ import kotlin.math.roundToInt
  */
 object OnTvDialogs {
 
+    private var homeContent: ViewGroup? = null
+    private var overlayDepth = 0
+    private val backClosers = ArrayList<() -> Boolean>()
+
+    val hasOpenOverlay: Boolean get() = overlayDepth > 0
+
+    fun resetHome(content: ViewGroup?) {
+        homeContent = content
+        overlayDepth = 0
+        backClosers.clear()
+        content?.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+    }
+
+    fun blockHome() {
+        overlayDepth++
+        homeContent?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    }
+
+    fun unblockHome() {
+        if (overlayDepth > 0) overlayDepth--
+        if (overlayDepth == 0) homeContent?.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+    }
+
+    fun closeTopOverlay(): Boolean {
+        val top = backClosers.lastOrNull() ?: return false
+        return top()
+    }
+
     /** Prompt user to rename an app's display label locally (blank resets to stock label). */
     fun showRenameDialog(act: Activity, pkg: String, currentLabel: String, onSaved: () -> Unit) {
         val input = EditText(act).apply {
@@ -56,6 +84,7 @@ object OnTvDialogs {
         fun dp(v: Float) = (v * density).roundToInt()
 
         val entered = StringBuilder()
+        var firstPin: String? = null
         val sc = FrameLayout(act).apply {
             setBackgroundColor(0xCC0A0C12.toInt())
             isClickable = true
@@ -85,16 +114,37 @@ object OnTvDialogs {
         fun updateDots() {
             dots.text = (0 until 4).joinToString("  ") { if (it < entered.length) "\u25CF" else "\u25CB" }
         }
+        var closed = false
+        lateinit var backCloser: () -> Boolean
         fun close(ok: Boolean) {
+            if (closed) return
+            closed = true
+            backClosers.remove(backCloser)
             root.removeView(sc)
+            unblockHome()
             onResult(ok)
         }
+        backCloser = { close(false); true }
         fun submit() {
             val pin = entered.toString()
             if (isSetup) {
-                AppOverrides.setPin(act, pin)
-                Toast.makeText(act, "PIN saved", Toast.LENGTH_SHORT).show()
-                close(true)
+                val first = firstPin
+                if (first == null) {
+                    firstPin = pin
+                    entered.clear()
+                    updateDots()
+                    heading.text = "Re-enter 4-digit PIN"
+                } else if (pin == first) {
+                    AppOverrides.setPin(act, pin)
+                    Toast.makeText(act, "PIN saved", Toast.LENGTH_SHORT).show()
+                    close(true)
+                } else {
+                    firstPin = null
+                    entered.clear()
+                    updateDots()
+                    heading.text = title
+                    Toast.makeText(act, "PINs did not match. Try again.", Toast.LENGTH_SHORT).show()
+                }
             } else if (AppOverrides.verifyPin(act, pin)) {
                 close(true)
             } else {
@@ -149,6 +199,8 @@ object OnTvDialogs {
         box.addView(dots)
         box.addView(grid)
         sc.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        blockHome()
+        backClosers.add(backCloser)
         root.addView(sc, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         firstBtn?.post { firstBtn?.requestFocus() }
     }
@@ -171,7 +223,7 @@ object OnTvDialogs {
         menu.addRow(R.drawable.ic_add, "New folder (Streaming)", -1) {
             val top = apps.favouriteApps.take(4).map { it.pkg }
             AppOverrides.saveFolder(act, AppOverrides.Folder("folder_${System.currentTimeMillis()}", "Streaming", top))
-            Toast.makeText(act, "Folder created with ${top.size} apps", Toast.LENGTH_SHORT).show()
+            Toast.makeText(act, "Folder created with ${top.size} ${if (top.size == 1) "app" else "apps"}", Toast.LENGTH_SHORT).show()
         }
         menu.showAbove(root)
     }
@@ -215,6 +267,21 @@ object OnTvDialogs {
         val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(28f)
         }
+        var closed = false
+        lateinit var backCloser: () -> Boolean
+        fun finishMove(revert: Boolean) {
+            if (closed) return
+            closed = true
+            backClosers.remove(backCloser)
+            if (revert) {
+                Config.prefs(act).edit().putString(Favourites.KEY, original.joinToString(",")).commit()
+                apps.favourites.reload()
+            }
+            root.removeView(banner)
+            unblockHome()
+            onMoved(item.key)
+        }
+        backCloser = { finishMove(revert = true); true }
         banner.setOnKeyListener { _, code, e ->
             if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (code) {
@@ -232,15 +299,16 @@ object OnTvDialogs {
                 }
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                    root.removeView(banner); onMoved(item.key); true
+                    finishMove(revert = false); true
                 }
                 KeyEvent.KEYCODE_BACK -> {
-                    Config.prefs(act).edit().putString(Favourites.KEY, original.joinToString(",")).commit()
-                    root.removeView(banner); onMoved(item.key); true
+                    finishMove(revert = true); true
                 }
                 else -> false
             }
         }
+        blockHome()
+        backClosers.add(backCloser)
         root.addView(banner, lp)
         banner.post { banner.requestFocus() }
     }

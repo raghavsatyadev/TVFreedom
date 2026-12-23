@@ -9,6 +9,7 @@ import io.github.raghavsatyadev.tvfreedom.store.ApkMeta
 import io.github.raghavsatyadev.tvfreedom.tv.AppOps
 import io.github.raghavsatyadev.tvfreedom.tv.ExtraOps
 import io.github.raghavsatyadev.tvfreedom.tv.InstalledVersion
+import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.TvApp
 import io.github.raghavsatyadev.tvfreedom.tv.TvOps
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +99,10 @@ fun TvFreedomViewModel.openTvStore(pkg: String? = null) = job("Opening TV store"
 fun TvFreedomViewModel.stopTvApp(app: TvApp) = job("Stopping ${app.label}") {
     if (app.isProtected) return@job tell("${app.label} is protected (${app.guardReason}) and cannot be stopped.")
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    withContext(Dispatchers.IO) { ExtraOps(t).forceStop(app.pkg) }
+    val out = withContext(Dispatchers.IO) { ExtraOps(t).forceStop(app.pkg).trim() }
+    if (out.contains("Exception", ignoreCase = true) || out.contains("Error", ignoreCase = true)) {
+        return@job tell("Could not stop ${app.label}: $out")
+    }
     setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isRunning = false) else it }) }
 }
 
@@ -108,22 +112,28 @@ fun TvFreedomViewModel.toggleTvAppEnabled(app: TvApp) = job(if (app.isDisabled) 
     val info = state.info ?: return@job
     val ops = TvOps(t, t.address)
     if (app.isDisabled) {
-        withContext(Dispatchers.IO) { ops.enable(app.pkg) }
+        val out = withContext(Dispatchers.IO) { ops.enable(app.pkg) }
+        if (!Parse.isEnableOk(out)) return@job tell("Could not turn on ${app.label}: ${out.ifEmpty { "refused by TV" }}")
         setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = false) else it }) }
     } else {
-        // Record in TVFreedom run history so Restore can undo it.
-        withContext(Dispatchers.IO) {
+        // Record in TVFreedom run history before changing the TV so Restore can undo it.
+        val out = withContext(Dispatchers.IO) {
             val dir = storage.writeHomeRun(info, 3, listOf(Removal(app.pkg, DISABLE, 3, "Turned off in Apps", "apps")), emptyMap())
-            ops.apply(ListEntry(DISABLE, app.pkg, "Turned off in Apps"))
-            storage.markVerified(dir, true)
+            val res = ops.apply(ListEntry(DISABLE, app.pkg, "Turned off in Apps"))
+            if (Parse.isApplyOk(DISABLE, res)) storage.markVerified(dir, true) else storage.clearRun(dir)
+            res
         }
+        if (!Parse.isApplyOk(DISABLE, out)) return@job tell("Could not turn off ${app.label}: ${out.ifEmpty { "refused by TV" }}")
         setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = true, isRunning = false) else it }) }
     }
 }
 
 fun TvFreedomViewModel.uninstallTvApp(app: TvApp) = job("Uninstalling ${app.label}") {
     if (!app.isUser) return@job tell("Only apps you installed can be uninstalled. Built-in apps can only be turned off.")
+    if (app.isProtected) return@job tell("${app.label} is protected (${app.guardReason}) and cannot be uninstalled.")
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
+    val currentHome = withContext(Dispatchers.IO) { TvOps(t, t.address).homeActivity().substringBefore('/') }
+    if (app.pkg == currentHome) return@job tell("${app.label} is the active home screen and cannot be uninstalled.")
     val out = withContext(Dispatchers.IO) { ExtraOps(t).uninstall(app.pkg) }
     if ("Success" !in out) return@job tell("Could not uninstall ${app.label}: $out")
     setApps { copy(apps = apps.filterNot { it.pkg == app.pkg }) }
@@ -167,11 +177,11 @@ fun TvFreedomViewModel.confirmPendingInstall() = job("Installing on TV") {
             tell("Install failed: $out")
         } else {
             setApps { copy(pendingInstall = null, installProgress = null) }
+            withContext(Dispatchers.IO) { storage.deletePath(pending.meta.stagingDir) }
             update { copy(notice = "Installed ${pending.meta.label} (${pending.meta.versionName.ifEmpty { "ok" }}).") }
             refreshApps()
         }
     } finally {
         setApps { copy(installProgress = null) }
-        withContext(Dispatchers.IO) { storage.deletePath(pending.meta.stagingDir) }
     }
 }

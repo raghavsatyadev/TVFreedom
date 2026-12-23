@@ -53,9 +53,27 @@ fun TvFreedomViewModel.refreshTweaks() {
     }
 }
 
+private suspend fun TvFreedomViewModel.cleanupFailedTweak(t: io.github.raghavsatyadev.tvfreedom.tv.Tv, dir: okio.Path) {
+    val lines = storage.undoLines(dir)
+    if (lines.isEmpty()) {
+        storage.clearRun(dir)
+        return
+    }
+    val res = io.github.raghavsatyadev.tvfreedom.tv.Undo.run(t, lines)
+    res.messages.forEach(::log)
+    if (res.failed.isEmpty()) storage.clearRun(dir)
+    else storage.writeUndoLines(dir, res.failed)
+}
+
 fun TvFreedomViewModel.applyLivePrivateDns(enable: Boolean, host: String) = job(if (enable) "Setting Private DNS" else "Turning off Private DNS") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val (ok, msg) = withContext(Dispatchers.IO) { TweaksOps(t).setPrivateDns(enable, host) }
+    val info = state.info
+    val (ok, msg) = withContext(Dispatchers.IO) {
+        val dir = info?.let { storage.writeExtraRun(it, emptyList()) }
+        val res = TweaksOps(t).setPrivateDns(enable, host) { line -> dir?.let { storage.addUndo(it, line) } }
+        if (!res.first && dir != null) cleanupFailedTweak(t, dir)
+        res
+    }
     val st = withContext(Dispatchers.IO) { TweaksOps(t).readState() }
     setTweaks { copy(state = st) }
     if (ok) update { copy(notice = msg) } else tell(msg)
@@ -63,10 +81,16 @@ fun TvFreedomViewModel.applyLivePrivateDns(enable: Boolean, host: String) = job(
 
 fun TvFreedomViewModel.applyLiveAnimations(scale: String) = job("Updating animation speed") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val msg = withContext(Dispatchers.IO) { TweaksOps(t).setAnimations(scale) }
+    val info = state.info
+    val (ok, msg) = withContext(Dispatchers.IO) {
+        val dir = info?.let { storage.writeExtraRun(it, emptyList()) }
+        val res = TweaksOps(t).setAnimations(scale) { line -> dir?.let { storage.addUndo(it, line) } }
+        if (!res.first && dir != null) cleanupFailedTweak(t, dir)
+        res
+    }
     val st = withContext(Dispatchers.IO) { TweaksOps(t).readState() }
     setTweaks { copy(state = st) }
-    update { copy(notice = msg) }
+    if (ok) update { copy(notice = msg) } else tell(msg)
 }
 
 fun TvFreedomViewModel.clearTvCaches() = job("Clearing app caches") {
@@ -141,11 +165,19 @@ fun TvFreedomViewModel.activateAltLauncher(launcher: AltLauncher, disableStock: 
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
     val info = state.info ?: return@job
     val stock = state.tweaks.state.stockHomePkg
-    val (ok, msg) = withContext(Dispatchers.IO) { TweaksOps(t).switchHome(launcher.pkg, stock, disableStock) }
-    if (ok && disableStock && stock.isNotEmpty() && stock != launcher.pkg) {
+    val recordStock = disableStock && stock.isNotEmpty() && stock != launcher.pkg
+    val runDir = if (recordStock) {
         withContext(Dispatchers.IO) {
-            val dir = storage.writeHomeRun(info, 4, listOf(Removal(stock, DISABLE, 4, "Replaced by ${launcher.name}", "tweaks")), emptyMap())
-            storage.markVerified(dir, true)
+            storage.writeHomeRun(info, 4, listOf(Removal(stock, DISABLE, 4, "Replaced by ${launcher.name}", "tweaks")), emptyMap())
+        }
+    } else null
+    val res = withContext(Dispatchers.IO) { TweaksOps(t).switchHome(launcher.pkg, stock, disableStock) }
+    val ok = res.ok
+    val msg = res.message
+    if (runDir != null) {
+        withContext(Dispatchers.IO) {
+            if (ok) storage.markVerified(runDir, true)
+            else if (!res.stockLeftDisabled) storage.clearRun(runDir)
         }
     }
     val st = withContext(Dispatchers.IO) { TweaksOps(t).readState() }
@@ -186,24 +218,51 @@ fun TvFreedomViewModel.fixBrokenChromecast() = job("Checking Chromecast") {
 
 fun TvFreedomViewModel.toggleSafeRedirect(enable: Boolean) = job(if (enable) "Enabling Safe Redirect" else "Disabling Safe Redirect") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val brand = state.info?.brand.orEmpty()
-    val msg = withContext(Dispatchers.IO) {
-        if (enable) io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.enableSafeRedirect(t, brand)
-        else io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.disableSafeRedirect(t)
+    val info = state.info
+    val brand = info?.brand.orEmpty()
+    val (ok, msg) = withContext(Dispatchers.IO) {
+        if (enable) {
+            val dir = info?.let { storage.writeExtraRun(it, emptyList()) }
+            val res = io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.enableSafeRedirect(t, brand) { line ->
+                dir?.let { storage.addUndo(it, line) }
+            }
+            if (!res.first && dir != null) cleanupFailedTweak(t, dir)
+            else if (dir != null && storage.undoLines(dir).isEmpty()) storage.clearRun(dir)
+            res
+        } else {
+            val savedAlarm = info?.let { i ->
+                storage.allRuns(i).flatMap { storage.undoLines(it) }
+                    .firstOrNull { it.startsWith("setting global alarm_manager_constants ") }
+                    ?.substringAfter("setting global alarm_manager_constants ")
+            }
+            io.github.raghavsatyadev.tvfreedom.tv.SafeRedirectOps.disableSafeRedirect(t, savedAlarm)
+        }
     }
     val st = withContext(Dispatchers.IO) { TweaksOps(t).readState() }
     setTweaks { copy(state = st) }
-    update { copy(notice = msg) }
+    if (ok) update { copy(notice = msg) } else tell(msg)
 }
 
 fun TvFreedomViewModel.fixTvNtpClock() = job("Configuring NTP clock sync") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val msg = withContext(Dispatchers.IO) { TweaksOps(t).fixNtpClock() }
-    update { copy(notice = msg) }
+    val info = state.info
+    val (ok, msg) = withContext(Dispatchers.IO) {
+        val dir = info?.let { storage.writeExtraRun(it, emptyList()) }
+        val res = TweaksOps(t).fixNtpClock { line -> dir?.let { storage.addUndo(it, line) } }
+        if (!res.first && dir != null) cleanupFailedTweak(t, dir)
+        res
+    }
+    if (ok) update { copy(notice = msg) } else tell(msg)
 }
 
 fun TvFreedomViewModel.resetTvOverscan() = job("Resetting HDMI overscan") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val msg = withContext(Dispatchers.IO) { TweaksOps(t).resetOverscan() }
-    update { copy(notice = msg) }
+    val info = state.info
+    val (ok, msg) = withContext(Dispatchers.IO) {
+        val dir = info?.let { storage.writeExtraRun(it, emptyList()) }
+        val res = TweaksOps(t).resetOverscan { line -> dir?.let { storage.addUndo(it, line) } }
+        if (dir != null && (!res.first || storage.undoLines(dir).isEmpty())) storage.clearRun(dir)
+        res
+    }
+    if (ok) update { copy(notice = msg) } else tell(msg)
 }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,14 +212,18 @@ internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
 @Composable
 internal fun AiJsonTab(
     doc: A2uiDocument,
+    rawJson: String? = null,
+    onRawJsonChange: (String) -> Unit = {},
     aiReady: Boolean,
     busy: Boolean,
     onAskAiTweak: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onApplyRawJson: (A2uiDocument) -> Unit,
 ) {
-    var tweak by remember { mutableStateOf("") }
-    var rawText by remember(doc) { mutableStateOf(A2uiCodec.toJson(doc, pretty = true)) }
+    var tweak by rememberSaveable { mutableStateOf("") }
+    val defaultJson = remember(doc) { A2uiCodec.toJson(doc, pretty = true) }
+    var localRaw by remember(doc) { mutableStateOf(defaultJson) }
+    val rawText = rawJson ?: localRaw
     var jsonError by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -256,7 +261,7 @@ internal fun AiJsonTab(
         Text("A2UI v1.0 JSON source", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         OutlinedTextField(
             value = rawText,
-            onValueChange = { rawText = it; jsonError = "" },
+            onValueChange = { localRaw = it; onRawJsonChange(it); jsonError = "" },
             minLines = 8,
             maxLines = 14,
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

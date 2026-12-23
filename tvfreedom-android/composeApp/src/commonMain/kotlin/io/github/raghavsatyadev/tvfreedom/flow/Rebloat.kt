@@ -1,5 +1,6 @@
 package io.github.raghavsatyadev.tvfreedom.flow
 
+import io.github.raghavsatyadev.tvfreedom.core.Text
 import io.github.raghavsatyadev.tvfreedom.core.TvInfo
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
 import io.github.raghavsatyadev.tvfreedom.store.Storage
@@ -51,8 +52,20 @@ class Rebloat(private val storage: Storage, private val runner: Runner, private 
         val undo = runs.flatMap { storage.undoLines(it).asReversed() }
         val undone = undo.mapNotNull { l -> l.split(' ').takeIf { it.firstOrNull() == "setting" }?.getOrNull(2) }.toSet()
         val extras = ExtraOps(tv)
-        val reset = ExtraOps.SETTINGS.filter { (ns, key, value) -> key !in undone && extras.setting(ns, key) == value }
-            .map { (ns, key, _) -> Undo.setting(ns, key, "null") }
+        val extraChecks = ExtraOps.SETTINGS + listOf(
+            Triple("global", "ntp_server", "time.google.com"),
+            Triple("global", "ntp_timeout", "10000"),
+            Triple("global", "private_dns_mode", "hostname"),
+            Triple("global", "alarm_manager_constants", "min_futurity=0"),
+        )
+        val reset = buildList {
+            extraChecks.filter { (ns, key, value) -> key !in undone && extras.setting(ns, key) == value }
+                .forEach { (ns, key, _) -> add(Undo.setting(ns, key, "null")) }
+            if ("private_dns_specifier" !in undone) {
+                val spec = extras.setting("global", "private_dns_specifier")
+                if (spec.isNotEmpty() && spec != "null") add(Undo.setting("global", "private_dns_specifier", "null"))
+            }
+        }
         return RebloatPlan(
             undo = undo,
             reset = reset,
@@ -76,23 +89,67 @@ class Rebloat(private val storage: Storage, private val runner: Runner, private 
         runner.begin(tv, "Reading what TVFreedom changed")
         val p = plan(tv, info)
         val ops = TvOps(tv, tv.address)
+        val failedUndo = mutableListOf<String>()
+        val runs = storage.allRuns(info)
         runner.begin(tv, "Undoing TVFreedom's other changes")
-        storage.allRuns(info).forEach { run ->
-            Undo.run(tv, storage.undoLines(run)).forEach(log)
-            storage.markVerified(run, false) // nothing on the TV is learned from any more
-            storage.clearRun(run) // the TV is back to how it came: nothing in it is left to undo
+        runs.forEach { run ->
+            val undoRes = Undo.run(tv, storage.undoLines(run))
+            undoRes.messages.forEach(log)
+            if (undoRes.failed.isEmpty()) {
+                storage.writeUndoLines(run, emptyList())
+            } else {
+                storage.writeUndoLines(run, undoRes.failed)
+                failedUndo += undoRes.failed
+            }
         }
-        Undo.run(tv, p.reset).forEach(log)
-        runner.begin(tv, "Turning ${p.reinstall.size + p.enable.size} apps back on")
+        val resetRes = Undo.run(tv, p.reset)
+        resetRes.messages.forEach(log)
+        failedUndo += resetRes.failed
+        runner.begin(tv, "Turning ${Text.count(p.reinstall.size + p.enable.size, "app")} back on")
+        val failedPkgs = mutableListOf<String>()
         // Stock home screens first, so the TV has its own one before the TVFreedom home goes.
-        p.reinstall.forEach { log("reinstall $it: ${ops.reinstall(it)}") }
-        p.enable.forEach { log("enable $it: ${ops.enable(it).ifEmpty { "ok" }}") }
-        if (p.launcher) {
-            runner.begin(tv, "Removing the TVFreedom home screen")
-            log("uninstall ${HomeOps.LAUNCHER}: ${ExtraOps(tv).uninstall(HomeOps.LAUNCHER)}")
+        p.reinstall.forEach {
+            val out = ops.reinstall(it)
+            log("reinstall $it: $out")
+            if (!Parse.isReinstallOk(out)) failedPkgs += it
         }
-        p.screensaver?.let { log("screensaver back to ${it.ifEmpty { "default" }}: ${HomeOps(tv).setScreensaver(it).ifEmpty { "ok" }}") }
+        p.enable.forEach {
+            val out = ops.enable(it)
+            log("enable $it: ${out.ifEmpty { "ok" }}")
+            if (!Parse.isEnableOk(out)) failedPkgs += it
+        }
+        if (p.launcher) {
+            val stockHomes = ops.homePackages() - ops.userDisabled() - HomeOps.LAUNCHER - ChangeRestore.FALLBACK_HOMES
+            if (stockHomes.isEmpty()) {
+                log("kept ${HomeOps.LAUNCHER}: no stock home screen is enabled")
+                failedPkgs += HomeOps.LAUNCHER
+            } else {
+                runner.begin(tv, "Removing the TVFreedom home screen")
+                val out = ExtraOps(tv).uninstall(HomeOps.LAUNCHER)
+                log("uninstall ${HomeOps.LAUNCHER}: $out")
+                if ("Success" !in out && ExtraOps(tv).present(HomeOps.LAUNCHER)) failedPkgs += HomeOps.LAUNCHER
+            }
+        }
+        p.screensaver?.let { want ->
+            val home = HomeOps(tv)
+            log("screensaver back to ${want.ifEmpty { "default" }}: ${home.setScreensaver(want).ifEmpty { "ok" }}")
+            val actual = home.screensaver()
+            val wantEmpty = want.isEmpty() || want == "null"
+            val actualEmpty = actual.isEmpty() || actual == "null"
+            val matched = if (wantEmpty) actualEmpty else actual == want
+            if (!matched) {
+                log("screensaver did not stick (wanted ${want.ifEmpty { "default" }}, got ${actual.ifEmpty { "default" }})")
+                failedUndo += "setting secure ${HomeOps.SCREENSAVER} ${want.ifEmpty { "null" }}"
+            }
+        }
+        if (failedPkgs.isEmpty() && failedUndo.isEmpty()) {
+            runs.forEach { run ->
+                storage.markVerified(run, false) // nothing on the TV is learned from any more
+                storage.clearRun(run) // the TV is back to how it came: nothing in it is left to undo
+            }
+        }
         runner.saveWait(tv)
         return runner.rebootAndCheck(tv, info, storage.shotDir())
+            .copy(failedPackages = failedPkgs, failedUndo = failedUndo)
     }
 }

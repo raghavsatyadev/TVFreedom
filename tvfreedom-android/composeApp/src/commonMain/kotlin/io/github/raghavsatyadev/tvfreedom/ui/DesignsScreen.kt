@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +90,7 @@ fun DesignsContent(
             else -> templates.filter { it.badge.equals(category, ignoreCase = true) }
         }
     }
-    val appHint = if (d.apps.isNotEmpty()) "Previewed with your ${d.apps.size} TV apps" else "Dynamic, lightweight TV launchers"
+    val appHint = if (d.apps.isNotEmpty()) "Previewed with your ${io.github.raghavsatyadev.tvfreedom.core.Text.count(d.apps.size, "TV app")}" else "Dynamic, lightweight TV launchers"
 
     // One thumbnail per design name holds the container the full preview grows out of: the AI
     // design first, then saved presets, then templates.
@@ -283,7 +284,7 @@ fun DesignsContent(
 
 @Composable
 private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, onOpenSettings: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     val c = MaterialTheme.colorScheme
     if (!aiReady) {
         Surface(

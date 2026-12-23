@@ -41,7 +41,11 @@ class BootReceiver : BroadcastReceiver() {
                 Settings.Secure.putString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, without)
                 Handler(Looper.getMainLooper()).postDelayed({
                     try {
-                        Settings.Secure.putString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, parts.joinToString(":"))
+                        val latest = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+                        val latestParts = latest.split(':').filter { it.isNotBlank() }.toMutableList()
+                        val toRestore = parts.firstOrNull { it == comp || it == shortComp } ?: shortComp
+                        if (comp !in latestParts && shortComp !in latestParts) latestParts.add(toRestore)
+                        Settings.Secure.putString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, latestParts.joinToString(":"))
                         Settings.Secure.putInt(ctx.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                     } catch (_: Exception) {
                     }

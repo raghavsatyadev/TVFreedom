@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,11 +106,11 @@ fun A2uiFullPreviewContent(
     onCustomize: (Design) -> Unit = {},
     onSend: () -> Unit = {},
 ) {
-    var horizontal by remember { mutableStateOf(initialHorizontal) }
+    var horizontal by rememberSaveable { mutableStateOf(initialHorizontal) }
     var showHud by remember { mutableStateOf(true) }
-    var zoom by remember { mutableFloatStateOf(1f) }
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    var focusedIdx by remember { mutableIntStateOf(0) }
+    var focusedIdx by rememberSaveable { mutableIntStateOf(0) }
 
     val previewApps = apps.ifEmpty { FULL_PREVIEW_SAMPLE_APPS }
     val designs = allDesigns.ifEmpty { listOf(design) }
@@ -175,7 +176,7 @@ fun A2uiFullPreviewContent(
                     Column {
                         Text(design.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${curIdx + 1} of ${designs.size} \u00B7 ${previewApps.size} TV apps",
+                            "${curIdx + 1} of ${designs.size} \u00B7 ${io.github.raghavsatyadev.tvfreedom.core.Text.count(previewApps.size, "TV app")}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

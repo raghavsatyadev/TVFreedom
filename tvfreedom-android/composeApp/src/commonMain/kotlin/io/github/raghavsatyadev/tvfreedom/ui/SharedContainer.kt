@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.scene.Scene
+import io.github.raghavsatyadev.appkit.nav3.rememberSeekableSharedContentState
 
 /** The [SharedTransitionScope] around the nav host, or null outside it (previews). */
 // The design card and the preview screen sit several layers below the nav host; a parameter would

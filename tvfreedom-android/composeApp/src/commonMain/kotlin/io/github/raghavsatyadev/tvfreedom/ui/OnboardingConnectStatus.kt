@@ -260,7 +260,7 @@ internal fun DiscoveredTvsSection(
                                 c.why.startsWith("mDNS") -> "Wireless debugging"
                                 else -> "Network debugging (port 5555)"
                             }
-                            Text("${c.address} · $mode")
+                            Text(if (c.hostname.isBlank()) mode else "${c.address} · $mode")
                         },
                     ) { Text(c.hostname.ifBlank { c.address }) }
                 }

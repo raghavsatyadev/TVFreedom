@@ -114,8 +114,8 @@ fun AppsContent(
 
     val age = formatAge(a.lastSeenMs)
     val sub = when {
-        a.apps.isNotEmpty() && age.isNotEmpty() -> "${a.apps.size} apps · last seen $age"
-        a.apps.isNotEmpty() -> "${a.apps.size} apps on TV"
+        a.apps.isNotEmpty() && age.isNotEmpty() -> "${io.github.raghavsatyadev.tvfreedom.core.Text.count(a.apps.size, "app")} · last seen $age"
+        a.apps.isNotEmpty() -> "${io.github.raghavsatyadev.tvfreedom.core.Text.count(a.apps.size, "app")} on TV"
         else -> state.savedTv?.displayName
     }
 
@@ -335,7 +335,7 @@ private fun TvAppRow(
                                 Text(if (app.isDisabled) "Turn on" else "Turn off")
                             }
                         }
-                        if (app.isUser) {
+                        if (app.isUser && !app.isProtected) {
                             TextButton(
                                 onClick = onUninstall,
                                 enabled = !busy,

@@ -87,7 +87,12 @@ fun TvFreedomViewModel.toggleKnownClient(ip: String) {
 
 fun TvFreedomViewModel.revokeOtherAdbKeys() = job("Revoking other computers") {
     val t = ensureConnected() ?: return@job tell("Lost connection to the TV.")
-    val (_, msg) = withContext(Dispatchers.IO) { AccessOps(t).revokeOthers(link.keyBase64()) }
+    val info = state.info
+    val (_, msg) = withContext(Dispatchers.IO) {
+        AccessOps(t).revokeOthers(link.keyBase64()) { oldKeys ->
+            if (info != null) storage.writeAdbKeysBackup(info, oldKeys)
+        }
+    }
     update { copy(notice = msg) }
     refreshAccess()
 }

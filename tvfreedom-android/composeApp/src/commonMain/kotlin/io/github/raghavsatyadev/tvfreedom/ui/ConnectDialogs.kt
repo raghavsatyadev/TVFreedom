@@ -140,8 +140,8 @@ private fun PairCard(
     onPair: (String, String) -> Unit,
     onCancel: () -> Unit,
 ) {
-    var address by remember(pairAddress) { mutableStateOf(pairAddress) }
-    var code by remember { mutableStateOf("") }
+    var address by rememberSaveable(pairAddress) { mutableStateOf(pairAddress) }
+    var code by rememberSaveable { mutableStateOf("") }
     Card(
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -166,7 +166,7 @@ private fun PairCard(
 
 @Composable
 fun RenameTvDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember(current) { mutableStateOf(current) }
+    var name by rememberSaveable(current) { mutableStateOf(current) }
     AlertDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
