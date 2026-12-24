@@ -98,7 +98,8 @@ android {
     sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("generated/tvfreedomAssets").get().asFile.path)
     packaging {
         resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES",
-            "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST")
+            "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST",
+            "META-INF/native-image/**", "META-INF/third_party_licenses/**")
     }
 }
 
