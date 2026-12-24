@@ -20,6 +20,7 @@
   --error-bg: #FFDDE3; --error-ink: #4B091B;
   --body-grad: 0;
 }
+html { -webkit-tap-highlight-color: transparent; }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5;
