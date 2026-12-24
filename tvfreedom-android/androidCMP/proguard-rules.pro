@@ -15,3 +15,10 @@
 # ML Kit (QR pairing) finds its registrars by name and builds them through the no-argument
 # constructor; full-mode R8 drops it ("NoSuchMethodException ... Registrar.<init>").
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+-renamesourcefileattribute SourceFile
+
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
