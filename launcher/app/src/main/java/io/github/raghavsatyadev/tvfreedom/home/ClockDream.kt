@@ -115,9 +115,16 @@ class ClockDream : DreamService() {
                     textSize = if (mode == "dots24") 14f else 15f
                     letterSpacing = if (mode == "splitflap") 0.22f else 0.08f
                     setPadding(0, (10 * density).toInt(), 0, (6 * density).toInt())
+                    isSingleLine = true
                     typeface = android.graphics.Typeface.MONOSPACE
                 }
-                box.addView(bar)
+                val lp = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = (6 * density).toInt()
+                }
+                box.addView(bar, lp)
             }
         }
         Branding.applyDream(this, findViewById(R.id.dreamLogo))
