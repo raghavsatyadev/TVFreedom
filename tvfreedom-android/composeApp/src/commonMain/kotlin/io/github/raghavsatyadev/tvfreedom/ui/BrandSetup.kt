@@ -3,15 +3,13 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -99,13 +97,12 @@ fun BrandSetupGuideContent(
     val safeIndex = picked.coerceIn(0, BRAND_GUIDES.lastIndex)
     val guide = BRAND_GUIDES[safeIndex]
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             BRAND_GUIDES.forEachIndexed { i, b ->
-                // The chip names itself: one cut off at the screen edge has no visible label for
-                // TalkBack to read, and would otherwise be announced as just "Button".
                 val description = "${b.name} setup steps"
                 FilterChip(
                     selected = i == safeIndex,
