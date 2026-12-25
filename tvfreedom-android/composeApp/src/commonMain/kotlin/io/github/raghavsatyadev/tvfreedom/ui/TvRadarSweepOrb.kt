@@ -125,7 +125,7 @@ internal fun TvRadarSweepOrb(
     )
 
     val statusText = when {
-        scanning -> "Scanning Wi-Fi..."
+        scanning -> "Scanning Wi-Fi…"
         candidateCount == 1 -> "1 TV on Wi-Fi"
         candidateCount > 1 -> "$candidateCount TVs on Wi-Fi"
         else -> "Tap orb to scan"

@@ -175,7 +175,8 @@ fun OutcomeView(ok: Boolean, headline: String, body: String) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(if (ok) Icons.Done else Icons.Error, null, Modifier.size(64.dp), tint = if (ok) c.primary else c.error)
         Text(headline, style = MaterialTheme.typography.headlineSmall)
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+        Text(body, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

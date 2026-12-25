@@ -7,8 +7,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -361,12 +364,14 @@ private fun AppMonitorItem(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = onOpen, shapes = ButtonDefaults.shapes()) {
-                                    Icon(Icons.Play, null, Modifier.padding(end = 4.dp))
+                                    Icon(Icons.Play, null, Modifier.size(ButtonDefaults.IconSize))
+                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                     Text("Open")
                                 }
                                 if (!protected) {
                                     TextButton(onClick = onStop, shapes = ButtonDefaults.shapes()) {
-                                        Icon(Icons.Stop, null, Modifier.padding(end = 4.dp))
+                                        Icon(Icons.Stop, null, Modifier.size(ButtonDefaults.IconSize))
+                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                         Text("Force stop")
                                     }
                                 }
@@ -379,9 +384,20 @@ private fun AppMonitorItem(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Monitor dark", showBackground = true)
 @Composable
 fun MonitorPreview() {
+    MonitorPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Monitor light", showBackground = true)
+@Composable
+private fun MonitorLightPreview() {
+    MonitorPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun MonitorPreviewSample(darkTheme: Boolean) {
     val pts = listOf(120f, 340f, 280f, 510f, 430f, 690f, 420f).map { NetPoint(it, it * 0.12f) }
     val facts = TvFacts(
         resolution = "1920x1080",
@@ -406,7 +422,7 @@ fun MonitorPreview() {
             connections = listOf(NetConn("TCP", "52.84.12.40:443", "ESTABLISHED", 10042)),
         )
     )
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = darkTheme) {
         MonitorContent(
             state = UiState(
                 info = PREVIEW_INFO,

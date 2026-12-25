@@ -4,25 +4,26 @@ package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,22 +31,43 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.motion.FlyToTargetHost
+import io.github.raghavsatyadev.appkit.motion.flySource
+import io.github.raghavsatyadev.appkit.motion.flyTarget
+import io.github.raghavsatyadev.appkit.motion.rememberFlyToTargetState
+import io.github.raghavsatyadev.tvfreedom.core.Text as CoreText
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
-import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvApp
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.DialogProperties
+
+private const val OFF_COUNTER_KEY = "apps:off_counter"
+private const val ACTIVE_LIST_KEY = "apps:active_list"
+private const val APP_FLIGHT_MS = 500
+private fun appSourceKey(pkg: String): String = "apps:row:$pkg"
+
+private val FilterDisplayOrder = listOf(
+    AppFilter.ALL,
+    AppFilter.DISABLED,
+    AppFilter.RUNNING,
+    AppFilter.USER,
+    AppFilter.SYSTEM,
+)
 
 /** Stateful shell for App manager + APK / split / bundle sideloader + TV app store launcher. */
 @Composable
@@ -97,6 +119,56 @@ fun AppsContent(
     var confirmToggle by remember { mutableStateOf<TvApp?>(null) }
     var confirmUninstall by remember { mutableStateOf<TvApp?>(null) }
 
+    val flyState = rememberFlyToTargetState()
+    val pendingOrigins = remember { mutableStateMapOf<String, Offset>() }
+    val realOffCount = remember(a.apps, hideCritical) {
+        a.apps.count { it.isDisabled && (!hideCritical || !it.isProtected) }
+    }
+    var displayedOffCount by remember { mutableIntStateOf(realOffCount) }
+    var pendingLandings by remember { mutableIntStateOf(0) }
+    var lastHandledEventId by rememberSaveable { mutableLongStateOf(a.lastToggleEvent?.id ?: 0L) }
+    val latestOffCount by rememberUpdatedState(realOffCount)
+
+    LaunchedEffect(realOffCount, pendingLandings) {
+        if (pendingLandings == 0) displayedOffCount = realOffCount
+    }
+
+    // Trigger flights strictly after real TV ADB confirmation emits lastToggleEvent.
+    LaunchedEffect(a.lastToggleEvent?.id) {
+        val event = a.lastToggleEvent ?: return@LaunchedEffect
+        if (event.id <= lastHandledEventId) return@LaunchedEffect
+        lastHandledEventId = event.id
+        val capturedOrigin = pendingOrigins.remove(event.pkg)
+        val iconPng = a.apps.firstOrNull { it.pkg == event.pkg }?.iconPng
+        val rowKey = appSourceKey(event.pkg)
+        val sourceCenter = when {
+            event.disabled -> flyState.sourceBounds(rowKey)?.center ?: capturedOrigin
+            a.filter == AppFilter.DISABLED -> capturedOrigin ?: flyState.sourceBounds(OFF_COUNTER_KEY)?.center
+            else -> flyState.sourceBounds(OFF_COUNTER_KEY)?.center ?: capturedOrigin
+        }
+        val targetKey = when {
+            event.disabled -> OFF_COUNTER_KEY
+            a.filter != AppFilter.DISABLED && flyState.targetBounds(rowKey) != null -> rowKey
+            else -> ACTIVE_LIST_KEY
+        }
+        if (sourceCenter != null) {
+            pendingLandings += 1
+            flyState.launchFrom(
+                sourceInRoot = sourceCenter,
+                targetKey = targetKey,
+                maxDurationMillis = APP_FLIGHT_MS,
+                onLand = {
+                    pendingLandings = (pendingLandings - 1).coerceAtLeast(0)
+                    if (pendingLandings == 0) displayedOffCount = latestOffCount
+                },
+            ) {
+                AppFlightBadge(label = event.label, iconPng = iconPng, disabled = event.disabled)
+            }
+        } else if (pendingLandings == 0) {
+            displayedOffCount = latestOffCount
+        }
+    }
+
     val filtered = remember(a.apps, a.filter, query, hideCritical) {
         val q = query.trim().lowercase()
         a.apps.filter { app ->
@@ -114,137 +186,142 @@ fun AppsContent(
 
     val age = formatAge(a.lastSeenMs)
     val sub = when {
-        a.apps.isNotEmpty() && age.isNotEmpty() -> "${io.github.raghavsatyadev.tvfreedom.core.Text.count(a.apps.size, "app")} · last seen $age"
-        a.apps.isNotEmpty() -> "${io.github.raghavsatyadev.tvfreedom.core.Text.count(a.apps.size, "app")} on TV"
+        a.apps.isNotEmpty() && age.isNotEmpty() -> "${CoreText.count(a.apps.size, "app")} · last seen $age"
+        a.apps.isNotEmpty() -> "${CoreText.count(a.apps.size, "app")} on TV"
         else -> state.savedTv?.displayName
     }
 
-    Page(
-        title = "Apps",
-        state = state,
-        subtitle = sub,
-        onBack = onBack,
-        actions = {
-            IconButton(onClick = onOpenStore, enabled = !state.busy) { Icon(Icons.Store, "Open TV Store") }
-            IconButton(onClick = onRefresh, enabled = !state.busy && !a.loading) { Icon(Icons.Refresh, "Refresh apps") }
-        },
-        fab = Fab("Install APK", Icons.Add, onPickApk),
-    ) {
-        item(key = "quick") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondAction("Install APK / Bundle", Icons.Upload, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onPickApk)
-                SecondAction("TV Store", Icons.Store, enabled = !state.busy, onClick = onOpenStore)
+    FlyToTargetHost(state = flyState) {
+        Page(
+            title = "Apps",
+            state = state,
+            subtitle = sub,
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = onOpenStore, enabled = !state.busy) { Icon(Icons.Store, "Open TV Store") }
+                IconButton(onClick = onRefresh, enabled = !state.busy && !a.loading) { Icon(Icons.Refresh, "Refresh apps") }
+            },
+            fab = Fab("Install APK", Icons.Add, onPickApk),
+        ) {
+            item(key = "quick") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondAction("Install APK / Bundle", Icons.Upload, enabled = !state.busy, modifier = Modifier.weight(1f), onClick = onPickApk)
+                    SecondAction("TV Store", Icons.Store, enabled = !state.busy, onClick = onOpenStore)
+                }
             }
-        }
-        item(key = "search") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("Search apps") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item(key = "filters") {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AppFilter.entries.forEach { f ->
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Search apps") },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item(key = "filters") {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterDisplayOrder.forEach { f ->
+                        when (f) {
+                            AppFilter.DISABLED -> OffFilterChip(
+                                selected = a.filter == f,
+                                count = displayedOffCount,
+                                onClick = { onFilter(f) },
+                                modifier = Modifier
+                                    .flyTarget(OFF_COUNTER_KEY, pulseScale = 0.08f)
+                                    .flySource(OFF_COUNTER_KEY),
+                            )
+                            AppFilter.ALL -> FilterChip(
+                                selected = a.filter == f,
+                                onClick = { onFilter(f) },
+                                label = { Text(f.label) },
+                                modifier = Modifier.flyTarget(ACTIVE_LIST_KEY, pulseScale = 0.06f),
+                            )
+                            else -> FilterChip(
+                                selected = a.filter == f,
+                                onClick = { onFilter(f) },
+                                label = { Text(f.label) },
+                            )
+                        }
+                    }
                     FilterChip(
-                        selected = a.filter == f,
-                        onClick = { onFilter(f) },
-                        label = { Text(f.label) },
+                        selected = hideCritical,
+                        onClick = { onToggleHideCritical(!hideCritical) },
+                        label = { Text("Hide critical") },
+                        leadingIcon = { Icon(Icons.Shield, null, Modifier.size(16.dp)) },
                     )
                 }
-                FilterChip(
-                    selected = hideCritical,
-                    onClick = { onToggleHideCritical(!hideCritical) },
-                    label = { Text("Hide critical") },
-                    leadingIcon = { Icon(Icons.Shield, null, Modifier.size(16.dp)) },
-                )
             }
-        }
-        if (a.loading && a.apps.isEmpty()) {
-            item(key = "loading") {
-                Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LoadingIndicator()
-                    Text("Reading app names and icons from TV…", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (a.loading && a.apps.isEmpty()) {
+                item(key = "loading") {
+                    Column(
+                        Modifier.fillMaxWidth().padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LoadingIndicator()
+                        Text(
+                            "Reading app names and icons from TV…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else if (filtered.isEmpty()) {
+                item(key = "empty") {
+                    AppsEmptyState(
+                        filter = a.filter,
+                        query = query,
+                        onReset = {
+                            query = ""
+                            onFilter(AppFilter.ALL)
+                        },
+                    )
                 }
             }
-        }
-        filtered.forEachIndexed { i, app ->
-            item(key = "app:${app.pkg}") {
-                TvAppRow(
-                    app = app,
-                    index = i,
-                    total = filtered.size,
-                    expanded = expandedPkg == app.pkg,
-                    busy = state.busy,
-                    onToggleExpand = { expandedPkg = if (expandedPkg == app.pkg) null else app.pkg },
-                    onOpen = { onOpenApp(app) },
-                    onStop = { onStopApp(app) },
-                    onToggleEnable = { confirmToggle = app },
-                    onUninstall = { confirmUninstall = app },
-                )
+            filtered.forEachIndexed { i, app ->
+                item(key = "app:${app.pkg}") {
+                    val key = appSourceKey(app.pkg)
+                    TvAppRow(
+                        app = app,
+                        index = i,
+                        total = filtered.size,
+                        expanded = expandedPkg == app.pkg,
+                        busy = state.busy,
+                        modifier = Modifier
+                            .flySource(key)
+                            .flyTarget(key, pulseScale = 0.03f),
+                        onToggleExpand = { expandedPkg = if (expandedPkg == app.pkg) null else app.pkg },
+                        onOpen = { onOpenApp(app) },
+                        onStop = { onStopApp(app) },
+                        onToggleEnable = { confirmToggle = app },
+                        onUninstall = { confirmUninstall = app },
+                    )
+                }
             }
         }
     }
 
     confirmToggle?.let { app ->
-        AlertDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { confirmToggle = null },
-            icon = { Icon(if (app.isDisabled) Icons.Done else Icons.Block, null) },
-            title = { Text(if (app.isDisabled) "Turn on ${app.label}?" else "Turn off ${app.label}?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (app.isDisabled) "${app.pkg} will be turned back on."
-                        else "${app.pkg} will be disabled (never uninstalled). You can undo this in Restore anytime."
-                    )
-                    if (!app.isDisabled && app.breakageWarning != null) {
-                        Text(app.breakageWarning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+        AppToggleConfirmDialog(
+            app = app,
+            onConfirm = {
+                flyState.sourceBounds(appSourceKey(app.pkg))?.center?.let { pendingOrigins[app.pkg] = it }
+                confirmToggle = null
+                onToggleEnable(app)
             },
-            confirmButton = {
-                Button(
-                    onClick = { confirmToggle = null; onToggleEnable(app) },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text(if (app.isDisabled) "Turn on" else "Turn off") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmToggle = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-            },
+            onDismiss = { confirmToggle = null },
         )
     }
 
     confirmUninstall?.let { app ->
-        AlertDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { confirmUninstall = null },
-            icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Uninstall ${app.label}?") },
-            text = { Text("Removes ${app.pkg} and its data from this TV. You can reinstall it later from the store or an APK.") },
-            confirmButton = {
-                Button(
-                    onClick = { confirmUninstall = null; onUninstall(app) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text("Uninstall") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUninstall = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-            },
+        AppUninstallConfirmDialog(
+            app = app,
+            onConfirm = { confirmUninstall = null; onUninstall(app) },
+            onDismiss = { confirmUninstall = null },
         )
     }
 
@@ -267,6 +344,7 @@ private fun TvAppRow(
     total: Int,
     expanded: Boolean,
     busy: Boolean,
+    modifier: Modifier = Modifier,
     onToggleExpand: () -> Unit,
     onOpen: () -> Unit,
     onStop: () -> Unit,
@@ -280,16 +358,29 @@ private fun TvAppRow(
         "Your app".takeIf { app.isUser },
         "Protected".takeIf { app.isProtected },
     ).joinToString(" · ")
+    val statusColor = when {
+        app.isRunning -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     SegmentedListItem(
         onClick = onToggleExpand,
         shapes = seg(index, total),
         colors = segColors(),
+        modifier = modifier,
         leadingContent = {
             if (bmp != null) {
                 Image(bmp, null, Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)))
             } else {
-                Icon(Icons.Apps, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Apps, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         },
         supportingContent = {
@@ -306,9 +397,14 @@ private fun TvAppRow(
                         else -> "Safe"
                     }
                     PackageSafetyBadge(kind = badgeKind, label = badgeLabel)
-                    Text(app.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        app.pkg,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
                 if (app.breakageWarning != null && expanded) {
                     Text(app.breakageWarning, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
                 }
@@ -320,18 +416,22 @@ private fun TvAppRow(
                     ) {
                         if (!app.isDisabled) {
                             TextButton(onClick = onOpen, enabled = !busy, shapes = ButtonDefaults.shapes()) {
-                                Icon(Icons.Play, null, Modifier.padding(end = 4.dp))
+                                Icon(Icons.Play, null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                 Text("Open")
                             }
                             if (!app.isProtected && app.isRunning) {
                                 TextButton(onClick = onStop, enabled = !busy, shapes = ButtonDefaults.shapes()) {
-                                    Icon(Icons.Stop, null, Modifier.padding(end = 4.dp))
+                                    Icon(Icons.Stop, null, Modifier.size(ButtonDefaults.IconSize))
+                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                     Text("Force stop")
                                 }
                             }
                         }
                         if (!app.isProtected) {
                             TextButton(onClick = onToggleEnable, enabled = !busy, shapes = ButtonDefaults.shapes()) {
+                                Icon(if (app.isDisabled) Icons.Done else Icons.Block, null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                 Text(if (app.isDisabled) "Turn on" else "Turn off")
                             }
                         }
@@ -342,7 +442,8 @@ private fun TvAppRow(
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                 shapes = ButtonDefaults.shapes(),
                             ) {
-                                Icon(Icons.Delete, null, Modifier.padding(end = 4.dp))
+                                Icon(Icons.Delete, null, Modifier.size(ButtonDefaults.IconSize))
+                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                 Text("Uninstall")
                             }
                         }
@@ -353,65 +454,25 @@ private fun TvAppRow(
     ) { Text(app.label) }
 }
 
-@Composable
-private fun InstallInspectDialog(
-    pending: PendingInstall,
-    progress: Float?,
-    busy: Boolean,
-    onInstall: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val m = pending.meta
-    val old = pending.installed
-    val summary = when {
-        old == null -> "New app (${m.versionName.ifEmpty { "v${m.versionCode}" }})."
-        pending.isDowngrade -> "Older version than on the TV (${old.versionName.ifEmpty { old.versionCode }} → ${m.versionName.ifEmpty { m.versionCode }})."
-        else -> "Updates the TV's copy from ${old.versionName.ifEmpty { old.versionCode }} to ${m.versionName.ifEmpty { m.versionCode }}. Its settings stay."
-    }
-    AlertDialog(
-        modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        onDismissRequest = { if (!busy) onDismiss() },
-        icon = { Icon(Icons.Upload, null) },
-        title = { Text("Install ${m.label}?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(summary, color = if (pending.isDowngrade) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                Text(m.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val splitInfo = if (m.splits.size > 1) "${m.splits.size} split APKs · " else ""
-                Text("$splitInfo${MonitorParse.formatBytes(m.totalBytes)} (${m.sourceName})",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (progress != null) {
-                    LinearWavyProgressIndicator(
-                        progress = { progress },
-                        amplitude = { 1f },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onInstall, enabled = !busy, shapes = ButtonDefaults.shapes()) {
-                Text(if (pending.isUpdate) "Update" else "Install")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
-        },
-    )
-}
+private val AppsScreenPreviewList = listOf(
+    TvApp("org.smarttube.stable", "SmartTube", isUser = true, isDisabled = false, isRunning = true, guardReason = "", breakageWarning = null),
+    TvApp("com.netflix.ninja", "Netflix", isUser = false, isDisabled = false, isRunning = false, guardReason = "", breakageWarning = null),
+    TvApp("com.mitv.tvhome.mitvplus", "Mi TV+", isUser = false, isDisabled = true, isRunning = false, guardReason = "", breakageWarning = null),
+    TvApp("com.google.android.katniss", "Google Assistant", isUser = false, isDisabled = false, isRunning = true, guardReason = "voice", breakageWarning = "Stops voice search from the remote."),
+)
 
-@Preview(showBackground = true)
+@Preview(name = "Apps dark", showBackground = true)
 @Composable
 fun AppsPreview() {
-    val list = listOf(
-        TvApp("org.smarttube.stable", "SmartTube", isUser = true, isDisabled = false, isRunning = true, guardReason = "", breakageWarning = null),
-        TvApp("com.netflix.ninja", "Netflix", isUser = false, isDisabled = false, isRunning = false, guardReason = "", breakageWarning = null),
-        TvApp("com.google.android.katniss", "Google Assistant", isUser = false, isDisabled = false, isRunning = true, guardReason = "voice", breakageWarning = "Stops voice search from the remote."),
-    )
-    TvFreedomTheme {
-        AppsContent(state = UiState(info = PREVIEW_INFO, apps = AppsUi(apps = list)))
+    TvFreedomTheme(darkTheme = true) {
+        AppsContent(state = UiState(info = PREVIEW_INFO, apps = AppsUi(apps = AppsScreenPreviewList)))
+    }
+}
+
+@Preview(name = "Apps light", showBackground = true)
+@Composable
+private fun AppsLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        AppsContent(state = UiState(info = PREVIEW_INFO, apps = AppsUi(apps = AppsScreenPreviewList)))
     }
 }

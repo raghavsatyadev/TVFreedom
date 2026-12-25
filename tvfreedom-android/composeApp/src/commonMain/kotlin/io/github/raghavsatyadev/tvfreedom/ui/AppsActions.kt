@@ -27,6 +27,14 @@ data class PendingInstall(
     val isDowngrade: Boolean get() = installed != null && meta.versionCode < installed.versionCode
 }
 
+/** Confirmed TV app enable/disable transition used to trigger a truthful post-ack flight. */
+data class AppToggleEvent(
+    val id: Long,
+    val pkg: String,
+    val label: String,
+    val disabled: Boolean,
+)
+
 data class AppsUi(
     val apps: List<TvApp> = emptyList(),
     val filter: AppFilter = AppFilter.ALL,
@@ -34,7 +42,10 @@ data class AppsUi(
     val lastSeenMs: Long = 0L,
     val pendingInstall: PendingInstall? = null,
     val installProgress: Float? = null,
+    val lastToggleEvent: AppToggleEvent? = null,
 )
+
+private var nextAppToggleEventId = 0L
 
 internal fun TvFreedomViewModel.setApps(f: AppsUi.() -> AppsUi) = update { copy(apps = apps.f()) }
 
@@ -114,7 +125,13 @@ fun TvFreedomViewModel.toggleTvAppEnabled(app: TvApp) = job(if (app.isDisabled) 
     if (app.isDisabled) {
         val out = withContext(Dispatchers.IO) { ops.enable(app.pkg) }
         if (!Parse.isEnableOk(out)) return@job tell("Could not turn on ${app.label}: ${out.ifEmpty { "refused by TV" }}")
-        setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = false) else it }) }
+        val event = AppToggleEvent(++nextAppToggleEventId, app.pkg, app.label, disabled = false)
+        setApps {
+            copy(
+                apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = false) else it },
+                lastToggleEvent = event,
+            )
+        }
     } else {
         // Record in TVFreedom run history before changing the TV so Restore can undo it.
         val out = withContext(Dispatchers.IO) {
@@ -124,7 +141,13 @@ fun TvFreedomViewModel.toggleTvAppEnabled(app: TvApp) = job(if (app.isDisabled) 
             res
         }
         if (!Parse.isApplyOk(DISABLE, out)) return@job tell("Could not turn off ${app.label}: ${out.ifEmpty { "refused by TV" }}")
-        setApps { copy(apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = true, isRunning = false) else it }) }
+        val event = AppToggleEvent(++nextAppToggleEventId, app.pkg, app.label, disabled = true)
+        setApps {
+            copy(
+                apps = apps.map { if (it.pkg == app.pkg) it.copy(isDisabled = true, isRunning = false) else it },
+                lastToggleEvent = event,
+            )
+        }
     }
 }
 
