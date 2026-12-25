@@ -206,7 +206,7 @@ fun CustomListCard(vm: TvFreedomViewModel) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             if (s.customListModels != null) "Using custom list (${s.customListModels} models). Built-in safety guard always stays on."
-            else "Using built-in lists (131+ TV models). Paste an HTTPS URL to a `.lst` or cleanyourtv/tellyscope-devices JSON list to replace them.",
+            else "Using built-in lists. Paste an HTTPS URL to a .lst or cleanyourtv/tellyscope-devices JSON list to replace them.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),

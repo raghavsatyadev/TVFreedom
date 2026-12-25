@@ -2,7 +2,7 @@ package io.github.raghavsatyadev.tvfreedom.core
 
 /**
  * The Clean Your TV community lists (lists/community.lst, made by scripts/community_lists.py): what to switch off
- * on 131 TV models from 44 brands, so a TV without its own list in lists/ is cleaned without any AI.
+ * across community TV models and brands, so a TV without its own list in lists/ is cleaned without any AI.
  *
  * A TV gets its model's list, else what its brand's lists agree on, else the adverts and tracking that many brands
  * agree on. Rows marked "ask first" and choice categories (voice, casting, updates...) are never switched off here.

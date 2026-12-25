@@ -129,7 +129,7 @@ fun TvFreedomViewModel.selectedRemoveCount(): Int {
     return plan.remove.count { it.phase in state.phases }
 }
 
-/** Community models available for brand-list picking (active custom list or bundled 131+ models). */
+/** Community models available for brand-list picking (active custom list or bundled models). */
 fun TvFreedomViewModel.communityModels(): List<Community.Model> =
     storage.activeCommunity()?.models.orEmpty().sortedWith(compareBy({ it.brand.lowercase() }, { it.id.lowercase() }))
 

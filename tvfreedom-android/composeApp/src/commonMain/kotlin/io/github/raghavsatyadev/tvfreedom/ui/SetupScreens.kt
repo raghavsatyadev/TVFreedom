@@ -35,7 +35,7 @@ import io.github.raghavsatyadev.tvfreedom.store.Settings
 fun LazyListScope.aiSettings(vm: TvFreedomViewModel) {
     item(key = "ai:label") { GroupLabel("AI (optional)") }
     item(key = "ai:about") {
-        Text("Not needed: the lists cover 130+ TV models. An AI can plan apps the lists don't know. You confirm every change.",
+        Text("Not needed: the built-in lists cover hundreds of TV models. An AI can plan apps the lists don't know. You confirm every change.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp))
     }
