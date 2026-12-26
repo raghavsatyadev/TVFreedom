@@ -11,11 +11,17 @@ import androidx.compose.ui.tooling.preview.Preview
 @Preview
 @Composable
 fun WorkingPreview() {
-    TvFreedomTheme { Working(headline = "Removing bloatware", detail = "12 of 40 apps") }
+  TvFreedomTheme { Working(headline = "Removing bloatware", detail = "12 of 40 apps") }
 }
 
 @Preview
 @Composable
 fun NoticePreview() {
-    TvFreedomTheme { Notice("Turn on USB debugging on the TV, then try again.") }
+  TvFreedomTheme { Notice("Turn on USB debugging on the TV, then try again.") }
+}
+
+@Preview
+@Composable
+fun NoticeSuccessPreview() {
+  TvFreedomTheme { Notice("Private DNS set to dns.adguard-dns.com.", isError = false) }
 }

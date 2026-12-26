@@ -4,6 +4,7 @@ package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -132,9 +136,10 @@ fun Page(
     },
   ) { pad ->
     Column(modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
-      if (state.notice.isNotEmpty() && !state.busy) {
+      val notice = state.notice
+      if (notice != null && notice.text.isNotEmpty() && !state.busy) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-          Notice(state.notice)
+          Notice(notice)
         }
       }
       if (state.busy && state.headline.isNotEmpty()) {
@@ -207,21 +212,67 @@ fun Working(headline: String, detail: String) {
   }
 }
 
-/** Something the user has to know or act on: a failure, or a step that needs them. */
+/** Something the user has to know or act on: a failure, or a confirmation of a finished step. */
 @Composable
-fun Notice(text: String) {
+fun Notice(notice: NoticeMessage, modifier: Modifier = Modifier) {
+  Notice(text = notice.text, isError = notice.isError, modifier = modifier)
+}
+
+/** Something the user has to know or act on: a failure, or a confirmation of a finished step. */
+@Composable
+fun Notice(text: String, isError: Boolean = true, modifier: Modifier = Modifier) {
+  var expanded by remember(text) { mutableStateOf(false) }
+  var hasOverflow by remember(text) { mutableStateOf(false) }
+  val colors = MaterialTheme.colorScheme
+  val container = if (isError) colors.errorContainer else colors.secondaryContainer
+  val content = if (isError) colors.onErrorContainer else colors.onSecondaryContainer
+  val icon = if (isError) Icons.Error else Icons.Done
+  val canToggle = hasOverflow || expanded
+
   Card(
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .heightIn(max = 200.dp)
+        .then(
+          if (canToggle) {
+            Modifier.clickable(
+              onClickLabel = if (expanded) "Collapse notice" else "Expand notice"
+            ) {
+              expanded = !expanded
+            }
+          } else {
+            Modifier
+          }
+        ),
+    colors = CardDefaults.cardColors(containerColor = container),
     shape = MaterialTheme.shapes.large,
   ) {
-    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-      Icon(Icons.Error, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+    Row(
+      Modifier.fillMaxWidth()
+        .then(if (expanded) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+        .padding(16.dp),
+      verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically,
+    ) {
+      Icon(icon, null, tint = content)
       Spacer(Modifier.width(12.dp))
       Text(
-        text,
-        color = MaterialTheme.colorScheme.onErrorContainer,
+        text = text,
+        modifier = Modifier.weight(1f),
+        color = content,
         style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 4,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result -> if (!expanded) hasOverflow = result.hasVisualOverflow },
       )
+      if (canToggle) {
+        Spacer(Modifier.width(4.dp))
+        Icon(
+          imageVector = if (expanded) Icons.Up else Icons.Expand,
+          contentDescription = if (expanded) "Collapse" else "Expand",
+          tint = content.copy(alpha = 0.8f),
+        )
+      }
     }
   }
 }
