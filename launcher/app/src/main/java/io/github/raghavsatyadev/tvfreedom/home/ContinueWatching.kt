@@ -26,15 +26,18 @@ import androidx.recyclerview.widget.RecyclerView
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * "Continue watching": the shows and films apps put in Android TV's Watch Next list, newest first, in a row under the
  * top bar. Off until TVFreedom turns it on ([Config.continueWatching]); TVFreedom also grants READ_TV_LISTINGS, without
  * which Android shows the launcher none of it. The row stays hidden while the list is empty.
  */
-class ContinueWatching(private val ctx: Context, private val row: View, private val list: RecyclerView,
-                       private val open: (Intent) -> Unit) {
+class ContinueWatching(private val ctx: Context, private val row: View, val list: RecyclerView,
+                       private var colors: A2uiColors, private val open: (Intent) -> Unit) {
 
     class Show(val title: String, val subtitle: String, val art: String?, val intent: Intent?, val pkg: String,
                val progress: Float)
@@ -43,9 +46,14 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
     private val main = Handler(Looper.getMainLooper())
     private val density = ctx.resources.displayMetrics.density
     private val adapter = Cards()
+    /** Every card still in use, also those RecyclerView keeps off screen: a color change has to reach them all. */
+    private val cards: MutableSet<Card> = Collections.newSetFromMap(WeakHashMap())
 
-    /** Told when the row appears or goes, so the top bar can point Down at it. */
-    var onShown: (Boolean) -> Unit = {}
+    /** Up (false) or Down (true) on a card; true when focus moved to another row. */
+    var onVerticalKey: (card: View, down: Boolean) -> Boolean = { _, _ -> false }
+
+    /** The row went away while a card in it had focus. */
+    var onFocusLost: () -> Unit = {}
 
     init {
         list.layoutManager = LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false)
@@ -74,10 +82,26 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
         adapter.set(shows)
         val on = shows.isNotEmpty()
         if ((row.visibility == View.VISIBLE) != on) {
+            val hadFocus = row.hasFocus()
             row.visibility = if (on) View.VISIBLE else View.GONE
-            onShown(on)
+            if (!on && hadFocus) onFocusLost()
         }
     }
+
+    fun setColors(c: A2uiColors) {
+        colors = c
+        cards.forEach { it.applyColors() }
+    }
+
+    /** Focus the card on screen closest to [from], left to right. False when no card is laid out yet. */
+    fun focusNearest(from: View): Boolean {
+        val x = centerX(from)
+        return (0 until list.childCount)
+            .mapNotNull { (list.getChildViewHolder(list.getChildAt(it)) as? Card)?.poster }
+            .minByOrNull { abs(centerX(it) - x) }?.requestFocus() == true
+    }
+
+    private fun centerX(v: View): Int = IntArray(2).also(v::getLocationInWindow)[0] + (v.width * v.scaleX / 2).toInt()
 
     /** Watch Next rows, newest first, filtering stale (>60d), completed (>95%) and unlaunchable entries,
      *  with 7-day JSON snapshot fallback and MediaSession playback history merge. */
@@ -160,13 +184,14 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
 
         override fun getItemCount() = shows.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Card(parent)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Card(parent).also { cards += it }
 
         override fun onBindViewHolder(h: Card, position: Int) = h.bind(shows[position])
     }
 
     private inner class Card(parent: ViewGroup) : RecyclerView.ViewHolder(LinearLayout(parent.context)) {
-        private val poster = FrameLayout(ctx)
+        val poster = FrameLayout(ctx)
+        private val posterBg = GradientDrawable()
         private val image = ImageView(ctx)
         private val bar = View(ctx)
         private val title = TextView(ctx)
@@ -179,16 +204,14 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
             box.layoutParams = RecyclerView.LayoutParams(dp(CARD_W), ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { marginEnd = dp(GAP) }
             box.clipChildren = false
-            poster.background = GradientDrawable().apply { setColor(0x26FFFFFF) }
+            poster.background = posterBg
             poster.isFocusable = true
             poster.isClickable = true
             image.scaleType = ImageView.ScaleType.CENTER_CROP
             image.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             poster.addView(image, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            bar.setBackgroundColor(0xFFFFFFFF.toInt())
             poster.addView(bar, FrameLayout.LayoutParams(0, dp(4), Gravity.BOTTOM or Gravity.START))
             box.addView(poster, LinearLayout.LayoutParams(dp(CARD_W), dp(CARD_W * 9 / 16)))
-            title.setTextColor(0xD9FFFFFF.toInt())
             title.textSize = 13f
             title.isSingleLine = true
             title.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -197,11 +220,23 @@ class ContinueWatching(private val ctx: Context, private val row: View, private 
                 .apply { topMargin = dp(8) })
             poster.setOnFocusChangeListener { _, on -> focus.set(on) }
             poster.setOnClickListener { show?.let { s -> s.intent?.let(open) } }
-            poster.setOnKeyListener { _, code, e ->
-                // The last card: Right goes nowhere instead of jumping to the top bar.
-                code == KeyEvent.KEYCODE_DPAD_RIGHT && e.action == KeyEvent.ACTION_DOWN &&
-                    bindingAdapterPosition == adapter.itemCount - 1
+            poster.setOnKeyListener { v, code, e ->
+                if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (code) {
+                    // The last card: Right goes nowhere instead of jumping to the top bar.
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> bindingAdapterPosition == adapter.itemCount - 1
+                    KeyEvent.KEYCODE_DPAD_UP -> onVerticalKey(v, false)
+                    KeyEvent.KEYCODE_DPAD_DOWN -> onVerticalKey(v, true)
+                    else -> false
+                }
             }
+            applyColors()
+        }
+
+        fun applyColors() {
+            posterBg.setColor(if (colors.isLight) 0x16000000 else 0x26FFFFFF)
+            bar.setBackgroundColor(colors.accent)
+            title.setTextColor(colors.onBg)
         }
 
         fun bind(s: Show) {

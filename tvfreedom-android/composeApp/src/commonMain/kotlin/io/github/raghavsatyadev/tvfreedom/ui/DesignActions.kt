@@ -187,7 +187,7 @@ fun TvFreedomViewModel.saveCustomPreset(name: String) {
     cur.copy(name = name, look = doc.toLegacyLook(), a2ui = doc, badge = "Custom", custom = true)
   storage.designs.savePreset(saved)
   setDesigns { copy(presets = storage.designs.presets(), draft = saved, picked = saved) }
-  tell("Saved \"$name\" to your custom A2UI launchers.")
+  tellOk("Saved \"$name\" to your custom A2UI launchers.")
 }
 
 fun TvFreedomViewModel.deleteCustomPreset(name: String) {
@@ -330,7 +330,7 @@ fun TvFreedomViewModel.tweakDraftWithAi(request: String) =
         .onSuccess { d ->
           customizerRawJson = null
           setDesigns { copy(ai = d, draft = d, picked = d) }
-          tell("Updated layout with AI. You can keep tweaking or send to TV.")
+          tellOk("Updated layout with AI. You can keep tweaking or send to TV.")
         }
         .onFailure { tell("AI tweak failed after ${DesignFlow.TRIES} tries: ${it.message}") }
     } finally {

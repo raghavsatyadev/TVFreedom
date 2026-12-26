@@ -1,6 +1,7 @@
 // Ported from 0xRampey/material-tv-launcher (Apache-2.0); see launcher/NOTICE.
 package io.github.raghavsatyadev.tvfreedom.home
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -34,6 +35,7 @@ class WavyProgress(c: Context) : View(c) {
     private var amp = 0f          // current amplitude, eases toward maxAmp (playing) or 0 (paused)
     private var phase = 0f
     private var lastFrame = 0L
+    private val still = Runnable { invalidate() }
 
     init {
         for (p in arrayOf(active, track)) {
@@ -71,9 +73,10 @@ class WavyProgress(c: Context) : View(c) {
         val now = SystemClock.uptimeMillis()
         val dt = if (lastFrame == 0L) 0f else minOf(0.05f, (now - lastFrame) / 1000f)
         lastFrame = now
-        val target = if (playing) maxAmp else 0f
-        amp += (target - amp) * minOf(1f, dt * 6f)
-        if (playing) phase = (phase + dt * 2.4f) % (2 * PI).toFloat()
+        val animate = ValueAnimator.areAnimatorsEnabled()
+        val target = if (playing && animate) maxAmp else 0f
+        amp = if (animate) amp + (target - amp) * minOf(1f, dt * 6f) else 0f
+        if (playing && animate) phase = (phase + dt * 2.4f) % (2 * PI).toFloat()
 
         val w = width.toFloat()
         val mid = height / 2f
@@ -91,10 +94,19 @@ class WavyProgress(c: Context) : View(c) {
         canvas.drawPath(wave, active)
         if (end + gap < w - inset) canvas.drawLine(end + gap, mid, w - inset, mid, track)
 
-        if ((playing || abs(amp - target) > 0.05f) && isShown) postInvalidateOnAnimation()
+        if (!isShown) return
+        if (animate) {
+            if (playing || abs(amp - target) > 0.05f) postInvalidateOnAnimation()
+        } else if (playing) {
+            // Animations off: a flat line that still moves with the playback.
+            removeCallbacks(still)
+            postDelayed(still, STILL_REFRESH_MS)
+        }
     }
 
     companion object {
+        private const val STILL_REFRESH_MS = 1000L
+
         fun dp(c: Context, v: Float): Int =
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.resources.displayMetrics).roundToInt()
     }

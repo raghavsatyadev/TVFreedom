@@ -98,10 +98,24 @@ class A2uiRenderer(
             nowPlaying = NowPlaying(root).also { it.setPalette(activePalette) }
         }
 
-        // Link top StatusBar focus target for D-pad Up from AppGrid
-        val topTarget = statusBars.firstOrNull()?.firstPillId ?: View.NO_ID
-        appGrids.forEach { it.topFocusTargetId = topTarget }
+        linkFocusRoutes()
         applyPalette(activePalette, immediate = true)
+    }
+
+    /** D-pad Up and Down between the status bar, Continue Watching and the app grids. */
+    private fun linkFocusRoutes() {
+        val routes = A2uiFocusRoutes(statusBars, watchControllers, appGrids) {
+            drawer.open(appGrids.firstOrNull()?.columns ?: 5)
+        }
+        statusBars.forEach { bar -> bar.onPillDown = { pill -> routes.fromPillDown(bar, pill) } }
+        appGrids.forEach { grid ->
+            grid.onTopUp = { tile -> routes.fromGridUp(grid, tile) }
+            grid.onBottomDown = { tile -> routes.fromGridDown(grid, tile) }
+        }
+        watchControllers.forEach { watch ->
+            watch.onVerticalKey = { card, down -> routes.fromCard(watch, card, down) }
+            watch.onFocusLost = { appGrids.firstOrNull()?.requestInitialFocus() }
+        }
     }
 
     private fun buildNode(
@@ -268,7 +282,7 @@ class A2uiRenderer(
         }
         wrap.addView(title)
         wrap.addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        watchControllers.add(ContinueWatching(act, wrap, list, open))
+        watchControllers.add(ContinueWatching(act, wrap, list, activeColors, open))
         return wrap
     }
 
@@ -383,6 +397,7 @@ class A2uiRenderer(
         clockHeroes.forEach { it.setColors(c) }
         spotlights.forEach { it.setColors(c) }
         appGrids.forEach { it.setColors(c) }
+        watchControllers.forEach { it.setColors(c) }
         nowPlaying?.setPalette(p)
         drawer.setColors(c)
         colorViews.forEach { it(c) }

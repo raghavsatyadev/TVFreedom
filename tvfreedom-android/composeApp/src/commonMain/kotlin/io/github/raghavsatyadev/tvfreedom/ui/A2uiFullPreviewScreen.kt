@@ -80,6 +80,7 @@ fun A2uiFullPreviewScreen(vm: TvFreedomViewModel) {
         columns = d.columns,
         busy = s.busy,
         headline = s.headline,
+        notice = s.notice,
         onBack = { vm.go(Screen.DESIGNS) },
         onPick = vm::pickDesign,
         onCustomize = vm::openCustomizer,
@@ -100,6 +101,7 @@ fun A2uiFullPreviewContent(
     columns: Int = 5,
     busy: Boolean = false,
     headline: String = "",
+    notice: NoticeMessage? = null,
     initialHorizontal: Boolean = false,
     onBack: () -> Unit = {},
     onPick: (Design) -> Unit = {},
@@ -112,6 +114,7 @@ fun A2uiFullPreviewContent(
     var pan by remember { mutableStateOf(Offset.Zero) }
     var focusedIdx by rememberSaveable { mutableIntStateOf(0) }
 
+    val shownNotice = notice?.takeIf { it.text.isNotEmpty() && !busy }
     val previewApps = apps.ifEmpty { FULL_PREVIEW_SAMPLE_APPS }
     val designs = allDesigns.ifEmpty { listOf(design) }
     val curIdx = designs.indexOfFirst { it.name == design.name }.coerceAtLeast(0)
@@ -147,6 +150,7 @@ fun A2uiFullPreviewContent(
             pan = pan,
             showHud = showHud,
             busy = busy,
+            notice = shownNotice,
             onZoomPan = { z, p -> zoom = z; pan = p },
             onToggleHud = { showHud = !showHud },
             onCycleZoom = {
@@ -225,6 +229,7 @@ fun A2uiFullPreviewContent(
             Modifier.fillMaxSize().padding(pad),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            shownNotice?.let { Notice(it, Modifier.padding(horizontal = 16.dp)) }
             // Zoomable cinema stage (pinch 1x-3x, pan, double-tap toggle)
             BoxWithConstraints(
                 Modifier

@@ -20,7 +20,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -284,11 +283,7 @@ internal fun InstallInspectDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (progress != null) {
-                    LinearWavyProgressIndicator(
-                        progress = { progress },
-                        amplitude = { 1f },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
+                    WavyBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
                 }
             }
         },

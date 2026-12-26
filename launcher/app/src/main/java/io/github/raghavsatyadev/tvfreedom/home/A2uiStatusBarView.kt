@@ -16,6 +16,7 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -62,7 +63,13 @@ class A2uiStatusBarView(
         override fun onLost(network: Network) { handler.post { updateWifi() } }
     }
 
-    val firstPillId: Int get() = pillViews.firstOrNull()?.id ?: View.NO_ID
+    /** Down on a pill with no other pill under it; true when focus moved. */
+    var onPillDown: (View) -> Boolean = { false }
+
+    /** The view around the pills, or null when there are none (kids and kiosk mode). */
+    val pillArea: View? get() = pillViews.firstOrNull()?.parent as? View
+
+    fun focusFirstPill(): Boolean = pillViews.firstOrNull()?.requestFocus() == true
 
     init {
         orientation = HORIZONTAL
@@ -285,6 +292,11 @@ class A2uiStatusBarView(
         pillViews.add(tv)
         pillBgs.add(bg)
         tv.setOnFocusChangeListener { _, hasFocus -> stylePill(idx, hasFocus, animate = true) }
+        tv.setOnKeyListener { v, code, e ->
+            val stacked = verticalPills && pillStyle != "island"
+            code == KeyEvent.KEYCODE_DPAD_DOWN && e.action == KeyEvent.ACTION_DOWN &&
+                (!stacked || idx == pillViews.lastIndex) && onPillDown(v)
+        }
         stylePill(idx, false, animate = false)
         return tv
     }

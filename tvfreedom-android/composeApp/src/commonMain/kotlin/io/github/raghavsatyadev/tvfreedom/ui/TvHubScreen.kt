@@ -128,6 +128,7 @@ private val AdvancedTools = listOf(
 
 private val VitalsOrigin = ContainerOrigin(HUB_VITALS_KEY, VITALS_CORNER)
 private val UpdateOrigin = ContainerOrigin(HUB_UPDATE_KEY, UPDATE_CORNER)
+private val DesignsRowOrigin = ContainerOrigin(hubRowKey(Screen.DESIGNS), ROW_CORNER)
 
 /**
  * Focused, de-convoluted Home screen for a connected TV:
@@ -146,7 +147,7 @@ fun TvHubContent(
     onRenameClick: () -> Unit = {},
     onDisconnect: () -> Unit = {},
     onSettings: () -> Unit = {},
-    onOpen: (Screen, ContainerOrigin) -> Unit = { _, _ -> },
+    onOpen: (Screen, ContainerOrigin?) -> Unit = { _, _ -> },
     onDebloat: () -> Unit = {},
     onRestart: () -> Unit = {},
     onDeviceReport: () -> Unit = {},
@@ -224,7 +225,8 @@ fun TvHubContent(
         item(key = "tools:sheet_trigger") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SegmentedListItem(
-                    onClick = { onOpen(Screen.DESIGNS, ContainerOrigin(hubRowKey(Screen.DESIGNS), ROW_CORNER)) },
+                    onClick = { onOpen(Screen.DESIGNS, DesignsRowOrigin) },
+                    modifier = Modifier.containerSource(DesignsRowOrigin),
                     shapes = seg(0, 2),
                     colors = segColors(),
                     enabled = !state.busy,
@@ -250,9 +252,10 @@ fun TvHubContent(
             state = state,
             canRename = canRename,
             onDismiss = { showToolsSheet = false },
-            onOpen = { screen, origin ->
+            onOpen = { screen ->
                 showToolsSheet = false
-                onOpen(screen, origin)
+                // The sheet is its own closing window, so there is no row to grow out of: the screen slides in.
+                onOpen(screen, null)
             },
             onRestart = {
                 showToolsSheet = false
@@ -321,7 +324,7 @@ private fun TvToolsSheet(
     state: UiState,
     canRename: Boolean,
     onDismiss: () -> Unit,
-    onOpen: (Screen, ContainerOrigin) -> Unit,
+    onOpen: (Screen) -> Unit,
     onRestart: () -> Unit,
     onRenameClick: () -> Unit,
     onDeviceReport: () -> Unit,
@@ -394,11 +397,10 @@ private fun HubToolRow(
     index: Int,
     count: Int,
     state: UiState,
-    onOpen: (Screen, ContainerOrigin) -> Unit,
+    onOpen: (Screen) -> Unit,
 ) {
-    val origin = ContainerOrigin(hubRowKey(tool.screen), ROW_CORNER)
     SegmentedListItem(
-        onClick = { onOpen(tool.screen, origin) },
+        onClick = { onOpen(tool.screen) },
         shapes = seg(index, count),
         colors = segColors(),
         enabled = !state.busy,

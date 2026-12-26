@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -58,6 +59,7 @@ internal fun HorizontalFullStage(
     pan: Offset,
     showHud: Boolean,
     busy: Boolean,
+    notice: NoticeMessage?,
     onZoomPan: (Float, Offset) -> Unit,
     onToggleHud: () -> Unit,
     onCycleZoom: () -> Unit,
@@ -161,6 +163,14 @@ internal fun HorizontalFullStage(
                     FilledTonalIconButton(onClick = onSend, enabled = !busy) { Icon(Icons.Tv, "Send to TV") }
                 }
             }
+        }
+        // Above the buttons, and shown even with the controls hidden: a failed send must not go unseen.
+        notice?.let {
+            Notice(
+                it,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 84.dp).widthIn(max = 520.dp),
+            )
         }
     }
 }

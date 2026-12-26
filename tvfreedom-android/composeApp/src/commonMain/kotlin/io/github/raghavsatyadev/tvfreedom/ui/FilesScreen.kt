@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -118,11 +117,7 @@ fun FilesContent(
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(f.transferLabel.ifEmpty { "Transferring…" }, style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        LinearWavyProgressIndicator(
-                            progress = { f.transferProgress },
-                            amplitude = { 1f },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        WavyBar(f.transferProgress, Modifier.fillMaxWidth())
                     }
                 }
             }

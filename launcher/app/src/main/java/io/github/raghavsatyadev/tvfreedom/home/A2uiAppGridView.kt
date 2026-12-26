@@ -63,7 +63,15 @@ class A2uiAppGridView(
   private var tileCfg: A2uiTileConfig
   private var dockSlotWidthPx: Int = 0
 
-  var topFocusTargetId: Int = View.NO_ID
+  /** Up on the top row and Down on the bottom row; true when focus moved to another row. */
+  var onTopUp: (View) -> Boolean = { false }
+  var onBottomDown: (View) -> Boolean = { false }
+
+  val tileArea: View
+    get() = recycler
+
+  /** Down on the bottom row opens the all-apps drawer; the other modes already list every app. */
+  val opensAllApps: Boolean = mode in setOf("dock", "rail", "vrail", "list")
   var lastFocusedKey: String? = null
     private set
 
@@ -302,7 +310,8 @@ class A2uiAppGridView(
     }
   }
 
-  fun requestInitialFocus(preferredKey: String? = lastFocusedKey) {
+  /** Focus a tile on the next frame; false when there are no tiles. */
+  fun requestInitialFocus(preferredKey: String? = lastFocusedKey): Boolean {
     recycler.post {
       if (adapter.itemCount == 0) return@post
       val idx = preferredKey?.let { k -> adapter.indexOfKey(k) }?.takeIf { it >= 0 } ?: 0
@@ -319,6 +328,7 @@ class A2uiAppGridView(
         recycler.post { focusAt(recycler.findViewHolderForAdapterPosition(idx)) }
       }
     }
+    return adapter.itemCount > 0
   }
 
   private fun dp(v: Float): Int = (v * density).roundToInt()
@@ -424,37 +434,43 @@ class A2uiAppGridView(
       target.setOnKeyListener { view, keyCode, event ->
         if (holdOk.onKey(keyCode, event)) return@setOnKeyListener true
         if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+        val effectiveCols =
+          if (tileStyle == "banner") columns.coerceIn(2, 4) else columns.coerceIn(2, 6)
+        val position = holder.bindingAdapterPosition
         when (keyCode) {
           KeyEvent.KEYCODE_MENU -> {
             view.performLongClick()
             true
           }
           KeyEvent.KEYCODE_DPAD_DOWN -> {
-            if (
-              mode == "dock" ||
-                mode == "rail" ||
-                ((mode == "vrail" || mode == "list") &&
-                  holder.bindingAdapterPosition == itemCount - 1)
-            ) {
-              onOpenAllApps()
-              true
-            } else false
+            val isBottom =
+              when (mode) {
+                "dock",
+                "rail" -> true
+                "vrail",
+                "list" -> position == itemCount - 1
+                else -> position / effectiveCols == (itemCount - 1) / effectiveCols
+              }
+            when {
+              !isBottom -> false
+              onBottomDown(view) -> true
+              opensAllApps -> {
+                onOpenAllApps()
+                true
+              }
+              else -> false
+            }
           }
           KeyEvent.KEYCODE_DPAD_UP -> {
-            val effectiveCols =
-              if (tileStyle == "banner") columns.coerceIn(2, 4) else columns.coerceIn(2, 6)
             val isTop =
               when (mode) {
                 "dock",
                 "rail" -> true
                 "vrail",
-                "list" -> holder.bindingAdapterPosition == 0
-                else -> holder.bindingAdapterPosition < effectiveCols
+                "list" -> position == 0
+                else -> position < effectiveCols
               }
-            if (isTop && topFocusTargetId != View.NO_ID) {
-              act.findViewById<View>(topFocusTargetId)?.requestFocus()
-              true
-            } else false
+            isTop && onTopUp(view)
           }
           else -> false
         }
