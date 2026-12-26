@@ -21,6 +21,7 @@ COMPONENTS = frozenset({
 BACKDROPS = frozenset({
     "aurora", "aurora_live", "spotlight", "mesh", "horizon", "cinema",
     "sunset", "ocean", "forest", "graphite", "grid", "bicolor", "halo",
+    "midnight", "terracotta", "ultraviolet", "periwinkle",
     "minimal", "oled", "wallpaper",
 })
 THEME_MODES = frozenset({"auto", "dark", "light"})

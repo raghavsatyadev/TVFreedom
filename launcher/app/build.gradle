@@ -28,8 +28,8 @@ android {
         applicationId 'io.github.raghavsatyadev.tvfreedom.home'
         minSdk 26
         targetSdk 37
-        versionCode 41
-        versionName '2.48'
+        versionCode 42
+        versionName '2.49'
         resValue 'string', 'weather_place', local('tvfreedom.weather.place')
         resValue 'string', 'weather_latitude', local('tvfreedom.weather.latitude')
         resValue 'string', 'weather_longitude', local('tvfreedom.weather.longitude')
