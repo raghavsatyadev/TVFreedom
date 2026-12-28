@@ -26,20 +26,19 @@ import kotlinx.coroutines.delay
 class DesignFlow(private val storage: Storage, private val log: (String) -> Unit) {
 
     /**
-     * Ensures the TVFreedom launcher is installed and updated to A2UI v23+ (or at least LOOKS v21+).
+     * Ensures the TVFreedom launcher is installed and updated to the newest available build
+     * (at least [LOOKS] v21+ if no newer APK is available).
      */
     suspend fun ready(tv: Tv, apk: suspend () -> Pair<ByteArray, Long>): HomeOps {
         val home = HomeOps(tv)
         val have = home.launcherVersion() ?: error(NO_HOME)
-        if (have < A2UI) {
-            val loaded = runCatching { apk() }.getOrNull()
-            if (loaded != null && loaded.second > have) {
-                log("updating the home screen on the TV to v${loaded.second}")
-                val r = home.install(loaded.first)
-                if ("Success" !in r) error("the TV did not update the home screen ($r)")
-            } else if (have < LOOKS) {
-                error("this TVFreedom is too old to change the home screen's look. Update TVFreedom")
-            }
+        val loaded = runCatching { apk() }.getOrNull()
+        if (loaded != null && loaded.second > have) {
+            log("updating the home screen on the TV to v${loaded.second}")
+            val r = home.install(loaded.first)
+            if ("Success" !in r) error("the TV did not update the home screen ($r)")
+        } else if (have < LOOKS) {
+            error("this TVFreedom is too old to change the home screen's look. Update TVFreedom")
         }
         if (SHELL in Parse.names(tv.sh("pm list packages $SHELL"))) {
             log("removing the old designs app: ${tv.sh("pm uninstall $SHELL").trim()}")

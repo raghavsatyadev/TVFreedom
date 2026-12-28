@@ -342,7 +342,7 @@ private fun UiState.pickedA2ui(): A2uiDocument =
   designs.picked?.a2ui ?: designs.takes.lastOrNull()?.a2ui ?: A2uiTemplates.AURORA_GLASS
 
 /**
- * Update the home screen if older than v23 A2UI, apply [step], and capture a live TV screenshot.
+ * Update the home screen if older than the bundled build, apply [step], and capture a live TV screenshot.
  */
 private suspend fun TvFreedomViewModel.put(
   failed: String,
