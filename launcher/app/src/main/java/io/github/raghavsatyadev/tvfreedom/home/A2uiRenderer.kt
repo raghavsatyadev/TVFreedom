@@ -100,6 +100,7 @@ class A2uiRenderer(
 
         linkFocusRoutes()
         applyPalette(activePalette, immediate = true)
+        reloadApps(force = true)
     }
 
     /** D-pad Up and Down between the status bar, Continue Watching and the app grids. */

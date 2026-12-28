@@ -49,8 +49,8 @@ class A2uiStatusBarView(
     private var dateView: TextClock? = null
     private var dateDivider: View? = null
     private var clockTicker: Flex.Clock? = null
-    private var wifiBtn: TextView? = null
-    private val pillViews = ArrayList<TextView>()
+    private var wifiBtn: View? = null
+    private val pillViews = ArrayList<View>()
     private val pillBgs = ArrayList<GradientDrawable>()
     private val pillStyle = node.str("pillStyle", "bare").lowercase()
     private val verticalPills = node.str("orientation", "horizontal").lowercase() == "vertical"
@@ -248,7 +248,7 @@ class A2uiStatusBarView(
         update()
     }
 
-    private fun makePill(kind: String, iconsOnly: Boolean, fs: Float): TextView? {
+    private fun makePill(kind: String, iconsOnly: Boolean, fs: Float): View? {
         val low = kind.lowercase()
         if ((AppOverrides.isKidsMode(act) || AppOverrides.isKioskLocked(act)) && low in setOf("inputs", "wifi", "settings")) return null
         val (idRes, iconRes, labelRes) = when (low) {
@@ -260,45 +260,58 @@ class A2uiStatusBarView(
         }
         val labelStr = act.getString(labelRes)
         val bg = GradientDrawable().apply { cornerRadius = dp(21f).toFloat() }
-        val tv = TextView(act).apply {
-            id = idRes
-            text = if (iconsOnly) "" else labelStr
-            contentDescription = labelStr
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f * fs)
-            includeFontPadding = true
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isClickable = true
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            maxWidth = dp(180f)
-            background = bg
-            setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
-            compoundDrawablePadding = if (iconsOnly) 0 else dp(7f)
-            val hp = if (iconsOnly) dp(10f) else dp(15f)
-            setPadding(hp, dp(4f), hp, dp(4f))
-            Flex.use(this, Flex.MEDIUM)
+        val pill: View = if (iconsOnly) {
+            ImageView(act).apply {
+                id = idRes
+                contentDescription = labelStr
+                setImageResource(iconRes)
+                scaleType = ImageView.ScaleType.CENTER
+                setPadding(0, 0, 0, 0)
+                isFocusable = true
+                isClickable = true
+                background = bg
+            }
+        } else {
+            TextView(act).apply {
+                id = idRes
+                text = labelStr
+                contentDescription = labelStr
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f * fs)
+                includeFontPadding = true
+                gravity = Gravity.CENTER
+                isFocusable = true
+                isClickable = true
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = dp(180f)
+                background = bg
+                setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+                compoundDrawablePadding = dp(7f)
+                val hp = dp(15f)
+                setPadding(hp, dp(4f), hp, dp(4f))
+                Flex.use(this, Flex.MEDIUM)
+            }
         }
         when (kind.lowercase()) {
-            "inputs" -> tv.setOnClickListener { InputsPopup.show(act, it, root, liveTvPkg, open) }
+            "inputs" -> pill.setOnClickListener { InputsPopup.show(act, it, root, liveTvPkg, open) }
             "wifi" -> {
-                wifiBtn = tv
-                tv.setOnClickListener { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                wifiBtn = pill
+                pill.setOnClickListener { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }
             }
-            "settings" -> tv.setOnClickListener { open(Intent(Settings.ACTION_SETTINGS)) }
-            "apps" -> tv.setOnClickListener { onAllApps() }
+            "settings" -> pill.setOnClickListener { open(Intent(Settings.ACTION_SETTINGS)) }
+            "apps" -> pill.setOnClickListener { onAllApps() }
         }
         val idx = pillViews.size
-        pillViews.add(tv)
+        pillViews.add(pill)
         pillBgs.add(bg)
-        tv.setOnFocusChangeListener { _, hasFocus -> stylePill(idx, hasFocus, animate = true) }
-        tv.setOnKeyListener { v, code, e ->
+        pill.setOnFocusChangeListener { _, hasFocus -> stylePill(idx, hasFocus, animate = true) }
+        pill.setOnKeyListener { v, code, e ->
             val stacked = verticalPills && pillStyle != "island"
             code == KeyEvent.KEYCODE_DPAD_DOWN && e.action == KeyEvent.ACTION_DOWN &&
                 (!stacked || idx == pillViews.lastIndex) && onPillDown(v)
         }
         stylePill(idx, false, animate = false)
-        return tv
+        return pill
     }
 
     fun setColors(c: A2uiColors) {
@@ -340,8 +353,14 @@ class A2uiStatusBarView(
         bg.setColor(fill)
         bg.setStroke(if (stroke != 0) dp(1f) else 0, stroke)
         bg.cornerRadius = dp(if (focused) 14f else 21f).toFloat()
-        tv.setTextColor(ink)
-        tv.compoundDrawableTintList = ColorStateList.valueOf(ink)
+        val tint = ColorStateList.valueOf(ink)
+        when (tv) {
+            is ImageView -> tv.imageTintList = tint
+            is TextView -> {
+                tv.setTextColor(ink)
+                tv.compoundDrawableTintList = tint
+            }
+        }
         val sc = if (focused) 1.06f else 1f
         if (animate) tv.animate().scaleX(sc).scaleY(sc).setDuration(Motion.FAST_EFFECTS_MS).start()
         else { tv.scaleX = sc; tv.scaleY = sc }
@@ -396,8 +415,7 @@ class A2uiStatusBarView(
             }
         } catch (_: Exception) {}
         btn.contentDescription = label
-        if (pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island") return
-        btn.text = label
+        if (btn is TextView) btn.text = label
     }
 
     private fun dp(v: Float): Int = (v * density).roundToInt()

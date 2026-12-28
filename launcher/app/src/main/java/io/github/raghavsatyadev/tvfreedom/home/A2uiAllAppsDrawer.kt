@@ -204,8 +204,8 @@ class A2uiAllAppsDrawer(
     fun showAppMenu(item: A2uiApps.AppItem, anchor: View) {
         val locked = AppOverrides.isKioskLocked(act) || AppOverrides.isKidsMode(act)
         val favs = apps.favourites
-        val favIdx = favs.indexOf(item.pkg)
         val installedFavs = apps.favouriteApps.map { it.pkg }
+        val favIdx = installedFavs.indexOf(item.pkg)
         val menu = GlassMenu(act, root, dp(260f))
         menu.addTitle(item.label)
         menu.addRow(R.drawable.ic_livetv, "Open ${item.label}", -1) {

@@ -201,7 +201,7 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
             vm.saveHome(c.copy(favourites = favourites.toList(), columns = columns, place = place.trim(),
                     latitude = lat.trim(), longitude = lon.trim(), calendars = calendars.trim(),
                     trueBlack = black, continueWatching = watching),
-                keepTvFavourites = old && favourites.toList() == draft.config.favourites,
+                keepTvFavourites = draft.installed != null && favourites.toList() == draft.config.favourites,
                 stopMiTvPlusBg = stopMiTvPlus && !miTvAlreadyOff)
         }
     }

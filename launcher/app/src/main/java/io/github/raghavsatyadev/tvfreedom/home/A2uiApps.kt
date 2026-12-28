@@ -82,6 +82,7 @@ class A2uiApps(private val ctx: Context) {
     }
 
     fun reload() {
+        favourites.reload()
         val pm = ctx.packageManager
         val byPkg = LinkedHashMap<String, AppItem>()
         collect(pm, Intent.CATEGORY_LEANBACK_LAUNCHER, byPkg)

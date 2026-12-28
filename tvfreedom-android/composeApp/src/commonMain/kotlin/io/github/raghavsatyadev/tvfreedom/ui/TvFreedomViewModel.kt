@@ -392,7 +392,7 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
           homeConfig = config,
           extrasDraft = extra,
           extras = ExtrasChoice(),
-          keepTvFavourites = draft?.olderLauncher == true,
+          keepTvFavourites = draft?.installed != null,
         )
       }
     }

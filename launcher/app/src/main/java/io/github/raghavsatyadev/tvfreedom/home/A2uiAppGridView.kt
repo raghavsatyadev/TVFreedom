@@ -84,23 +84,25 @@ class A2uiAppGridView(
     tileCfg = computeTileConfig()
     adapter = TileAdapter()
 
-    recycler.clipChildren = false
-    recycler.clipToPadding = false
+    val horizontal = mode == "dock" || mode == "rail"
+    recycler.clipChildren = true
+    recycler.clipToPadding = horizontal || mode == "vrail" || mode == "list"
     recycler.overScrollMode = View.OVER_SCROLL_NEVER
     recycler.itemAnimator = null
     recycler.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 
-    val horizontal = mode == "dock" || mode == "rail"
     when {
       horizontal -> {
         recycler.layoutManager = LinearLayoutManager(act, LinearLayoutManager.HORIZONTAL, false)
-        val padH = dp(if (dockStyle == "none" || mode == "rail") 6f else 14f)
-        val padV = dp(10f)
+        recycler.isHorizontalFadingEdgeEnabled = true
+        recycler.setFadingEdgeLength(dp(28f))
+        val padH = dp(if (dockStyle == "none" || mode == "rail") 6f else 8f)
+        val padV = dp(4f)
         recycler.setPadding(padH, padV, padH, padV)
 
-        // Never clipToOutline on dockTray so 1.09x focused tiles & glow rims NEVER get cut off!
-        dockTray.clipChildren = false
-        dockTray.clipToPadding = false
+        // Clip horizontally inside the tray so scrollable favourites never spill past the pill edge.
+        dockTray.clipChildren = true
+        dockTray.clipToPadding = true
         applyDockStyle()
         val compact = dockAlign != "stretch"
         val recW =
@@ -140,9 +142,11 @@ class A2uiAppGridView(
       mode == "vrail" -> {
         gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
         recycler.layoutManager = LinearLayoutManager(act, LinearLayoutManager.VERTICAL, false)
-        recycler.setPadding(dp(8f), dp(12f), dp(8f), dp(12f))
-        dockTray.clipChildren = false
-        dockTray.clipToPadding = false
+        recycler.isVerticalFadingEdgeEnabled = true
+        recycler.setFadingEdgeLength(dp(24f))
+        recycler.setPadding(dp(8f), dp(10f), dp(8f), dp(10f))
+        dockTray.clipChildren = true
+        dockTray.clipToPadding = true
         applyDockStyle()
         dockTray.addView(
           recycler,
@@ -156,6 +160,8 @@ class A2uiAppGridView(
       mode == "list" -> {
         gravity = Gravity.CENTER_VERTICAL
         recycler.layoutManager = LinearLayoutManager(act, LinearLayoutManager.VERTICAL, false)
+        recycler.isVerticalFadingEdgeEnabled = true
+        recycler.setFadingEdgeLength(dp(24f))
         recycler.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
         addView(recycler, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
       }
@@ -236,21 +242,21 @@ class A2uiAppGridView(
         dockBg.setColor(colors.dockFill)
         dockBg.setStroke(dp(1f), colors.dockBorder)
         dockTray.background = dockBg
-        dockTray.setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+        dockTray.setPadding(dp(if (mode == "vrail") 8f else 22f), dp(4f), dp(if (mode == "vrail") 8f else 22f), dp(4f))
       }
       dockStyle == "edge" -> {
         dockBg.cornerRadius = r
         dockBg.setColor(0x00000000)
         dockBg.setStroke(dp(1f), colors.dockBorder)
         dockTray.background = dockBg
-        dockTray.setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+        dockTray.setPadding(dp(12f), dp(4f), dp(12f), dp(4f))
       }
       else -> {
         dockBg.cornerRadius = r
         dockBg.setColor(colors.dockFill)
         dockBg.setStroke(dp(1f), colors.dockBorder)
         dockTray.background = dockBg
-        dockTray.setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+        dockTray.setPadding(dp(12f), dp(4f), dp(12f), dp(4f))
       }
     }
   }
@@ -291,8 +297,9 @@ class A2uiAppGridView(
             dockAlign != "stretch" -> columns.coerceIn(4, 6)
             else -> 10
           }
+        // Keep every user-pinned favourite across theme switches; only cap the fallback when none are pinned.
         val base =
-          (if (apps.favouriteApps.isNotEmpty()) apps.favouriteApps else apps.allApps).take(limit)
+          if (apps.favouriteApps.isNotEmpty()) apps.favouriteApps else apps.allApps.take(limit)
         if (apps.otherApps.isNotEmpty() && mode != "vrail") base + apps.addItem() else base
       } else {
         apps.allApps
