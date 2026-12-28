@@ -26,6 +26,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import io.github.raghavsatyadev.appkit.components.EcosystemApps
+import io.github.raghavsatyadev.appkit.components.RelatedAppsSection
 import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
 import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsSettingsSection
 import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeSwitchRow
@@ -198,6 +200,14 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Pre-fills a GitHub issue with your TV model (no personal info)") },
             ) { Text("Report a problem") }
+        }
+        item(key = "related-apps") {
+            val apps = buildList {
+                add(EcosystemApps.MediaServerSetupKit)
+                add(EcosystemApps.WardenPlus)
+                if (vm.platform.selfUpdate) add(EcosystemApps.ReleaseDeck)
+            }
+            RelatedAppsSection(apps = apps)
         }
     }
 }
