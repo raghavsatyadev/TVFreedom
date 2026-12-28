@@ -52,6 +52,8 @@ Everything runs from your phone without a computer or root access. You check the
 3. Follow the first-run setup guide: it adapts to your TV brand, asks for local network access on newer Android versions, and lets you scan, enter an IP, or pair with a 6-digit code (or tap **Skip** to connect later).
 4. **No AI** is the default and works offline with built-in lists for 522 TV models across 147 brands. Supported phones can optionally pick **Gemini Nano**, **Claude in Termux**, or **Claude API** in **Settings**.
 
+Tip: You can keep TVFreedom updated automatically alongside other GitHub-released apps with [ReleaseDeck](https://github.com/raghavsatyadev/ReleaseDeck).
+
 ### 2. Turn on debugging on your TV (one time)
 1. **Unlock Developer options on your TV:**
    - **Google TV / Android TV:** Open `Settings > System > About` and click **Android TV OS build** 7 times until it says you are a developer.
@@ -120,6 +122,13 @@ cd TVFreedom/tvfreedom-android
 Every phone app setting can also be read or written as one JSON file over `adb`; see [docs/agent-settings.md](docs/agent-settings.md).
 
 </details>
+
+## Related Projects
+
+- [media-server-setup-kit](https://github.com/raghavsatyadev/media-server-setup-kit): Local-network home media stack for Windows and Android.
+- [WardenPlus](https://github.com/raghavsatyadev/WardenPlus): Automatically hides USB and wireless debugging on your phone while banking apps are open.
+- [ReleaseDeck](https://github.com/raghavsatyadev/ReleaseDeck): Tracks and updates GitHub-released apps on Android and desktop.
+- [AppKit](https://github.com/raghavsatyadev/AppKit): Shared Kotlin and Compose Multiplatform modules used by TVFreedom.
 
 ## Thanks
 
