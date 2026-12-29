@@ -8,6 +8,7 @@
   journey: core
   driver: androidworld
   tier: smoke
+  showcase: true
   precondition: none
   target_surface: android
   variant: dev
