@@ -67,15 +67,36 @@ private fun AiPicker(vm: TvFreedomViewModel) {
             TermuxModelPicker(s)
         }
         if (ai == Settings.Ai.CLAUDE) {
-            OutlinedTextField(key, { key = it; s.claudeKey = it }, Modifier.fillMaxWidth().padding(top = 12.dp),
-                label = { Text("Claude API key") }, singleLine = true, shape = MaterialTheme.shapes.large,
-                visualTransformation = PasswordVisualTransformation())
+            val saving = vm.state.claudeKeySaving
+            val keyError = vm.state.claudeKeyError
+            val isSaved = s.claudeKey.isNotBlank() && key.trim() == s.claudeKey
+            OutlinedTextField(
+                value = key,
+                onValueChange = { key = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                label = { Text("Claude API key") },
+                singleLine = true,
+                enabled = !saving,
+                isError = keyError != null,
+                supportingText = keyError?.let { err -> { Text(err) } },
+                shape = MaterialTheme.shapes.large,
+                visualTransformation = PasswordVisualTransformation(),
+            )
+            Box(Modifier.padding(top = 8.dp)) {
+                SecondAction(
+                    if (saving) "Verifying…" else "Verify & save key",
+                    Icons.Key,
+                    onClick = { if (!saving && key.isNotBlank()) vm.saveClaudeKey(key) },
+                )
+            }
             OutlinedTextField(model, { model = it; s.claudeModel = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
                 label = { Text("Model") }, singleLine = true, shape = MaterialTheme.shapes.large)
+            if (isSaved && keyError == null) {
+                Box(Modifier.padding(top = 8.dp)) { AiStatusLine("Claude API key verified & saved", ready = true) }
+            }
         }
         Column(Modifier.padding(top = 12.dp)) {
             if (ai == Settings.Ai.NANO) NanoStatus(vm)
-            if (ai == Settings.Ai.CLAUDE && key.isNotBlank()) AiStatusLine("Claude API key saved", ready = true)
         }
     }
 }

@@ -158,6 +158,8 @@ data class UiState(
   val shell: ShellUi = ShellUi(),
   val access: AccessUi = AccessUi(),
   val updates: UpdatesUi = UpdatesUi(),
+  val claudeKeySaving: Boolean = false,
+  val claudeKeyError: String? = null,
   /**
    * The card or row each open screen grew out of; a screen with none slides. See [settleOrigins].
    */

@@ -29,10 +29,14 @@ import io.github.raghavsatyadev.tvfreedom.ui.Place
 import io.github.raghavsatyadev.tvfreedom.ui.Progress
 import io.github.raghavsatyadev.tvfreedom.ui.TermuxStep
 import io.github.raghavsatyadev.appkit.updater.AppUpdates
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
 import java.io.File
 
 /** The Android side of [AppPlatform]: files, prefs, adb, the foreground service, AI and location. */
@@ -65,8 +69,33 @@ class AndroidPlatform(
     override suspend fun checkAi(ai: Settings.Ai, settings: Settings, log: (String) -> Unit): String = when (ai) {
         Settings.Ai.TERMUX -> TermuxClaude(ctx, settings.termuxModel.alias).check().let { if (it == TermuxClaude.READY) "Claude is ready" else it }
         Settings.Ai.NANO -> NanoClassifier().let { n -> try { n.prepare(log) } finally { n.close() } }
-        Settings.Ai.CLAUDE -> if (settings.claudeKey.isBlank()) "add a Claude API key" else "key saved"
+        Settings.Ai.CLAUDE -> if (settings.claudeKey.isBlank()) "add a Claude API key" else verifyClaudeKey(settings.claudeKey) ?: "Claude API key verified"
         Settings.Ai.NONE -> "no AI: only the guard and the lists decide"
+    }
+
+    override suspend fun verifyClaudeKey(apiKey: String): String? = withContext(Dispatchers.IO) {
+        val trimmed = apiKey.trim()
+        if (trimmed.isEmpty()) return@withContext "Enter a Claude API key."
+        val conn = runCatching {
+            (URI("https://api.anthropic.com/v1/models").toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 15_000
+                instanceFollowRedirects = false
+                setRequestProperty("x-api-key", trimmed)
+                setRequestProperty("anthropic-version", "2023-06-01")
+            }
+        }.getOrNull() ?: return@withContext "Could not reach Anthropic to verify this API key."
+        try {
+            when (val code = conn.responseCode) {
+                in 200..299 -> null
+                401, 403 -> "Anthropic rejected this API key. Check that it is valid and active."
+                else -> "Anthropic returned HTTP $code while verifying the API key."
+            }
+        } catch (_: Exception) {
+            "Could not reach Anthropic to verify this API key."
+        } finally {
+            conn.disconnect()
+        }
     }
 
     override suspend fun termuxStep(log: (String) -> Unit): TermuxStep = TermuxClaude(ctx).probe(log)

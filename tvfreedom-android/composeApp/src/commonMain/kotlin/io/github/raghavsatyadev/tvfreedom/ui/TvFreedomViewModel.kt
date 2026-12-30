@@ -197,7 +197,28 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
   fun pickAi(ai: Settings.Ai) {
     checking?.cancel() // a check still running is for the old choice
     settings.ai = ai
-    update { copy(aiStatus = "") }
+    update { copy(aiStatus = "", claudeKeyError = null) }
+  }
+
+  fun saveClaudeKey(raw: String) {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) {
+      settings.claudeKey = ""
+      update { copy(claudeKeySaving = false, claudeKeyError = null, aiStatus = "") }
+      return
+    }
+    if (state.claudeKeySaving) return
+    update { copy(claudeKeySaving = true, claudeKeyError = null) }
+    viewModelScope.launch {
+      val error = runCatching { platform.verifyClaudeKey(trimmed) }
+        .getOrElse { "Could not reach Anthropic to verify this API key." }
+      if (error != null) {
+        update { copy(claudeKeySaving = false, claudeKeyError = error) }
+      } else {
+        settings.claudeKey = trimmed
+        update { copy(claudeKeySaving = false, claudeKeyError = null, aiStatus = "Claude API key verified") }
+      }
+    }
   }
 
   private var probing: kotlinx.coroutines.Job? = null

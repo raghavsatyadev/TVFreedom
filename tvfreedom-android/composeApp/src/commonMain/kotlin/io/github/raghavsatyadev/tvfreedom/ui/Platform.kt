@@ -45,6 +45,9 @@ interface AppPlatform {
     /** "Claude is ready", "ready" (Nano) or what the user still has to do for [ai]. */
     suspend fun checkAi(ai: Settings.Ai, settings: Settings, log: (String) -> Unit): String
 
+    /** Test [apiKey] against Anthropic before saving; returns null on success or a user-facing error. */
+    suspend fun verifyClaudeKey(apiKey: String): String?
+
     suspend fun termuxStep(log: (String) -> Unit): TermuxStep
 
     /** This phone's town, if location is allowed and found. */
