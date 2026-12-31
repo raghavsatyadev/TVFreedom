@@ -4,4 +4,5 @@
     <!-- Not on Google Play: install TVFreedom's own updates from GitHub Releases, and Termux from
          F-Droid (ai/TermuxInstaller.kt). Android still asks "Install?". -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 </manifest>
