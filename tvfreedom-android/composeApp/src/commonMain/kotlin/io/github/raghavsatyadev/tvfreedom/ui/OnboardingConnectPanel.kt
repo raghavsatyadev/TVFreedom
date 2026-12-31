@@ -1,9 +1,6 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,21 +10,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
@@ -36,6 +26,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingAnswers
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingTextField
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
@@ -160,10 +155,9 @@ fun OnboardingConnectPanel(
             },
         )
 
-        TextButton(
+        EnergyGhostButton(
             onClick = { onUpdateAnswers { a -> a.withFlag(FLAG_SHOW_PAIR, !showPair) } },
             enabled = !connecting,
-            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(Icons.Link, null, Modifier.padding(end = 6.dp).size(18.dp))
             Text(if (showPair) "Hide pairing code" else "Pair with a 6-digit code (Android 11+)")
@@ -193,11 +187,7 @@ fun OnboardingConnectPanel(
         }
 
         if (connectedTvName == null) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = colors.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            GlassPanel(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Connecting is optional. You can look around the app now and connect the TV later.",
                     style = MaterialTheme.typography.bodySmall,
@@ -236,12 +226,7 @@ private fun ManualIpPortCard(
     onConnect: () -> Unit,
 ) {
     val canConnect = !connecting && TvLink.validateHost(ip) == null && TvLink.validatePort(port) == null
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    GlassPanel(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Or type the TV's address", style = MaterialTheme.typography.titleSmall)
             HostPortRow(
@@ -256,7 +241,7 @@ private fun ManualIpPortCard(
                 onHostChange = onIpChange,
                 onPortChange = onPortChange,
             )
-            Button(onClick = onConnect, enabled = canConnect, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+            EnergyButton(onClick = onConnect, enabled = canConnect, modifier = Modifier.fillMaxWidth()) {
                 Text("Connect to TV")
             }
         }
@@ -281,9 +266,10 @@ private fun PairingFormCard(
     val codeError = if (submitted || (codeLeft && pairCode.isNotBlank())) OnboardingPairCodeField.validate(pairCode) else null
     val canPair = !connecting && TvLink.validateHost(pairIp) == null && TvLink.validatePort(pairPort) == null && pairCode.length == 6
 
-    Surface(
+    GlassPanel(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        hue = EnergyHue.Cobalt,
+        glow = { 0.30f },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,7 +291,7 @@ private fun PairingFormCard(
                 onHostChange = onPairIpChange,
                 onPortChange = onPairPortChange,
             )
-            OutlinedTextField(
+            EnergyTextField(
                 value = pairCode,
                 onValueChange = onPairCodeChange,
                 modifier = Modifier.fillMaxWidth().onFocusChanged {
@@ -313,11 +299,10 @@ private fun PairingFormCard(
                 },
                 singleLine = true,
                 enabled = !connecting,
-                label = { Text(OnboardingPairCodeField.label) },
-                placeholder = { Text("123456") },
+                label = OnboardingPairCodeField.label,
+                placeholder = "123456",
                 isError = codeError != null,
-                supportingText = codeError?.let { { Text(it) } },
-                shape = RoundedCornerShape(14.dp),
+                supportingText = codeError,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.NumberPassword,
                     autoCorrectEnabled = false,
@@ -325,12 +310,12 @@ private fun PairingFormCard(
                 ),
                 visualTransformation = if (revealed) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    TextButton(onClick = { revealed = !revealed }, shapes = ButtonDefaults.shapes()) {
+                    EnergyGhostButton(onClick = { revealed = !revealed }) {
                         Text(if (revealed) "Hide" else "Show", maxLines = 1, softWrap = false)
                     }
                 },
             )
-            Button(onClick = onSubmitPair, enabled = canPair, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+            EnergyButton(onClick = onSubmitPair, enabled = canPair, modifier = Modifier.fillMaxWidth()) {
                 Text("Pair and connect")
             }
         }
@@ -359,7 +344,7 @@ private fun HostPortRow(
     val portError = if (submitted || (portLeft && port.isNotBlank())) TvLink.validatePort(port) else null
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
+        EnergyTextField(
             value = host,
             onValueChange = onHostChange,
             modifier = Modifier.weight(1f).onFocusChanged {
@@ -367,14 +352,13 @@ private fun HostPortRow(
             },
             singleLine = true,
             enabled = enabled,
-            label = { Text(hostLabel) },
-            placeholder = { Text("192.168.1.20") },
+            label = hostLabel,
+            placeholder = "192.168.1.20",
             isError = hostError != null,
-            supportingText = hostError?.let { { Text(it) } },
-            shape = RoundedCornerShape(14.dp),
+            supportingText = hostError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        EnergyTextField(
             value = port,
             onValueChange = onPortChange,
             modifier = Modifier.width(104.dp).onFocusChanged {
@@ -382,11 +366,10 @@ private fun HostPortRow(
             },
             singleLine = true,
             enabled = enabled,
-            label = { Text(portLabel) },
-            placeholder = { Text(portPlaceholder) },
+            label = portLabel,
+            placeholder = portPlaceholder,
             isError = portError != null,
-            supportingText = portError?.let { { Text(it) } },
-            shape = RoundedCornerShape(14.dp),
+            supportingText = portError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = portImeAction),
         )
     }

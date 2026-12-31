@@ -1,20 +1,22 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.raghavsatyadev.appkit.motion.animationsEnabled
+import io.github.raghavsatyadev.appkit.energy.EnergyBar
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.LocalAppEnergyHue
 
-/** A wavy progress bar ([progress] 0..1) that turns into a flat, still line when animations are off. */
+/** Energy progress bar ([progress] 0..1) using the hue-shifting split meter. */
 @Composable
-internal fun WavyBar(progress: Float, modifier: Modifier = Modifier, amplitude: (Float) -> Float = { 1f }) {
-    val animate = animationsEnabled()
-    LinearWavyProgressIndicator(
-        progress = { progress },
+internal fun WavyBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") amplitude: (Float) -> Float = { 1f },
+    hue: EnergyHue = LocalAppEnergyHue.current,
+) {
+    EnergyBar(
+        progress = { progress.coerceIn(0f, 1f) },
+        hue = hue,
         modifier = modifier,
-        amplitude = { if (animate) amplitude(it) else 0f },
     )
 }

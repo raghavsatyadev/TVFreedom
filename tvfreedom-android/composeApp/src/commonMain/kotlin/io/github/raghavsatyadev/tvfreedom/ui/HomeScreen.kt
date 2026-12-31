@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,17 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,14 +21,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.tvfreedom.flow.HomeDraft
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
-import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import kotlinx.coroutines.launch
 
 /**
  * Settings for plan phases 4 and 5: favourites in order, tiles per row, the screensaver's weather and calendars.
- * Saving only keeps them for the plan; nothing reaches the TV until the plan's typed GO.
  */
 @Composable
 fun HomeScreen(vm: TvFreedomViewModel) {
@@ -63,7 +56,6 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
     var watching by remember { mutableStateOf(c.continueWatching) }
     var stopMiTvPlus by remember { mutableStateOf(vm.state.stopMiTvPlusBg) }
     var locating by remember { mutableStateOf("") }
-    // An older home screen on the TV can't say what it uses: its favourites are kept unless changed here.
     val old = draft.olderLauncher
 
     fun locate() = scope.launch {
@@ -73,69 +65,81 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
         if (p != null) { place = p.name.ifEmpty { place }; lat = p.latitude; lon = p.longitude }
     }
     val permission = rememberPermission(Permission.LOCATION) { if (it) locate() }
-    // Android asks once; after that the weather fills in by itself whenever it is still empty.
     LaunchedEffect(Unit) {
         if (lat.isEmpty()) if (permission.granted) locate() else permission.ask()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("A simple home screen with your favourite apps first, and a clock screensaver with the weather and " +
-            "holidays. Restore brings the old home screen back.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "A simple home screen with your favourite apps first, and a clock screensaver with the weather and " +
+                "holidays. Restore brings the old home screen back.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         GroupLabel("Favourites, in order")
-        if (old) Text("The home screen on the TV is an older version, so TVFreedom can't read its favourites. Leave this " +
-            "list as it is to keep them, or change it to replace them.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (old) Text(
+            "The home screen on the TV is an older version, so TVFreedom can't read its favourites. Leave this " +
+                "list as it is to keep them, or change it to replace them.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (favourites.isEmpty()) Text("No favourites: every app shows in one grid.", style = MaterialTheme.typography.bodyMedium)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             favourites.forEachIndexed { i, pkg ->
-                SegmentedListItem(onClick = {}, shapes = seg(i, favourites.size), colors = segColors(),
+                TvGlassRow(
+                    index = i,
+                    count = favourites.size,
                     leadingContent = { Text("${i + 1}", style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(pkg, style = MaterialTheme.typography.bodySmall) },
                     trailingContent = {
-                        Row {
-                            IconButton(onClick = { favourites.add(i - 1, favourites.removeAt(i)) }, enabled = i > 0) { Icon(Icons.Up, "Move up") }
-                            IconButton(onClick = { favourites.add(i + 1, favourites.removeAt(i)) }, enabled = i < favourites.size - 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            EnergyIconButton(onClick = { favourites.add(i - 1, favourites.removeAt(i)) }, enabled = i > 0) { Icon(Icons.Up, "Move up") }
+                            EnergyIconButton(onClick = { favourites.add(i + 1, favourites.removeAt(i)) }, enabled = i < favourites.size - 1) {
                                 Icon(Icons.Expand, "Move down")
                             }
-                            IconButton(onClick = { favourites.removeAt(i) }) { Icon(Icons.Close, "Remove") }
+                            EnergyIconButton(onClick = { favourites.removeAt(i) }) { Icon(Icons.Close, "Remove") }
                         }
-                    }) { Text(appName(pkg)) }
+                    },
+                ) { Text(appName(pkg)) }
             }
         }
         val others = draft.apps.filter { it !in favourites }.sortedBy { appName(it).lowercase() }
         if (others.isNotEmpty()) {
             GroupLabel("Add a favourite")
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 others.forEachIndexed { i, pkg ->
-                    SegmentedListItem(onClick = { favourites.add(pkg) }, shapes = seg(i, others.size), colors = segColors(),
+                    TvGlassRow(
+                        index = i,
+                        count = others.size,
+                        onClick = { favourites.add(pkg) },
                         supportingContent = { Text(pkg, style = MaterialTheme.typography.bodySmall) },
-                        trailingContent = { Icon(Icons.Add, "Add") }) { Text(appName(pkg)) }
+                        trailingContent = { Icon(Icons.Add, "Add") },
+                    ) { Text(appName(pkg)) }
                 }
             }
         }
 
         GroupLabel("Tiles per row")
-        SegmentedListItem(onClick = {}, shapes = seg(0, 1), colors = segColors(),
+        TvGlassRow(
+            index = 0,
+            count = 1,
             supportingContent = { Text(if (draft.reported) "What the TV uses now" else "Fits this TV's screen") },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { columns-- }, enabled = columns > 3) { Text("−", style = MaterialTheme.typography.titleLarge) }
-                    TextButton(onClick = { columns++ }, enabled = columns < 6) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                    EnergyGhostButton(onClick = { columns-- }, enabled = columns > 3) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                    EnergyGhostButton(onClick = { columns++ }, enabled = columns < 6) { Text("+", style = MaterialTheme.typography.titleLarge) }
                 }
-            }) { Text("$columns per row") }
+            },
+        ) { Text("$columns per row") }
 
         GroupLabel("Extras, off unless you turn them on")
         if (draft.wifiOwnedBySetupWraith) {
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-            ) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), hue = EnergyHue.Gold, glow = { 0.35f }) {
                 Text(
                     "Your TV's Wi-Fi was set up by Setup Wizard. TVFreedom is keeping it enabled so Wi-Fi stays connected — use Safe Home Redirect in Tweaks if the stock Home returns.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp),
                 )
             }
@@ -143,53 +147,75 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
         val hasMiTvPlus = draft.miTvPlusBgMode != null
         val miTvAlreadyOff = draft.miTvPlusBgMode == "ignore"
         val extraCount = if (hasMiTvPlus) 3 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SegmentedListItem(checked = black, onCheckedChange = { black = it }, shapes = seg(0, extraCount), colors = segColors(),
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            TvToggleRow(
+                index = 0,
+                count = extraCount,
+                checked = black,
+                onCheckedChange = { black = it },
                 supportingContent = { Text("Best on OLED TVs. App colours still show on the tiles.") },
-                trailingContent = { Switch(black, null) }) { Text("Pure black background") }
-            SegmentedListItem(checked = watching, onCheckedChange = { watching = it }, shapes = seg(1, extraCount), colors = segColors(),
+            ) { Text("Pure black background") }
+            TvToggleRow(
+                index = 1,
+                count = extraCount,
+                checked = watching,
+                onCheckedChange = { watching = it },
                 supportingContent = { Text("A row of shows you started, from apps that share them with the TV.") },
-                trailingContent = { Switch(watching, null) }) { Text("Continue watching") }
+            ) { Text("Continue watching") }
             if (hasMiTvPlus) {
-                SegmentedListItem(
+                TvToggleRow(
+                    index = 2,
+                    count = extraCount,
                     checked = stopMiTvPlus || miTvAlreadyOff,
                     onCheckedChange = { stopMiTvPlus = it },
                     enabled = !miTvAlreadyOff,
-                    shapes = seg(2, extraCount),
-                    colors = segColors(),
                     supportingContent = {
                         Text(if (miTvAlreadyOff) "Already stopped in the background." else "Keeps Mi TV+ usable, but stops it running after you press Home. Restore puts it back.")
                     },
-                    trailingContent = { Switch(stopMiTvPlus || miTvAlreadyOff, null) },
                 ) { Text("Stop Mi TV+ in background") }
             }
         }
 
         GroupLabel("Screensaver")
-        Card(shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Weather for", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), label = { Text("Town") }, singleLine = true,
-                    shape = MaterialTheme.shapes.large)
+                EnergyTextField(value = place, onValueChange = { place = it }, modifier = Modifier.fillMaxWidth(), label = "Town", singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    OutlinedTextField(lat, { lat = it }, Modifier.weight(1f), label = { Text("Latitude") }, singleLine = true,
-                        shape = MaterialTheme.shapes.large, keyboardOptions = decimal)
-                    OutlinedTextField(lon, { lon = it }, Modifier.weight(1f), label = { Text("Longitude") }, singleLine = true,
-                        shape = MaterialTheme.shapes.large, keyboardOptions = decimal)
+                    EnergyTextField(
+                        value = lat,
+                        onValueChange = { lat = it },
+                        modifier = Modifier.weight(1f),
+                        label = "Latitude",
+                        singleLine = true,
+                        keyboardOptions = decimal,
+                    )
+                    EnergyTextField(
+                        value = lon,
+                        onValueChange = { lon = it },
+                        modifier = Modifier.weight(1f),
+                        label = "Longitude",
+                        singleLine = true,
+                        keyboardOptions = decimal,
+                    )
                 }
-                if (locating.isNotEmpty()) Text(locating, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (locating.isNotEmpty()) Text(
+                    locating,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 SecondAction("Use this phone's location", Icons.Place) {
                     if (permission.granted) locate() else permission.ask()
                 }
-                OutlinedTextField(calendars, { calendars = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
-                    label = { Text("Calendars to show") }, shape = MaterialTheme.shapes.large,
-                    supportingText = {
-                        Text((if (old) "TVFreedom can't read the ones the TV shows now: type them again. " else "") +
-                            "Names as synced on the TV, separated by |. For example: Holidays in India")
-                    })
+                EnergyTextField(
+                    value = calendars,
+                    onValueChange = { calendars = it },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    label = "Calendars to show",
+                    supportingText = (if (old) "TVFreedom can't read the ones the TV shows now: type them again. " else "") +
+                        "Names as synced on the TV, separated by |. For example: Holidays in India",
+                )
             }
         }
 
@@ -197,12 +223,20 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
         BrandCard(vm)
 
         MainAction("Use these settings", Icons.Done) {
-            // copy(): the design the TV has (tile shape, layout, clock...) stays.
-            vm.saveHome(c.copy(favourites = favourites.toList(), columns = columns, place = place.trim(),
-                    latitude = lat.trim(), longitude = lon.trim(), calendars = calendars.trim(),
-                    trueBlack = black, continueWatching = watching),
+            vm.saveHome(
+                c.copy(
+                    favourites = favourites.toList(),
+                    columns = columns,
+                    place = place.trim(),
+                    latitude = lat.trim(),
+                    longitude = lon.trim(),
+                    calendars = calendars.trim(),
+                    trueBlack = black,
+                    continueWatching = watching,
+                ),
                 keepTvFavourites = draft.installed != null && favourites.toList() == draft.config.favourites,
-                stopMiTvPlusBg = stopMiTvPlus && !miTvAlreadyOff)
+                stopMiTvPlusBg = stopMiTvPlus && !miTvAlreadyOff,
+            )
         }
     }
 }

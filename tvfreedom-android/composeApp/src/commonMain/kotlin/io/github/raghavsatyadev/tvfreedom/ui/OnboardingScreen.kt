@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -7,9 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingAnswers
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFeature
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingFlowLabels
@@ -32,7 +30,6 @@ import io.github.raghavsatyadev.appkit.onboarding.OnboardingStep
 import io.github.raghavsatyadev.appkit.onboarding.OnboardingSummaryHighlight
 import io.github.raghavsatyadev.appkit.onboarding.rememberOnboardingFlowState
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import io.github.raghavsatyadev.tvfreedom.tv.TvLink
@@ -105,12 +102,7 @@ fun SetupScreen(vm: TvFreedomViewModel) {
 }
 
 /**
- * Stateless, previewable first-run flow for TVFreedom:
- * 1. What TVFreedom does (read-only features)
- * 2. Turn on TV developer options and network/wireless debugging (numbered steps)
- * 3. Optional local network permission on Android 37+ when not granted yet
- * 4. Connect to the TV inside the flow (live scan, manual IP/port validation, secret pairing, live progress)
- * 5. Ready summary with real TV status, read-only safety note, and next step.
+ * Stateless, previewable first-run flow for TVFreedom.
  */
 @Composable
 fun TvFreedomOnboardingContent(
@@ -180,7 +172,7 @@ fun TvFreedomOnboardingContent(
                             icon = Icons.Remote,
                         ),
                     ),
-                )
+                ),
             )
 
             add(
@@ -199,7 +191,7 @@ fun TvFreedomOnboardingContent(
                         )
                         DebuggingModesCard()
                     }
-                }
+                },
             )
 
             if (showLocalNetworkStep) {
@@ -226,7 +218,7 @@ fun TvFreedomOnboardingContent(
                         } else {
                             null
                         },
-                    )
+                    ),
                 )
             }
 
@@ -262,7 +254,7 @@ fun TvFreedomOnboardingContent(
                         onRetry = onRetry,
                         onDismissError = onDismissError,
                     )
-                }
+                },
             )
 
             add(
@@ -288,7 +280,7 @@ fun TvFreedomOnboardingContent(
                         ),
                     ),
                     primaryActionLabel = if (tvConnected) "Open $connectedTvName" else "Open TVFreedom",
-                )
+                ),
             )
         }
     }
@@ -302,18 +294,21 @@ fun TvFreedomOnboardingContent(
         state = flowState,
         labels = OnboardingFlowLabels(skip = "Skip"),
         onSkip = onSkip,
-        topBarTrailing = { ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange) },
+        topBarTrailing = {
+            EnergyThemeToggleButton(
+                mode = themeMode,
+                onModeChange = onThemeModeChange,
+                toLightLabel = "Switch to light theme",
+                toDarkLabel = "Switch to dark theme",
+            )
+        },
     )
 }
 
 @Composable
 private fun DebuggingModesCard() {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    GlassPanel(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Which one does my TV have?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(

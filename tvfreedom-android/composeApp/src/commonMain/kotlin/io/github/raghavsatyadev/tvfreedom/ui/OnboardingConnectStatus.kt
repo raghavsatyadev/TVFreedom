@@ -1,8 +1,5 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -11,16 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,15 +18,23 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 
 @Composable
 internal fun ConnectedTvBanner(name: String, address: String?, androidVersion: String?) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
+    val accent = if (isDarkEnergy) EnergyHue.Emerald.darkInk else EnergyHue.Emerald.ink
+    GlassPanel(
         shape = RoundedCornerShape(18.dp),
-        color = colors.primaryContainer,
+        hue = EnergyHue.Emerald,
+        glow = { 0.50f },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -44,15 +42,15 @@ internal fun ConnectedTvBanner(name: String, address: String?, androidVersion: S
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(Icons.Done, null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            Icon(Icons.Done, null, tint = accent, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer)
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 val details = listOfNotNull(
                     address?.takeIf { it.isNotBlank() },
                     androidVersion?.takeIf { it.isNotBlank() }?.let { "Android $it" },
                 ).joinToString(" · ")
                 if (details.isNotEmpty()) {
-                    Text(details, style = MaterialTheme.typography.bodySmall, color = colors.onPrimaryContainer.copy(alpha = 0.85f))
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -61,20 +59,19 @@ internal fun ConnectedTvBanner(name: String, address: String?, androidVersion: S
 
 @Composable
 internal fun LocalWifiNeededCard(onRequestLocalNetwork: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
+    GlassPanel(
         shape = RoundedCornerShape(18.dp),
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        hue = EnergyHue.Gold,
+        glow = { 0.35f },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "The app cannot look for TVs yet. Allow access, or type your TV's address below.",
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilledTonalButton(onClick = onRequestLocalNetwork, shapes = ButtonDefaults.shapes()) {
+            EnergySecondaryButton(onClick = onRequestLocalNetwork) {
                 Icon(Icons.Wifi, null, Modifier.padding(end = 6.dp).size(18.dp))
                 Text("Allow local network")
             }
@@ -91,28 +88,30 @@ internal fun LiveStageCard(
 ) {
     val colors = MaterialTheme.colorScheme
     if (stage is OnboardingConnectStage.Failed) {
-        Surface(
+        val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
+        GlassPanel(
             shape = RoundedCornerShape(18.dp),
-            color = colors.errorContainer,
+            hue = EnergyHue.Coral,
+            glow = { 0.45f },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Error, null, tint = colors.onErrorContainer, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Error, null, tint = coralInk, modifier = Modifier.size(18.dp))
                     Text(
                         text = if (stage.address.isNotBlank()) "Could not connect to ${stage.address}" else "Connection problem",
                         style = MaterialTheme.typography.titleSmall,
-                        color = colors.onErrorContainer,
+                        color = coralInk,
                     )
                 }
-                Text(stage.message, style = MaterialTheme.typography.bodySmall, color = colors.onErrorContainer)
+                Text(stage.message, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
+                    EnergySecondaryButton(onClick = onRetry, hue = EnergyHue.Coral) {
                         Icon(Icons.Refresh, null, Modifier.padding(end = 6.dp).size(16.dp))
                         Text("Retry")
                     }
-                    TextButton(onClick = onDismissError, shapes = ButtonDefaults.shapes()) {
-                        Text("Dismiss", color = colors.onErrorContainer)
+                    EnergyGhostButton(onClick = onDismissError) {
+                        Text("Dismiss")
                     }
                 }
             }
@@ -121,14 +120,15 @@ internal fun LiveStageCard(
     }
 
     if (stage is OnboardingConnectStage.NeedsPairing) {
-        Surface(
+        GlassPanel(
             shape = RoundedCornerShape(18.dp),
-            color = colors.secondaryContainer,
+            hue = EnergyHue.Gold,
+            glow = { 0.40f },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Pairing code needed", style = MaterialTheme.typography.titleSmall, color = colors.onSecondaryContainer)
-                Text(stage.message, style = MaterialTheme.typography.bodySmall, color = colors.onSecondaryContainer)
+                Text("Pairing code needed", style = MaterialTheme.typography.titleSmall)
+                Text(stage.message, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
         return
@@ -149,17 +149,18 @@ internal fun LiveStageCard(
         else -> ""
     }
 
-    Surface(
+    GlassPanel(
         shape = RoundedCornerShape(18.dp),
-        color = colors.surfaceContainerHigh,
+        hue = if (connectedDone) EnergyHue.Emerald else EnergyHue.Cobalt,
+        glow = { 0.45f },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!connectedDone) {
-                    LoadingIndicator(Modifier.size(28.dp))
+                    EnergyOpenRing(size = 24.dp, strokeWidth = 3.dp, hue = EnergyHue.Cobalt)
                 } else {
-                    Icon(Icons.Done, null, tint = colors.primary, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Done, null, tint = EnergyHue.Emerald.core, modifier = Modifier.size(22.dp))
                 }
                 Text(statusText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.weight(1f))
             }
@@ -182,25 +183,17 @@ internal fun LiveStageCard(
 
 @Composable
 private fun ProgressBadge(label: String, active: Boolean, done: Boolean, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val bg = when {
-        done -> colors.primaryContainer
-        active -> colors.secondaryContainer
-        else -> colors.surfaceContainerHighest
+    val hue = when {
+        done -> EnergyHue.Emerald
+        active -> EnergyHue.Cobalt
+        else -> null
     }
-    val fg = when {
-        done -> colors.onPrimaryContainer
-        active -> colors.onSecondaryContainer
-        else -> colors.onSurfaceVariant
-    }
-    Surface(modifier = modifier, shape = RoundedCornerShape(10.dp), color = bg) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-        )
+    EnergyBadge(
+        modifier = modifier,
+        hue = hue,
+        shape = RoundedCornerShape(10.dp),
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
@@ -224,34 +217,38 @@ internal fun DiscoveredTvsSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("TVs on this Wi-Fi", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-                if (scanning) LoadingIndicator(Modifier.size(18.dp))
+                if (scanning) EnergyOpenRing(size = 18.dp, strokeWidth = 2.5.dp, hue = EnergyHue.Cobalt)
             }
-            TextButton(onClick = onScanTvs, enabled = !scanning && !connecting && localNetworkGranted, shapes = ButtonDefaults.shapes()) {
+            EnergyGhostButton(onClick = onScanTvs, enabled = !scanning && !connecting && localNetworkGranted) {
                 Icon(Icons.Refresh, null, Modifier.padding(end = 4.dp).size(16.dp))
                 Text(if (scanning) "Scanning" else "Scan again")
             }
         }
         if (savedTvs.isNotEmpty()) {
-            savedTvs.forEachIndexed { i, saved ->
-                SegmentedListItem(
-                    onClick = { onConnectSaved(saved) },
-                    shapes = seg(i, savedTvs.size),
-                    colors = segColors(),
-                    enabled = !connecting,
-                    leadingContent = { Icon(Icons.Tv, null) },
-                    trailingContent = { Icon(Icons.Next, null) },
-                    supportingContent = { Text("${saved.address} · Saved TV") },
-                ) { Text(saved.displayName) }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                savedTvs.forEachIndexed { i, saved ->
+                    TvGlassRow(
+                        index = i,
+                        count = savedTvs.size,
+                        onClick = { onConnectSaved(saved) },
+                        enabled = !connecting,
+                        leadingContent = { Icon(Icons.Tv, null) },
+                        trailingContent = { Icon(Icons.Next, null) },
+                        supportingContent = { Text("${saved.address} · Saved TV") },
+                    ) { Text(saved.displayName) }
+                }
             }
         }
         if (candidates.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 candidates.forEachIndexed { i, c ->
-                    SegmentedListItem(
+                    TvGlassRow(
+                        index = i,
+                        count = candidates.size,
                         onClick = { onSelectCandidate(c) },
-                        shapes = seg(i, candidates.size),
-                        colors = segColors(),
                         enabled = !connecting,
+                        hue = if (c.pairing) EnergyHue.Gold else EnergyHue.Cobalt,
+                        glow = 0.25f,
                         leadingContent = { Icon(if (c.pairing) Icons.Link else Icons.Tv, null) },
                         trailingContent = { Icon(Icons.Next, null) },
                         supportingContent = {

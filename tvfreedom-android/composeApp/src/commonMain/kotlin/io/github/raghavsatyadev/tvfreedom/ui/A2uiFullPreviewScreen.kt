@@ -1,8 +1,7 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -12,51 +11,45 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyScaffold
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.StageLight
+import io.github.raghavsatyadev.appkit.energy.energyTopBarColors
 import io.github.raghavsatyadev.tvfreedom.design.Design
 import io.github.raghavsatyadev.tvfreedom.design.Looks
 import kotlin.math.roundToInt
@@ -171,9 +164,7 @@ fun A2uiFullPreviewContent(
         return
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.surface,
+    EnergyScaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -186,29 +177,31 @@ fun A2uiFullPreviewContent(
                         )
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Back, "Back") } },
+                navigationIcon = { EnergyIconButton(onClick = onBack) { Icon(Icons.Back, "Back") } },
                 actions = {
-                    IconButton(onClick = { resetTransform(); horizontal = true }) {
+                    EnergyIconButton(onClick = { resetTransform(); horizontal = true }) {
                         Icon(Icons.Rotate, "Horizontal full screen")
                     }
-                    IconButton(onClick = { onCustomize(design) }, enabled = !busy) {
+                    EnergyIconButton(onClick = { onCustomize(design) }, enabled = !busy) {
                         Icon(Icons.Tune, "Customize in Studio")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = energyTopBarColors(),
             )
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 3.dp) {
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            ) {
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilledTonalButton(
+                    EnergySecondaryButton(
                         onClick = { onCustomize(design) },
                         enabled = !busy,
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Tune, null, Modifier.padding(end = 6.dp))
                         Text("Edit")
@@ -225,17 +218,17 @@ fun A2uiFullPreviewContent(
             }
         },
     ) { pad ->
+        StageLight(hue = { EnergyHue.Violet }, gain = { 0.22f })
         Column(
             Modifier.fillMaxSize().padding(pad),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             shownNotice?.let { Notice(it, Modifier.padding(horizontal = 16.dp)) }
-            // Zoomable cinema stage (pinch 1x-3x, pan, double-tap toggle)
             BoxWithConstraints(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color(0xFF05060A))
+                    .background(Color(0xFF000000))
                     .clipToBounds()
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, drag, gestureZoom, _ ->
@@ -287,23 +280,23 @@ fun A2uiFullPreviewContent(
                     )
                 }
 
-                // Floating zoom + hint pill
-                Surface(
-                    color = Color(0xB811131B),
-                    shape = CircleShape,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp),
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(10.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xB80A0C12))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
                 ) {
                     Text(
                         if (zoom > 1.02f) "${(zoom * 100).roundToInt()}% \u00B7 Drag to pan \u00B7 Double-tap to reset"
                         else "Pinch or double-tap to zoom \u00B7 Tap Horizontal for full screen",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        color = Color.White.copy(alpha = 0.88f),
                     )
                 }
             }
 
-            // Zoom presets + single-line Landscape trigger
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -315,23 +308,19 @@ fun A2uiFullPreviewContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     listOf(1f to "1x", 1.5f to "1.5x", 2f to "2x", 3f to "3x").forEach { (lvl, lbl) ->
-                        FilterChip(
+                        EnergyChip(
                             selected = kotlin.math.abs(zoom - lvl) < 0.15f,
                             onClick = { zoom = lvl; if (lvl <= 1f) pan = Offset.Zero },
                             label = { Text(lbl, maxLines = 1, softWrap = false) },
                         )
                     }
                 }
-                FilledTonalButton(
-                    onClick = { resetTransform(); horizontal = true },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
+                EnergySecondaryButton(onClick = { resetTransform(); horizontal = true }) {
                     Icon(Icons.Rotate, null, Modifier.padding(end = 6.dp))
                     Text("Landscape", maxLines = 1, softWrap = false)
                 }
             }
 
-            // Simulate D-pad focus across the user's real TV apps
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -339,7 +328,7 @@ fun A2uiFullPreviewContent(
             ) {
                 Text("Focus app:", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 previewApps.take(8).forEachIndexed { idx, pkg ->
-                    FilterChip(
+                    EnergyChip(
                         selected = idx == focusedIdx,
                         onClick = { focusedIdx = idx },
                         label = { Text(appLabels[pkg]?.takeIf { it.isNotBlank() } ?: appName(pkg), maxLines = 1) },
@@ -347,35 +336,39 @@ fun A2uiFullPreviewContent(
                 }
             }
 
-            // Quick template switcher rail across all templates + presets + AI looks
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                IconButton(onClick = { stepDesign(-1) }) { Icon(Icons.Prev, "Previous template") }
+                EnergyIconButton(onClick = { stepDesign(-1) }) { Icon(Icons.Prev, "Previous template") }
                 Row(
                     Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     designs.forEach { item ->
                         val selected = item.name == design.name
-                        Surface(
+                        GlassPanel(
                             onClick = { onPick(item) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                            shape = RoundedCornerShape(14.dp),
+                            hue = if (selected) EnergyHue.Violet else null,
+                            glow = { if (selected) 0.55f else 0f },
                         ) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
                                 Text(item.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                 if (item.badge.isNotEmpty()) {
-                                    Text(item.badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Text(
+                                        item.badge,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
                                 }
                             }
                         }
                     }
                 }
-                IconButton(onClick = { stepDesign(1) }) { Icon(Icons.Next, "Next template") }
+                EnergyIconButton(onClick = { stepDesign(1) }) { Icon(Icons.Next, "Next template") }
             }
         }
     }

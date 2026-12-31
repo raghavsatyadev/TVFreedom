@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -13,24 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +27,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.AuroraShape
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySegmentedRow
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.aurora
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.core.Guard
 import io.github.raghavsatyadev.tvfreedom.tv.AppMonitorRow
 import io.github.raghavsatyadev.tvfreedom.tv.AppProc
@@ -98,30 +96,38 @@ fun MonitorContent(
     val info = state.info
     var query by rememberSaveable { mutableStateOf("") }
     var expandedPkg by rememberSaveable { mutableStateOf<String?>(null) }
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
 
     Page(
         title = "Monitor",
         state = state,
         subtitle = state.savedTv?.displayName ?: info?.model,
         onBack = onBack,
+        stageHue = EnergyHue.Cobalt,
         actions = {
-            IconButton(onClick = onRefresh, enabled = !state.busy) { Icon(Icons.Refresh, "Refresh") }
+            EnergyIconButton(onClick = onRefresh, enabled = !state.busy) { Icon(Icons.Refresh, "Refresh") }
         },
     ) {
         item(key = "tabs") {
-            PrimaryTabRow(selectedTabIndex = m.tab) {
-                Tab(selected = m.tab == 0, onClick = { onTab(0) }, text = { Text("This TV") })
-                Tab(selected = m.tab == 1, onClick = { onTab(1) }, text = { Text("By app") })
-            }
+            EnergySegmentedRow(
+                options = listOf("This TV", "By app"),
+                selectedIndex = m.tab.coerceIn(0, 1),
+                onSelect = onTab,
+                hue = EnergyHue.Cobalt,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         if (m.tab == 0) {
             item(key = "rings") {
                 val v = m.vitals
-                val c = MaterialTheme.colorScheme
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
+                val auroraTime = remember { mutableFloatStateOf(0f) }
+                GlassPanel(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aurora(hue = { EnergyHue.Cobalt }, shape = AuroraShape.ARC, time = auroraTime),
+                    hue = EnergyHue.Cobalt,
+                    glow = { 0.35f },
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 8.dp),
@@ -131,14 +137,14 @@ fun MonitorContent(
                             fraction = (v?.cpuPct ?: 0) / 100f,
                             label = "CPU",
                             valueText = "${v?.cpuPct ?: 0}%",
-                            color = c.primary,
+                            hue = EnergyHue.Violet,
                         )
                         VitalRing(
                             fraction = v?.ramPct ?: 0f,
                             label = "Memory",
                             valueText = "${((v?.ramPct ?: 0f) * 100).roundToInt()}%",
                             subText = v?.takeIf { it.ramTotalMb > 0 }?.let { "${it.ramUsedMb}/${it.ramTotalMb} MB" }.orEmpty(),
-                            color = c.secondary,
+                            hue = EnergyHue.Cobalt,
                         )
                         VitalRing(
                             fraction = v?.storagePct ?: 0f,
@@ -147,7 +153,7 @@ fun MonitorContent(
                             subText = v?.takeIf { it.storageTotalMb > 0 }?.let {
                                 "${MonitorParse.oneDecimal(it.storageFreeMb / 1024.0)} GB free"
                             }.orEmpty(),
-                            color = c.tertiary,
+                            hue = EnergyHue.Emerald,
                         )
                     }
                 }
@@ -156,7 +162,7 @@ fun MonitorContent(
                 NetworkChartCard(m.netHistory, m.vitals?.rxKbps ?: 0f, m.vitals?.txKbps ?: 0f)
             }
             if (m.facts.bluetooth.isNotEmpty() || m.facts.usb.isNotEmpty()) {
-                item(key = "dev:label") { GroupLabel("Paired & plugged in") }
+                item(key = "dev:label") { GroupLabel("Paired & plugged in", hue = EnergyHue.Cobalt) }
                 val rows = buildList {
                     m.facts.bluetooth.forEach { d ->
                         add(d.name to (if (d.connected) "Bluetooth · Connected" else "Bluetooth · Paired (${d.address})"))
@@ -165,16 +171,15 @@ fun MonitorContent(
                 }
                 rows.forEachIndexed { i, (title, sub) ->
                     item(key = "dev:$i:$title") {
-                        SegmentedListItem(
-                            onClick = {},
-                            shapes = seg(i, rows.size),
-                            colors = segColors(),
+                        TvGlassRow(
+                            index = i,
+                            count = rows.size,
                             supportingContent = { Text(sub) },
                         ) { Text(title) }
                     }
                 }
             }
-            item(key = "facts:label") { GroupLabel("TV facts") }
+            item(key = "facts:label") { GroupLabel("TV facts", hue = EnergyHue.Cobalt) }
             val factRows = listOfNotNull(
                 info?.let { "Model" to "${it.brand} ${it.model} (${it.device})".trim() },
                 info?.let { "Android" to "Android ${it.android} (API ${it.sdk})" },
@@ -187,19 +192,19 @@ fun MonitorContent(
             )
             factRows.forEachIndexed { i, (k, v) ->
                 item(key = "fact:$k") {
-                    SegmentedListItem(
-                        onClick = {},
-                        shapes = seg(i, factRows.size),
-                        colors = segColors(),
+                    TvGlassRow(
+                        index = i,
+                        count = factRows.size,
                         supportingContent = { Text(v, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) },
                     ) { Text(k, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            item(key = "audit:label") { GroupLabel("Health, OTA drift & benchmark") }
+            item(key = "audit:label") { GroupLabel("Health, OTA drift & benchmark", hue = EnergyHue.Emerald) }
             item(key = "audit:card") {
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                GlassPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    hue = if (m.drift?.hasDrift == true) EnergyHue.Gold else EnergyHue.Emerald,
+                    glow = { 0.30f },
                 ) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
@@ -220,7 +225,7 @@ fun MonitorContent(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             )
                             b.warnings.forEach { w ->
-                                Text("• $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                Text("• $w", style = MaterialTheme.typography.bodySmall, color = coralInk)
                             }
                         }
                         m.drift?.let { d ->
@@ -236,19 +241,19 @@ fun MonitorContent(
                             Text("OTA drift: $status", style = MaterialTheme.typography.bodySmall)
                         }
                         m.firmware?.warnings?.forEach { w ->
-                            Text("• $w", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            Text("• $w", style = MaterialTheme.typography.bodySmall, color = coralInk)
                         }
                     }
                 }
             }
         } else {
             item(key = "app:search") {
-                OutlinedTextField(
+                EnergyTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search apps") },
+                    label = "Search apps",
                     singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    hue = EnergyHue.Cobalt,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -258,9 +263,10 @@ fun MonitorContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MonitorSort.entries.forEach { sort ->
-                        FilterChip(
+                        EnergyChip(
                             selected = m.sort == sort,
                             onClick = { onSort(sort) },
+                            hue = EnergyHue.Cobalt,
                             label = { Text(sort.label) },
                         )
                     }
@@ -268,10 +274,17 @@ fun MonitorContent(
             }
             if (m.loadingApps && m.apps.isEmpty()) {
                 item(key = "app:loading") {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        LoadingIndicator()
-                        Text("Reading running apps, sockets and traffic…", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        EnergyOpenRing(hue = EnergyHue.Cobalt)
+                        Text(
+                            "Reading running apps, sockets and traffic…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -324,64 +337,66 @@ private fun AppMonitorItem(
         if (row.connections.isNotEmpty()) add("${row.connections.size} conn")
     }.joinToString(" · ").ifEmpty { "Idle" }
 
-    Column {
-        SegmentedListItem(
-            onClick = onToggle,
-            shapes = seg(index, total),
-            colors = segColors(),
-            supportingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(summary, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
-                    Text(row.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    AnimatedVisibility(expanded) {
-                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (row.totalBytes > 0L) {
+    TvGlassRow(
+        index = index,
+        count = total,
+        onClick = onToggle,
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(summary, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
+                Text(
+                    row.pkg,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AnimatedVisibility(expanded) {
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (row.totalBytes > 0L) {
+                            Text(
+                                "Data: Down ${MonitorParse.formatBytes(row.rxBytes)} · Up ${MonitorParse.formatBytes(row.txBytes)}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                        if (row.processes.isNotEmpty()) {
+                            Text("Processes (${row.processes.size}):", style = MaterialTheme.typography.labelMedium)
+                            row.processes.take(5).forEach { p ->
                                 Text(
-                                    "Data: Down ${MonitorParse.formatBytes(row.rxBytes)} · Up ${MonitorParse.formatBytes(row.txBytes)}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    "PID ${p.pid} · ${p.rssKb / 1024} MB · ${MonitorParse.oneDecimal(p.cpuPct.toDouble())}% · ${p.name}",
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelSmall,
                                 )
                             }
-                            if (row.processes.isNotEmpty()) {
-                                Text("Processes (${row.processes.size}):", style = MaterialTheme.typography.labelMedium)
-                                row.processes.take(5).forEach { p ->
-                                    Text(
-                                        "PID ${p.pid} · ${p.rssKb / 1024} MB · ${MonitorParse.oneDecimal(p.cpuPct.toDouble())}% · ${p.name}",
-                                        fontFamily = FontFamily.Monospace,
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
+                        }
+                        if (row.connections.isNotEmpty()) {
+                            Text("Connections (${row.connections.size}):", style = MaterialTheme.typography.labelMedium)
+                            row.connections.take(8).forEach { cn ->
+                                Text(
+                                    "${cn.proto} ${cn.remote} (${cn.state})",
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
                             }
-                            if (row.connections.isNotEmpty()) {
-                                Text("Connections (${row.connections.size}):", style = MaterialTheme.typography.labelMedium)
-                                row.connections.take(8).forEach { cn ->
-                                    Text(
-                                        "${cn.proto} ${cn.remote} (${cn.state})",
-                                        fontFamily = FontFamily.Monospace,
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EnergyGhostButton(onClick = onOpen) {
+                                Icon(Icons.Play, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open")
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = onOpen, shapes = ButtonDefaults.shapes()) {
-                                    Icon(Icons.Play, null, Modifier.size(ButtonDefaults.IconSize))
-                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                    Text("Open")
-                                }
-                                if (!protected) {
-                                    TextButton(onClick = onStop, shapes = ButtonDefaults.shapes()) {
-                                        Icon(Icons.Stop, null, Modifier.size(ButtonDefaults.IconSize))
-                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                        Text("Force stop")
-                                    }
+                            if (!protected) {
+                                EnergyGhostButton(onClick = onStop, hue = EnergyHue.Coral) {
+                                    Icon(Icons.Stop, null, Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Force stop")
                                 }
                             }
                         }
                     }
                 }
-            },
-        ) { Text(appName(row.pkg)) }
-    }
+            }
+        },
+    ) { Text(appName(row.pkg)) }
 }
 
 @Preview(name = "Monitor dark", showBackground = true)
@@ -420,14 +435,14 @@ private fun MonitorPreviewSample(darkTheme: Boolean) {
             txBytes = 12_000_000L,
             processes = listOf(AppProc(2104, 10042, 11.4f, 250_880, "com.netflix.ninja")),
             connections = listOf(NetConn("TCP", "52.84.12.40:443", "ESTABLISHED", 10042)),
-        )
+        ),
     )
     TvFreedomTheme(darkTheme = darkTheme) {
         MonitorContent(
             state = UiState(
                 info = PREVIEW_INFO,
                 monitor = MonitorUi(vitals = PREVIEW_VITALS, facts = facts, netHistory = pts, apps = apps),
-            )
+            ),
         )
     }
 }

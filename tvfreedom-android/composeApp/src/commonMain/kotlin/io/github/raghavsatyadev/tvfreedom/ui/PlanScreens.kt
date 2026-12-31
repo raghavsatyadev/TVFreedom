@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,16 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.core.Breakage
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
@@ -53,7 +50,9 @@ fun PlanScreen(vm: TvFreedomViewModel) {
         onBack = { if (manage) manage = false else vm.go(Screen.TV) },
         actions = {
             if (!manage && plan != null) {
-                IconButton(onClick = vm::refreshPlan, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh plan") }
+                EnergyIconButton(onClick = vm::refreshPlan, enabled = !s.busy) {
+                    Icon(Icons.Refresh, "Refresh plan")
+                }
             }
         },
         bottomBar = plan?.takeIf { it.remove.isNotEmpty() || s.extraPickedPkgs.isNotEmpty() || s.homeDraft != null || s.extrasDraft != null }?.let {
@@ -74,10 +73,10 @@ fun PlanScreen(vm: TvFreedomViewModel) {
         moreRows(vm)
         item(key = "pickers:label") { GroupLabel("Choose apps") }
         item(key = "pickers:brand") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 0,
+                count = 2,
                 onClick = { showBrandPicker = true },
-                shapes = seg(0, 2),
-                colors = segColors(),
                 enabled = !s.busy && s.planFacts != null,
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
@@ -85,21 +84,25 @@ fun PlanScreen(vm: TvFreedomViewModel) {
             ) { Text("Pick from a brand's lists") }
         }
         item(key = "pickers:manual") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 1,
+                count = 2,
                 onClick = { showManualPicker = true },
-                shapes = seg(1, 2),
-                colors = segColors(),
                 enabled = !s.busy && s.planFacts != null,
                 leadingContent = { Icon(Icons.Apps, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = {
-                    Text(if (s.extraPickedPkgs.isEmpty()) "Choose any non-protected app on this TV"
-                    else "${s.extraPickedPkgs.size} chosen by hand")
+                    Text(
+                        if (s.extraPickedPkgs.isEmpty()) "Choose any non-protected app on this TV"
+                        else "${s.extraPickedPkgs.size} chosen by hand",
+                    )
                 },
             ) { Text("Pick apps by hand") }
         }
         item(key = "manage") {
-            TextButton(onClick = { manage = true }, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text("Manage details & extras") }
+            EnergyGhostButton(onClick = { manage = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Manage details & extras")
+            }
         }
     }
     if (confirm && plan != null) TypedConfirm(
@@ -124,15 +127,24 @@ fun PlanScreen(vm: TvFreedomViewModel) {
 
 @Composable
 private fun Headline(plan: Plan, count: Int, skipped: Set<String>) {
-    // Apps someone installed are named here: a tap must never take one off unseen.
     val theirs = plan.remove.count { it.pkg in plan.userApps && it.pkg !in skipped }
-    Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Text("$count", style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
-        Text(if (count == 1) "thing to switch off" else "things to switch off",
-            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (theirs > 0) Text("$theirs of them installed by someone", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error)
+        Text(
+            if (count == 1) "thing to switch off" else "things to switch off",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (theirs > 0) Text(
+            "$theirs of them installed by someone",
+            style = MaterialTheme.typography.bodyMedium,
+            color = coralInk,
+        )
     }
 }
 
@@ -144,28 +156,31 @@ private fun LazyListScope.group(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
         val on = phase in vm.state.phases
         val skipped = vm.state.skippedPkgs
         val ticked = rows.count { it.pkg !in skipped }
-        Column {
-            SegmentedListItem(
+        val goldInk = if (isDarkEnergy) EnergyHue.Gold.darkInk else EnergyHue.Gold.ink
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            TvGlassRow(
+                index = 0,
+                count = if (open) rows.size + 1 else 1,
                 onClick = { open = !open },
-                shapes = seg(0, if (open) rows.size + 1 else 1),
-                colors = segColors(),
                 enabled = !vm.state.busy,
+                hue = if (on) EnergyHue.Violet else null,
+                glow = 0.25f,
                 supportingContent = { Text(if (ticked == rows.size) "${rows.size}" else "$ticked of ${rows.size}") },
-                trailingContent = { Switch(on, { vm.togglePhase(phase) }, enabled = !vm.state.busy) },
+                trailingContent = { EnergySwitch(checked = on, onCheckedChange = { vm.togglePhase(phase) }, enabled = !vm.state.busy) },
             ) { Text(groupTitle(phase)) }
             if (open) rows.forEachIndexed { i, r ->
                 val checked = r.pkg !in skipped
                 val warn = Breakage.warning(r.pkg)
-                SegmentedListItem(
+                TvGlassRow(
+                    index = i + 1,
+                    count = rows.size + 1,
                     onClick = { if (on && !vm.state.busy) vm.togglePlanApp(r.pkg) },
-                    shapes = seg(i + 1, rows.size + 1),
-                    colors = segColors(),
                     enabled = on,
                     leadingContent = {
-                        Checkbox(checked = checked && on, onCheckedChange = { vm.togglePlanApp(r.pkg) }, enabled = on && !vm.state.busy)
+                        EnergyCheckbox(checked = checked && on, onCheckedChange = { vm.togglePlanApp(r.pkg) }, enabled = on && !vm.state.busy)
                     },
                     trailingContent = {
-                        IconButton(onClick = { vm.ignorePlanApp(r.pkg) }, enabled = !vm.state.busy) {
+                        EnergyIconButton(onClick = { vm.ignorePlanApp(r.pkg) }, enabled = !vm.state.busy) {
                             Icon(Icons.Block, "Stop suggesting")
                         }
                     },
@@ -179,11 +194,15 @@ private fun LazyListScope.group(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
                                 Text(r.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                             }
                             if (r.action == UNINSTALL || r.pkg in plan.userApps) {
-                                Text(listOfNotNull("Removed".takeIf { r.action == UNINSTALL },
-                                    "Someone installed it".takeIf { r.pkg in plan.userApps }).joinToString(" · "))
+                                Text(
+                                    listOfNotNull(
+                                        "Removed".takeIf { r.action == UNINSTALL },
+                                        "Someone installed it".takeIf { r.pkg in plan.userApps },
+                                    ).joinToString(" · "),
+                                )
                             }
                             if (warn != null) {
-                                Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
+                                Text(warn, color = goldInk, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     },
@@ -199,12 +218,13 @@ private fun LazyListScope.manualGroup(vm: TvFreedomViewModel) {
     picked.forEachIndexed { i, pkg ->
         item(key = "manual:$pkg") {
             val warn = Breakage.warning(pkg)
-            SegmentedListItem(
+            val goldInk = if (isDarkEnergy) EnergyHue.Gold.darkInk else EnergyHue.Gold.ink
+            TvGlassRow(
+                index = i,
+                count = picked.size,
                 onClick = { vm.toggleManualApp(pkg) },
-                shapes = seg(i, picked.size),
-                colors = segColors(),
                 enabled = !vm.state.busy,
-                trailingContent = { IconButton(onClick = { vm.toggleManualApp(pkg) }) { Icon(Icons.Close, "Remove") } },
+                trailingContent = { EnergyIconButton(onClick = { vm.toggleManualApp(pkg) }) { Icon(Icons.Close, "Remove") } },
                 supportingContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,7 +234,7 @@ private fun LazyListScope.manualGroup(vm: TvFreedomViewModel) {
                             )
                             Text(pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                         }
-                        if (warn != null) Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
+                        if (warn != null) Text(warn, color = goldInk, style = MaterialTheme.typography.bodySmall)
                     }
                 },
             ) { Text(appName(pkg), style = MaterialTheme.typography.bodyMedium) }
@@ -231,10 +251,14 @@ private fun LazyListScope.moreRows(vm: TvFreedomViewModel) {
     rows.forEachIndexed { i, p ->
         item(key = "more:$p") {
             val on = p in s.phases
-            SegmentedListItem(checked = on, onCheckedChange = { vm.togglePhase(p) }, shapes = seg(i, rows.size), colors = segColors(),
+            TvToggleRow(
+                index = i,
+                count = rows.size,
+                checked = on,
+                onCheckedChange = { vm.togglePhase(p) },
                 enabled = !s.busy,
                 leadingContent = { Icon(when (p) { 4 -> Icons.Home; 5 -> Icons.Clock; else -> Icons.Settings }, null) },
-                trailingContent = { Switch(on, null) }) { Text(groupTitle(p)) }
+            ) { Text(groupTitle(p)) }
         }
     }
 }
@@ -245,10 +269,24 @@ fun RunScreen(vm: TvFreedomViewModel) {
     val s = vm.state
     var showLog by rememberSaveable { mutableStateOf(false) }
     val outcome = s.outcome
-    Page(if (s.busy) "Working" else outcome?.headline ?: "Done", s, onBack = { vm.go(Screen.TV) }.takeIf { !s.busy }) {
+    val stageHue = when {
+        s.busy -> EnergyHue.Cobalt
+        outcome?.ok == true -> EnergyHue.Emerald
+        outcome?.ok == false -> EnergyHue.Coral
+        else -> EnergyHue.Violet
+    }
+    Page(
+        title = if (s.busy) "Working" else outcome?.headline ?: "Done",
+        state = s,
+        onBack = { vm.go(Screen.TV) }.takeIf { !s.busy },
+        stageHue = stageHue,
+    ) {
         if (s.busy) item(key = "keep_open") {
-            Text("Keep this app open.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Keep this app open.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (s.runSteps.isNotEmpty()) {
             val failed = s.runPhase.takeIf { !s.busy && outcome?.ok == false }
@@ -258,7 +296,7 @@ fun RunScreen(vm: TvFreedomViewModel) {
             item(key = "outcome") { OutcomeView(outcome.ok, outcome.headline, outcome.body) }
             outcome.ramAfter?.let { after -> item(key = "ram") { RamCard(outcome.ramBefore, after) } }
             outcome.screen?.let { file -> item(key = "shot") { TvScreenshot(remember(file) { vm.readBytes(file) }) } }
-            item(key = "done") { MainAction("Done", Icons.Done) { vm.go(Screen.TV) } }
+            item(key = "done") { MainAction("Done", Icons.Done, hue = if (outcome.ok) EnergyHue.Emerald else EnergyHue.Violet) { vm.go(Screen.TV) } }
             if (!outcome.ok) item(key = "restore") { SecondAction("Restore", Icons.History, modifier = Modifier.fillMaxWidth(), onClick = vm::openRestore) }
         }
         details(s.log, showLog) { showLog = !showLog }

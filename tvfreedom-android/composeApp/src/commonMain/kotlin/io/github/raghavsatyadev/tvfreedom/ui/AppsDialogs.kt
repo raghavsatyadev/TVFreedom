@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.Image
@@ -14,15 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,9 +27,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.OnEnergy
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.appkit.motion.animateCountUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvApp
 import kotlin.math.roundToInt
@@ -53,10 +51,10 @@ internal fun OffFilterChip(
     val animated by animateCountUp(count)
     val shown = animated.roundToInt().coerceAtLeast(0)
     val scheme = MaterialTheme.colorScheme
-    val pillBg = if (selected) scheme.primary else scheme.secondaryContainer
-    val pillFg = if (selected) scheme.onPrimary else scheme.onSecondaryContainer
+    val pillBg = if (selected) OnEnergy.copy(alpha = 0.16f) else scheme.surfaceContainerHigh
+    val pillFg = if (selected) OnEnergy else scheme.onSurface
 
-    FilterChip(
+    EnergyChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
@@ -100,10 +98,11 @@ internal fun AppFlightBadge(
     disabled: Boolean,
 ) {
     val bmp = remember(iconPng) { iconPng?.let { decodeImage(it, 64) } }
-    val scheme = MaterialTheme.colorScheme
-    val bg = if (disabled) scheme.secondaryContainer else scheme.primaryContainer
-    val fg = if (disabled) scheme.onSecondaryContainer else scheme.onPrimaryContainer
-    val stroke = if (disabled) scheme.outlineVariant else scheme.primary.copy(alpha = 0.45f)
+    val hue = if (disabled) EnergyHue.Gold else EnergyHue.Emerald
+    val dark = isDarkEnergy
+    val bg = hue.core.copy(alpha = if (dark) 0.24f else 0.14f)
+    val fg = if (dark) hue.darkInk else hue.ink
+    val stroke = hue.darkInk.copy(alpha = 0.45f)
 
     Row(
         modifier = Modifier
@@ -140,7 +139,7 @@ internal fun AppFlightBadge(
     }
 }
 
-/** Empty-state card shown when the active filter or search query matches no TV apps. */
+/** Empty-state glass card shown when the active filter or search query matches no TV apps. */
 @Composable
 internal fun AppsEmptyState(
     filter: AppFilter,
@@ -155,10 +154,7 @@ internal fun AppsEmptyState(
         filter == AppFilter.USER -> "No apps you installed yet."
         else -> "No apps found."
     }
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
+    GlassPanel(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,7 +168,7 @@ internal fun AppsEmptyState(
                 textAlign = TextAlign.Center,
             )
             if (q.isNotEmpty() || filter != AppFilter.ALL) {
-                TextButton(onClick = onReset, shapes = ButtonDefaults.shapes()) {
+                EnergyGhostButton(onClick = onReset) {
                     Text(if (q.isNotEmpty()) "Clear search" else "Show all apps")
                 }
             }
@@ -187,30 +183,32 @@ internal fun AppToggleConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
+    EnergyDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
+        hue = if (app.isDisabled) EnergyHue.Emerald else EnergyHue.Gold,
         icon = { Icon(if (app.isDisabled) Icons.Done else Icons.Block, null) },
         title = { Text(if (app.isDisabled) "Turn on ${app.label}?" else "Turn off ${app.label}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (app.isDisabled) "${app.pkg} will be turned back on."
-                    else "${app.pkg} will be disabled (never uninstalled). You can undo this in Restore anytime."
+                    else "${app.pkg} will be disabled (never uninstalled). You can undo this in Restore anytime.",
                 )
                 if (!app.isDisabled && app.breakageWarning != null) {
-                    Text(app.breakageWarning, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(app.breakageWarning, color = coralInk, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, shapes = ButtonDefaults.shapes()) {
+            EnergyButton(onClick = onConfirm, hue = if (app.isDisabled) EnergyHue.Emerald else EnergyHue.Violet) {
                 Text(if (app.isDisabled) "Turn on" else "Turn off")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            EnergyGhostButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
@@ -222,25 +220,19 @@ internal fun AppUninstallConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    EnergyDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
+        hue = EnergyHue.Coral,
+        icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.core) },
         title = { Text("Uninstall ${app.label}?") },
         text = { Text("Removes ${app.pkg} and its data from this TV. You can reinstall it later from the store or an APK.") },
         confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-                shapes = ButtonDefaults.shapes(),
-            ) { Text("Uninstall") }
+            EnergyButton(onClick = onConfirm, hue = EnergyHue.Coral) { Text("Uninstall") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            EnergyGhostButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }
@@ -256,12 +248,13 @@ internal fun InstallInspectDialog(
 ) {
     val m = pending.meta
     val old = pending.installed
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
     val summary = when {
         old == null -> "New app (${m.versionName.ifEmpty { "v${m.versionCode}" }})."
         pending.isDowngrade -> "Older version than on the TV (${old.versionName.ifEmpty { old.versionCode }} → ${m.versionName.ifEmpty { m.versionCode }})."
         else -> "Updates the TV's copy from ${old.versionName.ifEmpty { old.versionCode }} to ${m.versionName.ifEmpty { m.versionCode }}. Its settings stay."
     }
-    AlertDialog(
+    EnergyDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = { if (!busy) onDismiss() },
@@ -269,7 +262,7 @@ internal fun InstallInspectDialog(
         title = { Text("Install ${m.label}?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(summary, color = if (pending.isDowngrade) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                Text(summary, color = if (pending.isDowngrade) coralInk else MaterialTheme.colorScheme.onSurface)
                 Text(
                     m.pkg,
                     fontFamily = FontFamily.Monospace,
@@ -288,12 +281,12 @@ internal fun InstallInspectDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onInstall, enabled = !busy, shapes = ButtonDefaults.shapes()) {
+            EnergyButton(onClick = onInstall, enabled = !busy) {
                 Text(if (pending.isUpdate) "Update" else "Install")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+            EnergyGhostButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
         },
     )
 }

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
@@ -8,23 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,12 +23,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
+import io.github.raghavsatyadev.appkit.energy.EnergySheet
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.tv.FileOps
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.TvFile
 import io.github.raghavsatyadev.tvfreedom.tv.TvFileKind
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.DialogProperties
 
 /** Stateful shell for TV file browser and Wi-Fi transfer. */
 @Composable
@@ -79,6 +77,7 @@ fun FilesContent(
     var sheetFile by remember { mutableStateOf<TvFile?>(null) }
     var confirmDelete by remember { mutableStateOf<TvFile?>(null) }
     var confirmVlcDownload by remember { mutableStateOf(false) }
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
 
     val canGoUp = f.currentDir.trimEnd('/') != "/sdcard" && f.currentDir.trimEnd('/') != "/storage/emulated/0" &&
         FileOps.QUICK_FOLDERS.none { it.second == f.currentDir.trimEnd('/') }
@@ -88,9 +87,10 @@ fun FilesContent(
         state = state,
         subtitle = f.currentDir,
         onBack = onBack,
+        stageHue = EnergyHue.Cobalt,
         actions = {
-            if (canGoUp) IconButton(onClick = onGoParent, enabled = !state.busy) { Icon(Icons.Up, "Parent folder") }
-            IconButton(onClick = { onBrowse(f.currentDir) }, enabled = !state.busy && !f.loading) { Icon(Icons.Refresh, "Refresh") }
+            if (canGoUp) EnergyIconButton(onClick = onGoParent, enabled = !state.busy) { Icon(Icons.Up, "Parent folder") }
+            EnergyIconButton(onClick = { onBrowse(f.currentDir) }, enabled = !state.busy && !f.loading) { Icon(Icons.Refresh, "Refresh") }
         },
         fab = Fab("Send to TV", Icons.Upload, onPickFiles),
     ) {
@@ -100,9 +100,10 @@ fun FilesContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FileOps.QUICK_FOLDERS.forEach { (label, path) ->
-                    FilterChip(
+                    EnergyChip(
                         selected = f.currentDir.trimEnd('/') == path,
                         onClick = { onBrowse(path) },
+                        hue = EnergyHue.Cobalt,
                         label = { Text(label) },
                     )
                 }
@@ -110,14 +111,10 @@ fun FilesContent(
         }
         if (f.transferProgress != null) {
             item(key = "transfer") {
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                ) {
+                GlassPanel(modifier = Modifier.fillMaxWidth(), hue = EnergyHue.Cobalt, glow = { 0.45f }) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(f.transferLabel.ifEmpty { "Transferring…" }, style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        WavyBar(f.transferProgress, Modifier.fillMaxWidth())
+                        Text(f.transferLabel.ifEmpty { "Transferring…" }, style = MaterialTheme.typography.titleMedium)
+                        WavyBar(f.transferProgress, Modifier.fillMaxWidth(), hue = EnergyHue.Cobalt)
                     }
                 }
             }
@@ -125,15 +122,12 @@ fun FilesContent(
         if (f.loading && f.files.isEmpty()) {
             item(key = "loading") {
                 Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    LoadingIndicator()
+                    EnergyOpenRing(hue = EnergyHue.Cobalt)
                 }
             }
         } else if (!f.loading && f.files.isEmpty()) {
             item(key = "empty") {
-                Card(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                ) {
+                GlassPanel(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         Modifier.fillMaxWidth().padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -141,20 +135,21 @@ fun FilesContent(
                     ) {
                         ShapeBadge(Icons.Folder, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer, size = 72)
                         Text("This folder is empty", style = MaterialTheme.typography.headlineSmall)
-                        Text("Tap Send to TV to copy videos, music, pictures or APKs from this phone.",
-                            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Tap Send to TV to copy videos, music, pictures or APKs from this phone.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
         }
         f.files.forEachIndexed { i, file ->
             item(key = "file:${file.path}") {
-                SegmentedListItem(
-                    onClick = {
-                        if (file.isDir) onBrowse(file.path) else sheetFile = file
-                    },
-                    shapes = seg(i, f.files.size),
-                    colors = segColors(),
+                TvGlassRow(
+                    index = i,
+                    count = f.files.size,
+                    onClick = { if (file.isDir) onBrowse(file.path) else sheetFile = file },
                     enabled = !state.busy,
                     leadingContent = { Icon(fileIcon(file.kind), null) },
                     trailingContent = { Icon(if (file.isDir) Icons.Next else Icons.More, null) },
@@ -169,64 +164,65 @@ fun FilesContent(
     }
 
     sheetFile?.let { file ->
-        ModalBottomSheet(onDismissRequest = { sheetFile = null }) {
+        EnergySheet(onDismissRequest = { sheetFile = null }, hue = EnergyHue.Cobalt) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(file.name, style = MaterialTheme.typography.titleLarge)
-                Text("${MonitorParse.formatBytes(file.sizeBytes)} · ${file.path}",
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "${MonitorParse.formatBytes(file.sizeBytes)} · ${file.path}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 val openable = file.kind in setOf(TvFileKind.VIDEO, TvFileKind.AUDIO, TvFileKind.IMAGE, TvFileKind.APK)
                 val n = if (openable) 3 else 2
                 var idx = 0
-                if (openable) {
-                    SegmentedListItem(
-                        onClick = { sheetFile = null; onOpenFile(file) },
-                        shapes = seg(idx++, n),
-                        colors = segColors(),
-                        leadingContent = { Icon(if (file.kind == TvFileKind.APK) Icons.Upload else Icons.Play, null) },
-                    ) { Text(if (file.kind == TvFileKind.APK) "Install on TV" else "Open on TV") }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (openable) {
+                        TvGlassRow(
+                            index = idx++,
+                            count = n,
+                            onClick = { sheetFile = null; onOpenFile(file) },
+                            leadingContent = { Icon(if (file.kind == TvFileKind.APK) Icons.Upload else Icons.Play, null) },
+                        ) { Text(if (file.kind == TvFileKind.APK) "Install on TV" else "Open on TV") }
+                    }
+                    TvGlassRow(
+                        index = idx++,
+                        count = n,
+                        onClick = { sheetFile = null; onSaveFile(file) },
+                        leadingContent = { Icon(Icons.Download, null) },
+                    ) { Text("Save to your phone") }
+                    TvGlassRow(
+                        index = idx,
+                        count = n,
+                        onClick = { sheetFile = null; confirmDelete = file },
+                        hue = EnergyHue.Coral,
+                        glow = 0.25f,
+                        leadingContent = { Icon(Icons.Delete, null, tint = coralInk) },
+                    ) { Text("Delete on TV", color = coralInk) }
                 }
-                SegmentedListItem(
-                    onClick = { sheetFile = null; onSaveFile(file) },
-                    shapes = seg(idx++, n),
-                    colors = segColors(),
-                    leadingContent = { Icon(Icons.Download, null) },
-                ) { Text("Save to your phone") }
-                SegmentedListItem(
-                    onClick = { sheetFile = null; confirmDelete = file },
-                    shapes = seg(idx, n),
-                    colors = segColors(),
-                    leadingContent = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                ) { Text("Delete on TV", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
 
     confirmDelete?.let { file ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmDelete = null },
-            icon = { Icon(Icons.Delete, null, tint = MaterialTheme.colorScheme.error) },
+            hue = EnergyHue.Coral,
+            icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.core) },
             title = { Text("Delete ${file.name}?") },
             text = { Text("Permanently removes ${file.path} from the TV.") },
             confirmButton = {
-                Button(
-                    onClick = { confirmDelete = null; onDeleteFile(file) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text("Delete") }
+                EnergyButton(onClick = { confirmDelete = null; onDeleteFile(file) }, hue = EnergyHue.Coral) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyGhostButton(onClick = { confirmDelete = null }) { Text("Cancel") }
             },
         )
     }
 
     f.offerVlcFor?.let { file ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissVlc,
@@ -234,19 +230,19 @@ fun FilesContent(
             title = { Text("No player on the TV") },
             text = { Text("Nothing on this TV can play ${file.name}. Install VLC from the TV's store, or download the signed official VLC APK from VideoLAN?") },
             confirmButton = {
-                Button(onClick = { confirmVlcDownload = true }, shapes = ButtonDefaults.shapes()) { Text("Get from VideoLAN") }
+                EnergyButton(onClick = { confirmVlcDownload = true }) { Text("Get from VideoLAN") }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onVlcStore, shapes = ButtonDefaults.shapes()) { Text("Open TV store") }
-                    TextButton(onClick = onDismissVlc, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                    EnergyGhostButton(onClick = onVlcStore) { Text("Open TV store") }
+                    EnergyGhostButton(onClick = onDismissVlc) { Text("Cancel") }
                 }
             },
         )
     }
 
     if (confirmVlcDownload) {
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmVlcDownload = false },
@@ -254,10 +250,10 @@ fun FilesContent(
             title = { Text("Download VLC from VideoLAN?") },
             text = { Text("TVFreedom will download the official VLC APK from get.videolan.org and verify VideoLAN's signing key before installing it on your TV.") },
             confirmButton = {
-                Button(onClick = { confirmVlcDownload = false; onVlcDownload() }, shapes = ButtonDefaults.shapes()) { Text("Download & install") }
+                EnergyButton(onClick = { confirmVlcDownload = false; onVlcDownload() }) { Text("Download & install") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmVlcDownload = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyGhostButton(onClick = { confirmVlcDownload = false }) { Text("Cancel") }
             },
         )
     }

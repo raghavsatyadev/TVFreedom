@@ -1,13 +1,6 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,20 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,10 +20,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySlider
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.tvfreedom.design.A2uiCatalog
 import io.github.raghavsatyadev.tvfreedom.design.A2uiCodec
 import io.github.raghavsatyadev.tvfreedom.design.A2uiDocument
@@ -81,8 +67,8 @@ internal fun LayoutTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
             }
         }
         if (children.size > 1) {
-            Text("Section order", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            GroupLabel("Section order")
+            GlassPanel(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     children.forEachIndexed { i, cid ->
                         val node = doc.node(cid)
@@ -98,10 +84,10 @@ internal fun LayoutTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { onChange(A2uiEditor.moveRootChild(doc, cid, -1)) }, enabled = i > 0) {
+                            EnergyIconButton(onClick = { onChange(A2uiEditor.moveRootChild(doc, cid, -1)) }, enabled = i > 0) {
                                 Icon(Icons.Up, "Move up")
                             }
-                            IconButton(onClick = { onChange(A2uiEditor.moveRootChild(doc, cid, 1)) }, enabled = i < children.lastIndex) {
+                            EnergyIconButton(onClick = { onChange(A2uiEditor.moveRootChild(doc, cid, 1)) }, enabled = i < children.lastIndex) {
                                 Icon(Icons.Down, "Move down")
                             }
                         }
@@ -119,13 +105,12 @@ internal fun HeaderTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
     val spot = doc.firstOf("FocusSpotlight")
     val pills = bar?.strList("pills").orEmpty().filterNot { it == "bluetooth" }.ifEmpty { listOf("inputs", "wifi", "settings") }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        OutlinedTextField(
+        EnergyTextField(
             value = doc.dataStr("customLabel"),
             onValueChange = { onChange(A2uiEditor.setCustomLabel(doc, it)) },
-            label = { Text("Custom room or TV label") },
-            placeholder = { Text("Living Room · Home Theater") },
+            label = "Custom room or TV label",
+            placeholder = "Living Room · Home Theater",
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
             modifier = Modifier.fillMaxWidth(),
         )
         if (clock != null) {
@@ -179,7 +164,7 @@ internal fun AppsTab(doc: A2uiDocument, onChange: (A2uiDocument) -> Unit) {
         }
         if (mode != "vrail" && mode != "list") {
             val safeCols = cols.coerceIn(2, 7)
-            SliderRow("Apps per row", safeCols.toFloat(), 2f..7f, steps = 4, label = "$safeCols columns") { v ->
+            SliderRow("Apps per row", safeCols.toFloat(), 2f..7f, label = "$safeCols columns") { v ->
                 onChange(A2uiEditor.updateFirst(doc, "AppGrid") { withInt("columns", v.roundToInt()) })
             }
         }
@@ -227,29 +212,30 @@ internal fun AiJsonTab(
     var jsonError by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Refine this A2UI layout with AI", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        GroupLabel("Refine this A2UI layout with AI")
         if (!aiReady) {
-            Text("Connect Claude in Settings (Termux or API key) to iterate on this A2UI surface with prompts.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onClick = onOpenSettings, shapes = ButtonDefaults.shapes()) {
+            Text(
+                "Connect Claude in Settings (Termux or API key) to iterate on this A2UI surface with prompts.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            EnergySecondaryButton(onClick = onOpenSettings) {
                 Icon(Icons.Settings, null, Modifier.padding(end = 8.dp))
                 Text("Open AI Settings")
             }
         } else {
-            OutlinedTextField(
+            EnergyTextField(
                 value = tweak,
                 onValueChange = { tweak = it },
                 enabled = !busy,
-                minLines = 2,
-                label = { Text("Describe what to change") },
-                placeholder = { Text("Move clock to left split panel, pure OLED black, warm amber rings") },
-                shape = MaterialTheme.shapes.extraLarge,
+                singleLine = false,
+                label = "Describe what to change",
+                placeholder = "Move clock to left split panel, pure OLED black, warm amber rings",
                 modifier = Modifier.fillMaxWidth(),
             )
-            FilledTonalButton(
+            EnergySecondaryButton(
                 onClick = { if (tweak.isNotBlank()) { onAskAiTweak(tweak); tweak = "" } },
                 enabled = !busy && tweak.isNotBlank(),
-                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Send, null, Modifier.padding(end = 8.dp))
@@ -258,25 +244,23 @@ internal fun AiJsonTab(
         }
 
         Spacer(Modifier.height(4.dp))
-        Text("A2UI v1.0 JSON source", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        OutlinedTextField(
+        GroupLabel("A2UI v1.0 JSON source")
+        EnergyTextField(
             value = rawText,
             onValueChange = { localRaw = it; onRawJsonChange(it); jsonError = "" },
-            minLines = 8,
+            singleLine = false,
             maxLines = 14,
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             isError = jsonError.isNotEmpty(),
-            supportingText = if (jsonError.isNotEmpty()) { { Text(jsonError) } } else null,
-            shape = MaterialTheme.shapes.large,
+            supportingText = jsonError.takeIf { it.isNotEmpty() },
             modifier = Modifier.fillMaxWidth(),
         )
-        FilledTonalButton(
+        EnergySecondaryButton(
             onClick = {
                 A2uiCodec.parse(rawText)
                     .onSuccess { jsonError = ""; onApplyRawJson(it) }
                     .onFailure { jsonError = it.message ?: "Invalid A2UI JSON" }
             },
-            shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(Icons.Done, null, Modifier.padding(end = 8.dp))
@@ -288,11 +272,11 @@ internal fun AiJsonTab(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipSection(title: String, items: List<String>, selected: String, onPick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupLabel(title)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { item ->
-                FilterChip(
+                EnergyChip(
                     selected = item.equals(selected, ignoreCase = true),
                     onClick = { onPick(item) },
                     label = { Text(item.replaceFirstChar { it.uppercase() }) },
@@ -305,11 +289,11 @@ private fun ChipSection(title: String, items: List<String>, selected: String, on
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MultiChipSection(title: String, items: List<String>, selected: Set<String>, onToggle: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupLabel(title)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { item ->
-                FilterChip(
+                EnergyChip(
                     selected = item in selected,
                     onClick = { onToggle(item) },
                     label = { Text(item.replaceFirstChar { it.uppercase() }) },
@@ -322,8 +306,8 @@ private fun MultiChipSection(title: String, items: List<String>, selected: Set<S
 @Composable
 private fun ToggleGroup(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        GroupLabel(title)
+        GlassPanel(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) { content() }
         }
     }
@@ -331,19 +315,25 @@ private fun ToggleGroup(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        EnergySwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
 @Composable
-private fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, label: String, onValueChange: (Float) -> Unit) {
-    Column {
+private fun SliderRow(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    label: String,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(value = value, onValueChange = onValueChange, valueRange = range, steps = steps)
+        EnergySlider(value = value, onValueChange = onValueChange, valueRange = range)
     }
 }

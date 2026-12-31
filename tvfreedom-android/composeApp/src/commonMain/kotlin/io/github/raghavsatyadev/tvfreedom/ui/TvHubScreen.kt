@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package io.github.raghavsatyadev.tvfreedom.ui
 
@@ -9,22 +9,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,19 +25,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.components.OverflowMenu
 import io.github.raghavsatyadev.appkit.components.OverflowMenuItem
+import io.github.raghavsatyadev.appkit.energy.AuroraShape
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySheet
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.aurora
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 
 /** Thin stateful shell for the connected TV hero home screen. */
 @Composable
 fun TvScreen(vm: TvFreedomViewModel) {
     val s = vm.state
-    // While the hub shrinks back into its saved-TV row after a disconnect, it keeps drawing this TV.
     val leaving = s.screen != Screen.TV
     val lastInfo = held(s.info)
     val lastSaved = held(s.savedTv)
@@ -83,7 +82,6 @@ private class Held<T : Any> {
     var value: T? = null
 }
 
-/** The last non-null [value] this entry saw (no recomposition of its own: a plain holder). */
 @Composable
 private fun <T : Any> held(value: T?): T? {
     val holder = remember { Held<T>() }
@@ -91,7 +89,6 @@ private fun <T : Any> held(value: T?): T? {
     return holder.value
 }
 
-/** Opens the hub tool [screen] the way its own button always has. */
 private fun TvFreedomViewModel.openHubTool(screen: Screen) {
     when (screen) {
         Screen.MONITOR -> openMonitor()
@@ -108,7 +105,6 @@ private fun TvFreedomViewModel.openHubTool(screen: Screen) {
     }
 }
 
-/** A tool row inside the secondary TV Tools sheet. */
 private class HubTool(val screen: Screen, val title: String, val detail: String, val icon: ImageVector)
 
 private val ManageTools = listOf(
@@ -131,10 +127,7 @@ private val UpdateOrigin = ContainerOrigin(HUB_UPDATE_KEY, UPDATE_CORNER)
 private val DesignsRowOrigin = ContainerOrigin(hubRowKey(Screen.DESIGNS), ROW_CORNER)
 
 /**
- * Focused, de-convoluted Home screen for a connected TV:
- * 1. Connected TV status hero card + live vitals summary
- * 2. ONE clear primary action, with launcher designs right below it
- * 3. A single clean drawer trigger ("All TV tools & recovery") for every secondary tool.
+ * Focused, de-convoluted Home screen for a connected TV.
  */
 @Composable
 fun TvHubContent(
@@ -159,8 +152,14 @@ fun TvHubContent(
         state = state,
         subtitle = subtitle,
         onBack = onDisconnect,
+        stageHue = EnergyHue.Emerald,
         actions = {
-            ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange)
+            EnergyThemeToggleButton(
+                mode = themeMode,
+                onModeChange = onThemeModeChange,
+                toLightLabel = "Switch to light theme",
+                toDarkLabel = "Switch to dark theme",
+            )
             OverflowMenu(
                 listOf(
                     OverflowMenuItem("Switch TV", rememberVectorPainter(Icons.Swap), enabled = !state.busy, onClick = onDisconnect),
@@ -171,12 +170,13 @@ fun TvHubContent(
     ) {
         state.updates.latestNew?.let { newer ->
             item(key = "update:pill") {
-                Card(
-                    onClick = { onOpen(Screen.CHANGELOG, UpdateOrigin) },
-                    enabled = !state.busy,
-                    modifier = Modifier.containerSource(UpdateOrigin),
+                val goldInk = if (isDarkEnergy) EnergyHue.Gold.darkInk else EnergyHue.Gold.ink
+                GlassPanel(
+                    onClick = if (!state.busy) ({ onOpen(Screen.CHANGELOG, UpdateOrigin) }) else null,
+                    modifier = Modifier.fillMaxWidth().containerSource(UpdateOrigin),
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    hue = EnergyHue.Gold,
+                    glow = { 0.45f },
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -184,18 +184,15 @@ fun TvHubContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Update available: ${newer.tag}", style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer)
-                            Text("Tap to see what changed", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer)
+                            Text("Update available: ${newer.tag}", style = MaterialTheme.typography.labelLarge, color = goldInk)
+                            Text("Tap to see what changed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Update, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        Icon(Icons.Update, null, tint = goldInk)
                     }
                 }
             }
         }
 
-        // 1. Connected TV Status Hero Card + Live Vitals
         item(key = "hero:status") {
             ConnectedHeroStatusCard(
                 state = state,
@@ -203,7 +200,6 @@ fun TvHubContent(
             )
         }
 
-        // 2. ONE clear primary action
         item(key = "hero:primary") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MainAction(
@@ -221,23 +217,22 @@ fun TvHubContent(
             }
         }
 
-        // 3. Clean secondary access sheet for all other TV tools & recovery
         item(key = "tools:sheet_trigger") {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SegmentedListItem(
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                TvGlassRow(
+                    index = 0,
+                    count = 2,
                     onClick = { onOpen(Screen.DESIGNS, DesignsRowOrigin) },
                     modifier = Modifier.containerSource(DesignsRowOrigin),
-                    shapes = seg(0, 2),
-                    colors = segColors(),
                     enabled = !state.busy,
                     leadingContent = { Icon(Icons.Home, null) },
                     trailingContent = { Icon(Icons.Next, null) },
                     supportingContent = { Text("Replace the ad-filled home screen with a clean one") },
                 ) { Text("Clean launcher") }
-                SegmentedListItem(
+                TvGlassRow(
+                    index = 1,
+                    count = 2,
                     onClick = { showToolsSheet = true },
-                    shapes = seg(1, 2),
-                    colors = segColors(),
                     enabled = !state.busy,
                     leadingContent = { Icon(Icons.Apps, null) },
                     trailingContent = { Icon(Icons.Next, null) },
@@ -254,7 +249,6 @@ fun TvHubContent(
             onDismiss = { showToolsSheet = false },
             onOpen = { screen ->
                 showToolsSheet = false
-                // The sheet is its own closing window, so there is no row to grow out of: the screen slides in.
                 onOpen(screen, null)
             },
             onRestart = {
@@ -278,35 +272,27 @@ private fun ConnectedHeroStatusCard(
     state: UiState,
     onOpenVitals: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val auroraTime = remember { mutableFloatStateOf(0f) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
+        GlassPanel(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aurora(hue = { EnergyHue.Emerald }, shape = AuroraShape.ARC, time = auroraTime),
+            hue = EnergyHue.Emerald,
+            glow = { 0.42f },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Surface(shape = CircleShape, color = colors.primaryContainer) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Done, null, tint = colors.onPrimaryContainer, modifier = Modifier.size(14.dp))
-                        Text(
-                            text = "TV Connected",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.onPrimaryContainer,
-                        )
-                    }
+                EnergyBadge(hue = EnergyHue.Emerald) {
+                    Icon(Icons.Done, null, modifier = Modifier.size(14.dp))
+                    Text("TV Connected")
                 }
                 Text(
                     text = "Remove ads and bloatware, set a clean home screen, or pick packages yourself.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -330,7 +316,7 @@ private fun TvToolsSheet(
     onDeviceReport: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    EnergySheet(onDismissRequest = onDismiss, sheetState = sheetState, hue = EnergyHue.Violet) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -346,7 +332,7 @@ private fun TvToolsSheet(
             )
 
             GroupLabel("Manage TV")
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ManageTools.forEachIndexed { i, tool ->
                     HubToolRow(tool, i, ManageTools.size, state, onOpen)
                 }
@@ -354,23 +340,25 @@ private fun TvToolsSheet(
 
             GroupLabel("Recovery, looks & advanced")
             val advCount = AdvancedTools.size + 1 + if (canRename) 1 else 0
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 AdvancedTools.forEachIndexed { i, tool ->
                     HubToolRow(tool, i, advCount, state, onOpen)
                 }
-                SegmentedListItem(
+                TvGlassRow(
+                    index = AdvancedTools.size,
+                    count = advCount,
                     onClick = onRestart,
-                    shapes = seg(AdvancedTools.size, advCount),
-                    colors = segColors(),
                     enabled = !state.busy,
+                    hue = EnergyHue.Coral,
+                    glow = 0.25f,
                     leadingContent = { Icon(Icons.Power, null) },
                     supportingContent = { Text("Restart the TV and check its home screen") },
                 ) { Text("Restart and check") }
                 if (canRename) {
-                    SegmentedListItem(
+                    TvGlassRow(
+                        index = advCount - 1,
+                        count = advCount,
                         onClick = onRenameClick,
-                        shapes = seg(advCount - 1, advCount),
-                        colors = segColors(),
                         enabled = !state.busy,
                         leadingContent = { Icon(Icons.Edit, null) },
                         supportingContent = { Text("Give this TV a custom name on your phone") },
@@ -378,9 +366,8 @@ private fun TvToolsSheet(
                 }
             }
 
-            TextButton(
+            EnergyGhostButton(
                 onClick = onDeviceReport,
-                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Bug, null, Modifier.padding(end = 8.dp))
@@ -390,7 +377,6 @@ private fun TvToolsSheet(
     }
 }
 
-/** A tool row inside the Tools sheet. */
 @Composable
 private fun HubToolRow(
     tool: HubTool,
@@ -399,10 +385,10 @@ private fun HubToolRow(
     state: UiState,
     onOpen: (Screen) -> Unit,
 ) {
-    SegmentedListItem(
+    TvGlassRow(
+        index = index,
+        count = count,
         onClick = { onOpen(tool.screen) },
-        shapes = seg(index, count),
-        colors = segColors(),
         enabled = !state.busy,
         leadingContent = { Icon(tool.icon, null) },
         trailingContent = { Icon(Icons.Next, null) },

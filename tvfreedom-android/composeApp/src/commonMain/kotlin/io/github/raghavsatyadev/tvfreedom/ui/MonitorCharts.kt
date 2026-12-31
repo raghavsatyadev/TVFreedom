@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.core.Spring
@@ -14,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -32,12 +28,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.fill
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
 import io.github.raghavsatyadev.tvfreedom.tv.NetPoint
 import io.github.raghavsatyadev.tvfreedom.tv.TvVitals
 import kotlin.math.roundToInt
 
-/** Critically damped data ring (never overshoots) using theme color roles and tabular figures. */
+/** Critically damped data ring using hue-shifting energy gradients and tabular figures. */
 @Composable
 fun VitalRing(
     fraction: Float,
@@ -45,6 +45,7 @@ fun VitalRing(
     valueText: String,
     subText: String = "",
     color: Color = MaterialTheme.colorScheme.primary,
+    hue: EnergyHue? = null,
     size: Dp = 88.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -54,12 +55,16 @@ fun VitalRing(
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "vital-ring-$label",
     )
-    val ringColor = if (clamped >= 0.88f) MaterialTheme.colorScheme.error else color
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val activeHue = when {
+        clamped >= 0.88f -> EnergyHue.Coral
+        hue != null -> hue
+        else -> null
+    }
+    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(size)) {
-                val stroke = 9.dp.toPx()
+                val stroke = 8.5.dp.toPx()
                 val pad = stroke / 2f
                 val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
                 drawArc(
@@ -71,15 +76,27 @@ fun VitalRing(
                     size = arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round),
                 )
-                drawArc(
-                    color = ringColor,
-                    startAngle = -90f,
-                    sweepAngle = animated * 360f,
-                    useCenter = false,
-                    topLeft = Offset(pad, pad),
-                    size = arcSize,
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
+                if (activeHue != null) {
+                    drawArc(
+                        brush = Brush.linearGradient(activeHue.fill()),
+                        startAngle = -90f,
+                        sweepAngle = animated * 360f,
+                        useCenter = false,
+                        topLeft = Offset(pad, pad),
+                        size = arcSize,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                } else {
+                    drawArc(
+                        color = color,
+                        startAngle = -90f,
+                        sweepAngle = animated * 360f,
+                        useCenter = false,
+                        topLeft = Offset(pad, pad),
+                        size = arcSize,
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
             }
             Text(
                 valueText,
@@ -97,20 +114,19 @@ fun VitalRing(
     }
 }
 
-/** 1-minute rolling network speed chart (download = primary, upload = tertiary). */
+/** 1-minute rolling network speed chart (download = Cobalt, upload = Emerald). */
 @Composable
 fun NetworkChartCard(points: List<NetPoint>, rxKbps: Float, txKbps: Float) {
     val c = MaterialTheme.colorScheme
-    Card(
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
-    ) {
+    val downColor = if (isDarkEnergy) EnergyHue.Cobalt.darkInk else EnergyHue.Cobalt.ink
+    val upColor = if (isDarkEnergy) EnergyHue.Emerald.darkInk else EnergyHue.Emerald.ink
+    GlassPanel(modifier = Modifier.fillMaxWidth(), hue = EnergyHue.Cobalt, glow = { 0.30f }) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Network (last minute)", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Down ${MonitorParse.formatRate(rxKbps)}", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = c.primary)
-                    Text("Up ${MonitorParse.formatRate(txKbps)}", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = c.tertiary)
+                    Text("Down ${MonitorParse.formatRate(rxKbps)}", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = downColor)
+                    Text("Up ${MonitorParse.formatRate(txKbps)}", style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = upColor)
                 }
             }
             val samples = if (points.size >= 2) points else listOf(NetPoint(0f, 0f), NetPoint(rxKbps, txKbps))
@@ -118,7 +134,7 @@ fun NetworkChartCard(points: List<NetPoint>, rxKbps: Float, txKbps: Float) {
             Canvas(Modifier.fillMaxWidth().height(110.dp)) {
                 val w = size.width
                 val h = size.height
-                val gridColor = c.outlineVariant.copy(alpha = 0.4f)
+                val gridColor = c.outlineVariant.copy(alpha = 0.35f)
                 listOf(0.25f, 0.5f, 0.75f, 1f).forEach { y ->
                     drawLine(gridColor, Offset(0f, h * y), Offset(w, h * y), strokeWidth = 1.dp.toPx())
                 }
@@ -142,8 +158,8 @@ fun NetworkChartCard(points: List<NetPoint>, rxKbps: Float, txKbps: Float) {
                     drawPath(fillPath, color = strokeColor.copy(alpha = fillAlpha))
                     drawPath(linePath, color = strokeColor, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
                 }
-                drawSeries(samples.map { it.rxKbps }, c.primary, 0.22f)
-                drawSeries(samples.map { it.txKbps }, c.tertiary, 0.14f)
+                drawSeries(samples.map { it.rxKbps }, EnergyHue.Cobalt.core, 0.22f)
+                drawSeries(samples.map { it.txKbps }, EnergyHue.Emerald.core, 0.14f)
             }
         }
     }
@@ -158,12 +174,11 @@ fun TvVitalsSummaryCard(
     enabled: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
+    GlassPanel(
+        onClick = if (enabled) onClick else null,
+        modifier = modifier.fillMaxWidth(),
+        hue = EnergyHue.Cobalt,
+        glow = { 0.28f },
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +193,7 @@ fun TvVitalsSummaryCard(
                         fraction = vitals.cpuPct / 100f,
                         label = "CPU",
                         valueText = "${vitals.cpuPct}%",
-                        color = c.primary,
+                        hue = EnergyHue.Violet,
                         size = 74.dp,
                     )
                     VitalRing(
@@ -186,7 +201,7 @@ fun TvVitalsSummaryCard(
                         label = "Memory",
                         valueText = "${(vitals.ramPct * 100).roundToInt()}%",
                         subText = if (vitals.ramTotalMb > 0) "${vitals.ramUsedMb}/${vitals.ramTotalMb} MB" else "",
-                        color = c.secondary,
+                        hue = EnergyHue.Cobalt,
                         size = 74.dp,
                     )
                     VitalRing(
@@ -194,7 +209,7 @@ fun TvVitalsSummaryCard(
                         label = "Storage",
                         valueText = "${(vitals.storagePct * 100).roundToInt()}%",
                         subText = if (vitals.storageTotalMb > 0) "${MonitorParse.oneDecimal(vitals.storageFreeMb / 1024.0)} GB free" else "",
-                        color = c.tertiary,
+                        hue = EnergyHue.Emerald,
                         size = 74.dp,
                     )
                 }

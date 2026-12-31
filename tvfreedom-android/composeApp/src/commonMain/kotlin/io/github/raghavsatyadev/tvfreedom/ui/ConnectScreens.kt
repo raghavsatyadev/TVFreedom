@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -7,19 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,13 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.components.OverflowMenu
 import io.github.raghavsatyadev.appkit.components.OverflowMenuItem
+import io.github.raghavsatyadev.appkit.energy.AuroraShape
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyThemeToggleButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.aurora
 import io.github.raghavsatyadev.appkit.theme.AppThemeMode
-import io.github.raghavsatyadev.appkit.theme.ui.ExpressiveThemeToggleButton
 import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.store.formatAge
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
@@ -46,8 +43,6 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
     var renaming by remember { mutableStateOf<SavedTv?>(null) }
     var forgetting by remember { mutableStateOf<SavedTv?>(null) }
 
-    // Without network access Android answers every search with its own device picker, so only search
-    // unasked once access is granted. Tapping Scan asks for access first.
     val localNetwork = rememberPermission(Permission.LOCAL_NETWORK) { vm.discover() }
     val canSearch = localNetwork.granted
     LaunchedEffect(canSearch) {
@@ -94,10 +89,7 @@ fun ConnectScreen(vm: TvFreedomViewModel) {
 }
 
 /**
- * Stateless, de-convoluted Home screen when no TV is connected:
- * - Hero card with animated Phone ↔ Wi-Fi ↔ TV diagram and ONE clear primary CTA
- * - Compact saved/discovered TV list (only when present)
- * - Manual IP, Android 11+ pairing code, RSA fingerprint & brand guide tucked in a secondary sheet.
+ * Stateless, de-convoluted Home screen when no TV is connected.
  */
 @Composable
 fun ConnectHomeContent(
@@ -127,12 +119,23 @@ fun ConnectHomeContent(
     val foundCandidates = remember(state.candidates, savedAddresses) {
         state.candidates.filterNot { c -> !c.pairing && c.address in savedAddresses }
     }
+    val heroHue = when {
+        state.scanning -> EnergyHue.Cobalt
+        foundCandidates.isNotEmpty() || state.savedTvs.isNotEmpty() -> EnergyHue.Emerald
+        else -> EnergyHue.Violet
+    }
 
     Page(
         title = "TVFreedom",
         state = state,
+        stageHue = heroHue,
         actions = {
-            ExpressiveThemeToggleButton(mode = themeMode, onModeChange = onThemeModeChange)
+            EnergyThemeToggleButton(
+                mode = themeMode,
+                onModeChange = onThemeModeChange,
+                toLightLabel = "Switch to light theme",
+                toDarkLabel = "Switch to dark theme",
+            )
             OverflowMenu(
                 listOf(
                     OverflowMenuItem("Rescan", rememberVectorPainter(Icons.Refresh), enabled = !state.busy && !state.scanning, onClick = onDiscover),
@@ -141,14 +144,17 @@ fun ConnectHomeContent(
             )
         },
     ) {
-        // Hero card: radar only
         item(key = "hero:disconnected") {
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            val auroraTime = remember { mutableFloatStateOf(0f) }
+            GlassPanel(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aurora(hue = { heroHue }, shape = AuroraShape.HALO, time = auroraTime),
+                hue = heroHue,
+                glow = { if (state.scanning) 0.60f else 0.32f },
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 26.dp, horizontal = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     TvRadarSweepOrb(
@@ -180,34 +186,37 @@ fun ConnectHomeContent(
         }
 
         if (foundCandidates.isNotEmpty()) {
-            item(key = "wifi:label") { GroupLabel("Found on this Wi-Fi") }
+            item(key = "wifi:label") { GroupLabel("Found on this Wi-Fi", hue = EnergyHue.Cobalt) }
             foundCandidates.forEachIndexed { i, c ->
                 item(key = "cand:${c.address}") {
-                    SegmentedListItem(
+                    TvGlassRow(
+                        index = i,
+                        count = foundCandidates.size,
                         onClick = { onConnectCandidate(c) },
-                        shapes = seg(i, foundCandidates.size),
-                        colors = segColors(),
                         enabled = !state.busy,
+                        hue = if (c.pairing) EnergyHue.Gold else EnergyHue.Cobalt,
+                        glow = 0.28f,
                         leadingContent = { Icon(if (c.pairing) Icons.Link else Icons.Tv, null) },
                         trailingContent = { Icon(Icons.Next, null) },
                         supportingContent = {
-                            Text(when {
-                                c.pairing -> "Pair with a 6-digit code"
-                                c.why.startsWith("mDNS tls") -> "Wireless debugging"
-                                else -> "Network debugging"
-                            })
+                            Text(
+                                when {
+                                    c.pairing -> "Pair with a 6-digit code"
+                                    c.why.startsWith("mDNS tls") -> "Wireless debugging"
+                                    else -> "Network debugging"
+                                },
+                            )
                         },
                     ) { Text(if (c.hostname.isNotEmpty()) "${c.hostname} (${c.address})" else c.address) }
                 }
             }
         }
 
-        // Secondary sheet trigger: Manual IP, Android 11+ pairing code, RSA fingerprint & brand guide
         item(key = "connect:more") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 0,
+                count = 1,
                 onClick = { showAdvancedSheet = true },
-                shapes = seg(0, 1),
-                colors = segColors(),
                 enabled = !state.busy,
                 leadingContent = { Icon(Icons.Link, null) },
                 trailingContent = { Icon(Icons.Next, null) },
@@ -262,11 +271,11 @@ private fun SavedTvRow(
         }
         if (age.isNotEmpty()) add("seen $age")
     }.joinToString(" · ")
-    SegmentedListItem(
-        onClick = onConnect,
-        shapes = seg(index, total),
+    TvGlassRow(
+        index = index,
+        count = total,
         modifier = modifier,
-        colors = segColors(),
+        onClick = onConnect,
         enabled = enabled,
         leadingContent = { Icon(Icons.Tv, null) },
         supportingContent = {
@@ -278,9 +287,9 @@ private fun SavedTvRow(
             }
         },
         trailingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onRename, enabled = enabled) { Icon(Icons.Edit, "Rename TV") }
-                IconButton(onClick = onForget, enabled = enabled) { Icon(Icons.Delete, "Forget TV") }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                EnergyIconButton(onClick = onRename, enabled = enabled) { Icon(Icons.Edit, "Rename TV") }
+                EnergyIconButton(onClick = onForget, enabled = enabled) { Icon(Icons.Delete, "Forget TV") }
             }
         },
     ) { Text(saved.displayName) }

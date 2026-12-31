@@ -10,6 +10,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.LocalAppEnergyHue
+import io.github.raghavsatyadev.appkit.energy.energyDarkColorScheme
+import io.github.raghavsatyadev.appkit.energy.energyLightColorScheme
 import io.github.raghavsatyadev.appkit.theme.ui.flexFontFamily
 import io.github.raghavsatyadev.appkit.theme.ui.flexGrade
 
@@ -155,16 +159,24 @@ internal fun tvFreedomTypography(isDark: Boolean): Typography {
     )
 }
 
-/** Material 3 Expressive theme with Google Sans Flex variable typography and violet-indigo dusk palette. */
+/** Google AI-era Borealis theme with Violet signature hue and Google Sans Flex typography. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvFreedomTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) BrandDarkScheme else BrandLightScheme
+    val appHue = EnergyHue.Violet
+    val colorScheme = if (darkTheme) {
+        energyDarkColorScheme(hue = appHue, secondary = EnergyHue.Cobalt, tertiary = EnergyHue.Emerald)
+    } else {
+        energyLightColorScheme(hue = appHue, secondary = EnergyHue.Cobalt, tertiary = EnergyHue.Emerald)
+    }
     val badgeTones = if (darkTheme) DarkPackageBadgeTones else LightPackageBadgeTones
-    CompositionLocalProvider(LocalPackageBadgeTones provides badgeTones) {
+    CompositionLocalProvider(
+        LocalAppEnergyHue provides appHue,
+        LocalPackageBadgeTones provides badgeTones,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),

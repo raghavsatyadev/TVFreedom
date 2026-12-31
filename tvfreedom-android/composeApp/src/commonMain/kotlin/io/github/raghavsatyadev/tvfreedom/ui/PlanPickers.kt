@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,19 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +22,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.core.Breakage
 import io.github.raghavsatyadev.tvfreedom.core.Community
 import io.github.raghavsatyadev.tvfreedom.core.Guard
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.DialogProperties
 
 /** Dialog to pick another model's community list (by brand or search) when the TV has no exact match. */
 @Composable
@@ -54,7 +51,7 @@ fun BrandListPickerDialog(
                 it.models.any { m -> q in m.lowercase() }
         }
     }
-    AlertDialog(
+    EnergyDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
@@ -62,25 +59,30 @@ fun BrandListPickerDialog(
         title = { Text("Pick a model's list") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                EnergyTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search brand or model") },
+                    label = "Search brand or model",
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (filtered.isEmpty()) {
-                    Text("No matching lists. Try only the brand name or the model number.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "No matching lists. Try only the brand name or the model number.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
-                    LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         itemsIndexed(filtered, key = { _, m -> "${m.brand}:${m.id}" }) { i, m ->
                             val count = Community.usable(m.rows).size
-                            SegmentedListItem(
+                            TvGlassRow(
+                                index = i,
+                                count = filtered.size,
                                 onClick = { onPick(m) },
-                                shapes = seg(i, filtered.size),
-                                colors = segColors(),
-                                supportingContent = { Text("${io.github.raghavsatyadev.tvfreedom.core.Text.count(count, "app")} · ${m.models.take(3).joinToString(", ").ifEmpty { m.id }}") },
+                                supportingContent = {
+                                    Text("${io.github.raghavsatyadev.tvfreedom.core.Text.count(count, "app")} · ${m.models.take(3).joinToString(", ").ifEmpty { m.id }}")
+                                },
                             ) { Text("${m.brand} — ${m.id}") }
                         }
                     }
@@ -88,7 +90,7 @@ fun BrandListPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Close") }
+            EnergyGhostButton(onClick = onDismiss) { Text("Close") }
         },
     )
 }
@@ -125,8 +127,10 @@ fun ManualAppPickerDialog(
             .sortedBy { appName(it).lowercase() }
             .toList()
     }
+    val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
+    val goldInk = if (isDarkEnergy) EnergyHue.Gold.darkInk else EnergyHue.Gold.ink
 
-    AlertDialog(
+    EnergyDialog(
         modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
@@ -134,15 +138,14 @@ fun ManualAppPickerDialog(
         title = { Text("Pick apps by hand") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                EnergyTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text("Search apps on TV") },
+                    label = "Search apps on TV",
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FilterChip(
+                EnergyChip(
                     selected = hideCritical,
                     onClick = {
                         hideCritical = !hideCritical
@@ -151,20 +154,20 @@ fun ManualAppPickerDialog(
                     label = { Text("Hide critical system packages") },
                     leadingIcon = { Icon(Icons.Shield, null, Modifier.size(16.dp)) },
                 )
-                LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     itemsIndexed(candidates, key = { _, pkg -> pkg }) { i, pkg ->
                         val guardWhy = guardReasons[pkg].orEmpty()
                         val protected = guardWhy.isNotEmpty()
                         val checked = pkg in s.extraPickedPkgs
                         val warn = Breakage.warning(pkg)
-                        SegmentedListItem(
-                            onClick = { if (!protected) vm.toggleManualApp(pkg) },
-                            shapes = seg(i, candidates.size),
-                            colors = segColors(),
+                        TvGlassRow(
+                            index = i,
+                            count = candidates.size,
+                            onClick = if (!protected) ({ vm.toggleManualApp(pkg) }) else null,
                             enabled = !protected,
                             trailingContent = {
-                                if (protected) Icon(Icons.Shield, "Protected", tint = LocalPackageBadgeTones.current.blocked.accent)
-                                else Checkbox(checked = checked, onCheckedChange = { vm.toggleManualApp(pkg) })
+                                if (protected) Icon(Icons.Shield, "Protected", tint = coralInk)
+                                else EnergyCheckbox(checked = checked, onCheckedChange = { vm.toggleManualApp(pkg) })
                             },
                             supportingContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -182,8 +185,8 @@ fun ManualAppPickerDialog(
                                         PackageSafetyBadge(kind = badgeKind, label = badgeLabel)
                                         Text(pkg, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    if (protected) Text("Protected: $guardWhy", color = LocalPackageBadgeTones.current.blocked.onContainer, style = MaterialTheme.typography.bodySmall)
-                                    else if (warn != null) Text(warn, color = LocalPackageBadgeTones.current.caution.accent, style = MaterialTheme.typography.bodySmall)
+                                    if (protected) Text("Protected: $guardWhy", color = coralInk, style = MaterialTheme.typography.bodySmall)
+                                    else if (warn != null) Text(warn, color = goldInk, style = MaterialTheme.typography.bodySmall)
                                 }
                             },
                         ) { Text(appName(pkg), style = MaterialTheme.typography.bodyMedium) }
@@ -192,7 +195,7 @@ fun ManualAppPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Done (${s.extraPickedPkgs.size})") }
+            EnergyGhostButton(onClick = onDismiss) { Text("Done (${s.extraPickedPkgs.size})") }
         },
     )
 }
@@ -211,15 +214,14 @@ fun CustomListCard(vm: TvFreedomViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        OutlinedTextField(
+        EnergyTextField(
             value = url,
             onValueChange = { url = it },
-            label = { Text("Custom debloat list URL") },
-            placeholder = { Text("https://example.com/community.lst") },
+            label = "Custom debloat list URL",
+            placeholder = "https://example.com/community.lst",
             singleLine = true,
             isError = bad,
-            supportingText = if (bad) ({ Text("URL must start with https://") }) else null,
-            shape = MaterialTheme.shapes.large,
+            supportingText = if (bad) "URL must start with https://" else null,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +229,7 @@ fun CustomListCard(vm: TvFreedomViewModel) {
                 vm.loadCustomListUrl(url)
             }
             if (s.customListModels != null) {
-                TextButton(onClick = vm::resetCustomListUrl, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                EnergyGhostButton(onClick = vm::resetCustomListUrl, enabled = !s.busy) {
                     Text("Use built-in")
                 }
             }

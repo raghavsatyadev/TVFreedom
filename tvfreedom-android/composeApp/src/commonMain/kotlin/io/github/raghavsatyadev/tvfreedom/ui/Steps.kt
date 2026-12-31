@@ -1,17 +1,12 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
 import io.github.raghavsatyadev.tvfreedom.core.Plan
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
 import io.github.raghavsatyadev.tvfreedom.flow.ExtrasChoice
@@ -23,8 +18,13 @@ import io.github.raghavsatyadev.tvfreedom.flow.PhaseRun
 data class PlainStep(val phase: Int, val title: String, val detail: String)
 
 /** The chosen [phases], in order, as the user should hear them. */
-fun plainSteps(plan: Plan, draft: HomeDraft?, phases: List<Int>, hasLogo: Boolean,
-               extras: Pair<ExtrasDraft, ExtrasChoice>? = null): List<PlainStep> = phases.map { p ->
+fun plainSteps(
+    plan: Plan,
+    draft: HomeDraft?,
+    phases: List<Int>,
+    hasLogo: Boolean,
+    extras: Pair<ExtrasDraft, ExtrasChoice>? = null,
+): List<PlainStep> = phases.map { p ->
     val rows = plan.remove.filter { it.phase == p }
     val gone = rows.count { it.action == UNINSTALL }
     val apps = "${rows.size} app${if (rows.size == 1) "" else "s"}" + if (gone > 0) " ($gone of them uninstalled)" else ""
@@ -32,19 +32,31 @@ fun plainSteps(plan: Plan, draft: HomeDraft?, phases: List<Int>, hasLogo: Boolea
         1 -> PlainStep(p, "Stop tracking and ads", "Turns off $apps that report what you watch or show ads.")
         2 -> PlainStep(p, "Remove apps you don't use", "Turns off $apps nobody picked: demos, games, streaming apps.")
         3 -> PlainStep(p, "Clear out the maker's extras", "Turns off $apps the TV maker added: galleries, tips, cleaners.")
-        4 -> PlainStep(p, "A simpler home screen",
+        4 -> PlainStep(
+            p,
+            "A simpler home screen",
             (if (draft?.installed == null) "Puts a simple home screen on the TV" else "Updates the TV's simple home screen") +
                 " with your favourite apps first" + (if (hasLogo) ", your logo and colour" else "") +
-                ", and turns off the old one.")
-        5 -> PlainStep(p, "A clock screensaver", "Makes a clock with the weather and holidays" + (if (hasLogo) " and your logo" else "") + " the screensaver, and turns " +
-            "off the old one.")
-        6 -> PlainStep(p, "Extras", extrasParts(extras).joinToString("; ").replaceFirstChar { it.uppercase() } +
-            ".")
+                ", and turns off the old one.",
+        )
+        5 -> PlainStep(
+            p,
+            "A clock screensaver",
+            "Makes a clock with the weather and holidays" + (if (hasLogo) " and your logo" else "") + " the screensaver, and turns off the old one.",
+        )
+        6 -> PlainStep(
+            p,
+            "Extras",
+            extrasParts(extras).joinToString("; ").replaceFirstChar { it.uppercase() } + ".",
+        )
         else -> PlainStep(p, "Phase $p", "Turns off $apps.")
     }
-} + PlainStep(PhaseRun.RESTART, "Restart and check",
+} + PlainStep(
+    PhaseRun.RESTART,
+    "Restart and check",
     "The TV restarts once and TVFreedom checks its home screen opens. If it doesn't, the home screen, screensaver " +
-        "and extras are put back at once; apps come back from Restore.")
+        "and extras are put back at once; apps come back from Restore.",
+)
 
 /** What phase 6 will do, one short part per switched-on extra that has something to do. */
 fun extrasParts(extras: Pair<ExtrasDraft, ExtrasChoice>?): List<String> {
@@ -61,7 +73,12 @@ fun extrasParts(extras: Pair<ExtrasDraft, ExtrasChoice>?): List<String> {
  * The steps as a numbered list. While a run goes, [now] is the phase being done and [done] the ones that checked out;
  * [failed] marks the one that stopped the run. Before the run all three are empty, and every step shows its number.
  */
-fun LazyListScope.stepList(steps: List<PlainStep>, now: Int? = null, done: List<Int> = emptyList(), failed: Int? = null) {
+fun LazyListScope.stepList(
+    steps: List<PlainStep>,
+    now: Int? = null,
+    done: List<Int> = emptyList(),
+    failed: Int? = null,
+) {
     steps.forEachIndexed { i, step ->
         item(key = "step:${step.phase}") {
             val state = when (step.phase) {
@@ -70,12 +87,22 @@ fun LazyListScope.stepList(steps: List<PlainStep>, now: Int? = null, done: List<
                 now -> "Doing this now"
                 else -> null
             }
-            SegmentedListItem(onClick = {}, shapes = seg(i, steps.size), colors = segColors(),
+            val rowHue = when (step.phase) {
+                failed -> EnergyHue.Coral
+                in done -> EnergyHue.Emerald
+                now -> EnergyHue.Cobalt
+                else -> null
+            }
+            TvGlassRow(
+                index = i,
+                count = steps.size,
+                hue = rowHue,
+                glow = if (step.phase == now) 0.55f else 0.30f,
                 leadingContent = {
                     when (step.phase) {
-                        failed -> Icon(Icons.Close, null, tint = MaterialTheme.colorScheme.error)
-                        in done -> Icon(Icons.Done, null, tint = MaterialTheme.colorScheme.primary)
-                        now -> LoadingIndicator(Modifier.size(28.dp))
+                        failed -> Icon(Icons.Close, null, tint = EnergyHue.Coral.core)
+                        in done -> Icon(Icons.Done, null, tint = EnergyHue.Emerald.core)
+                        now -> EnergyOpenRing(size = 24.dp, strokeWidth = 3.dp, hue = EnergyHue.Cobalt)
                         else -> Text("${i + 1}", style = MaterialTheme.typography.titleMedium)
                     }
                 },
@@ -87,25 +114,36 @@ fun LazyListScope.stepList(steps: List<PlainStep>, now: Int? = null, done: List<
 
 /** The apps someone installed on the TV, always shown on the plan: which stay, and which a phase takes off. */
 fun LazyListScope.userApps(plan: Plan) {
-    // TVFreedom's own apps always stay; listing them only raises questions.
     val apps = plan.userApps.filterNot { it.startsWith(OWN) }.sortedBy { appName(it).lowercase() }
     item(key = "user:label") { GroupLabel("Apps someone installed (${apps.size})") }
     if (apps.isEmpty()) item(key = "user:none") {
-        Text("None: every app on this TV came with it.", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "None: every app on this TV came with it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     apps.forEachIndexed { i, pkg ->
         val row = plan.remove.firstOrNull { it.pkg == pkg }
         item(key = "user:$pkg") {
-            SegmentedListItem(onClick = {}, shapes = seg(i, apps.size), colors = segColors(),
-                leadingContent = { Icon(if (row == null) Icons.Done else Icons.Close, null,
-                    tint = if (row == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) },
+            TvGlassRow(
+                index = i,
+                count = apps.size,
+                leadingContent = {
+                    Icon(
+                        if (row == null) Icons.Done else Icons.Close,
+                        null,
+                        tint = if (row == null) EnergyHue.Emerald.core else EnergyHue.Coral.core,
+                    )
+                },
                 supportingContent = {
-                    Text(when {
-                        row == null -> if (plan.kept[pkg] == "your keep list") "Stays: you picked it" else "Stays"
-                        row.action == UNINSTALL -> "Will be removed"
-                        else -> "Will be turned off"
-                    })
+                    Text(
+                        when {
+                            row == null -> if (plan.kept[pkg] == "your keep list") "Stays: you picked it" else "Stays"
+                            row.action == UNINSTALL -> "Will be removed"
+                            else -> "Will be turned off"
+                        },
+                    )
                 },
             ) { Text(appName(pkg)) }
         }

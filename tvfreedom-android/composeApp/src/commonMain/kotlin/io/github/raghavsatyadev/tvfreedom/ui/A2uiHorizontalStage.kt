@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.background
@@ -17,14 +15,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +30,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.tvfreedom.design.Design
 import kotlin.math.roundToInt
 
@@ -80,7 +76,7 @@ internal fun HorizontalFullStage(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF05060A))
+            .background(Color(0xFF000000))
             .clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
@@ -144,27 +140,50 @@ internal fun HorizontalFullStage(
         }
 
         if (showHud) {
-            Surface(color = Color(0xCC11131C), shape = CircleShape, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    IconButton(onClick = onPrev) { Icon(Icons.Prev, "Previous", tint = Color.White) }
+            GlassPanel(
+                color = Color(0xCC0D0F18),
+                shape = CircleShape,
+                hue = EnergyHue.Violet,
+                glow = { 0.30f },
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    EnergyIconButton(onClick = onPrev) { Icon(Icons.Prev, "Previous", tint = Color.White) }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 6.dp)) {
                         Text(design.name, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1)
-                        Text("${index + 1}/$total \u00B7 ${(zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f))
+                        Text(
+                            "${index + 1}/$total \u00B7 ${(zoom * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
                     }
-                    IconButton(onClick = onNext) { Icon(Icons.Next, "Next", tint = Color.White) }
-                    FilledTonalIconButton(onClick = onExitHorizontal) { Icon(Icons.Close, "Exit horizontal view") }
+                    EnergyIconButton(onClick = onNext) { Icon(Icons.Next, "Next", tint = Color.White) }
+                    EnergyIconButton(onClick = onExitHorizontal) { Icon(Icons.Close, "Exit horizontal view", tint = Color.White) }
                 }
             }
-            Surface(color = Color(0xCC11131C), shape = CircleShape, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton(onClick = onCycleZoom, shapes = ButtonDefaults.shapes()) { Text(if (zoom < 1.7f) "2x" else "1x") }
-                    FilledTonalButton(onClick = onNextFocus, shapes = ButtonDefaults.shapes()) { Text("Focus next") }
-                    FilledTonalIconButton(onClick = onCustomize, enabled = !busy) { Icon(Icons.Tune, "Edit") }
-                    FilledTonalIconButton(onClick = onSend, enabled = !busy) { Icon(Icons.Tv, "Send to TV") }
+            GlassPanel(
+                color = Color(0xCC0D0F18),
+                shape = CircleShape,
+                hue = EnergyHue.Violet,
+                glow = { 0.30f },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    EnergySecondaryButton(onClick = onCycleZoom) { Text(if (zoom < 1.7f) "2x" else "1x") }
+                    EnergySecondaryButton(onClick = onNextFocus) { Text("Focus next") }
+                    EnergyIconButton(onClick = onCustomize, enabled = !busy) { Icon(Icons.Tune, "Edit", tint = Color.White) }
+                    EnergyIconButton(onClick = onSend, enabled = !busy) { Icon(Icons.Tv, "Send to TV", tint = Color.White) }
                 }
             }
         }
-        // Above the buttons, and shown even with the controls hidden: a failed send must not go unseen.
         notice?.let {
             Notice(
                 it,

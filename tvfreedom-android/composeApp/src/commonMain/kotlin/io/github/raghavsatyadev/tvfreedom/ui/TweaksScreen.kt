@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.Image
@@ -12,24 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +27,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.tvfreedom.tv.AltLauncher
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
 import io.github.raghavsatyadev.tvfreedom.tv.MonitorParse
@@ -50,8 +48,6 @@ import io.github.raghavsatyadev.tvfreedom.tv.Parse
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksOps
 import io.github.raghavsatyadev.tvfreedom.tv.TweaksState
 import io.github.raghavsatyadev.tvfreedom.tv.hostname
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.window.DialogProperties
 
 /** Thin stateful shell for Standalone Tweaks, Screenshot, and 3rd-party Home Screen switcher. */
 @Composable
@@ -126,20 +122,21 @@ fun TweaksContent(
         subtitle = s.savedTv?.displayName ?: s.info?.model,
         onBack = onBack,
         actions = {
-            IconButton(onClick = onRefresh, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
+            EnergyIconButton(onClick = onRefresh, enabled = !s.busy) { Icon(Icons.Refresh, "Refresh") }
         },
     ) {
         item(key = "home:label") { GroupLabel("Home screen") }
         item(key = "home:card") {
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Current: $currentHomeLabel", style = MaterialTheme.typography.titleMedium)
                     if (st.currentHomePkg.isNotEmpty()) {
-                        Text(st.currentHomePkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            st.currentHomePkg,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SecondAction(
@@ -148,12 +145,12 @@ fun TweaksContent(
                             enabled = !s.busy,
                         ) { showLaunchers = !showLaunchers }
                         if (st.stockHomePkg.isNotEmpty() && st.currentHomePkg != st.stockHomePkg) {
-                            TextButton(onClick = onRestoreStockHome, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                            EnergyGhostButton(onClick = onRestoreStockHome, enabled = !s.busy) {
                                 Text("Back to TV's own home")
                             }
                         }
                         if (st.currentHomePkg == HomeOps.LAUNCHER) {
-                            TextButton(onClick = onOpenDesigns, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                            EnergyGhostButton(onClick = onOpenDesigns, enabled = !s.busy) {
                                 Text("Designs")
                             }
                         }
@@ -167,7 +164,9 @@ fun TweaksContent(
                 val installed = launcher.pkg in st.installedLaunchers
                 val active = st.currentHomePkg == launcher.pkg
                 item(key = "launcher:${launcher.id}") {
-                    SegmentedListItem(
+                    TvGlassRow(
+                        index = i,
+                        count = TweaksOps.ALT_LAUNCHERS.size,
                         onClick = {
                             if (installed && !active) {
                                 disableStock = st.stockHomePkg.isNotEmpty()
@@ -176,29 +175,28 @@ fun TweaksContent(
                                 warnDownload = launcher
                             }
                         },
-                        shapes = seg(i, TweaksOps.ALT_LAUNCHERS.size),
-                        colors = segColors(),
                         enabled = !s.busy,
+                        hue = if (active) EnergyHue.Emerald else null,
+                        glow = 0.30f,
                         leadingContent = { Icon(Icons.Home, null) },
                         supportingContent = {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(launcher.summary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (active) {
-                                        Text("Active home screen", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                                        EnergyBadge(hue = EnergyHue.Emerald) { Text("Active home screen") }
                                     } else if (installed) {
-                                        TextButton(
+                                        EnergyGhostButton(
                                             onClick = { disableStock = st.stockHomePkg.isNotEmpty(); confirmSwitch = launcher },
                                             enabled = !s.busy,
-                                            shapes = ButtonDefaults.shapes(),
                                         ) { Text("Make home screen") }
                                     } else {
                                         if (launcher.playStoreAvailable) {
-                                            TextButton(onClick = { onOpenTvStore(launcher.pkg) }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                            EnergyGhostButton(onClick = { onOpenTvStore(launcher.pkg) }, enabled = !s.busy) {
                                                 Text("TV store")
                                             }
                                         }
-                                        TextButton(onClick = { warnDownload = launcher }, enabled = !s.busy, shapes = ButtonDefaults.shapes()) {
+                                        EnergyGhostButton(onClick = { warnDownload = launcher }, enabled = !s.busy) {
                                             Text("Get from GitHub")
                                         }
                                     }
@@ -210,12 +208,13 @@ fun TweaksContent(
             }
         }
 
-        item(key = "dns:label") { GroupLabel("Ad-blocking Private DNS") }
+        item(key = "dns:label") { GroupLabel("Ad-blocking Private DNS", hue = EnergyHue.Cobalt) }
         item(key = "dns:card") {
             val dnsSupported = st.sdk == 0 || st.sdk >= 28
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            GlassPanel(
+                modifier = Modifier.fillMaxWidth(),
+                hue = if (st.dnsEnabled) EnergyHue.Cobalt else null,
+                glow = { if (st.dnsEnabled) 0.30f else 0f },
             ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -229,25 +228,31 @@ fun TweaksContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        EnergySwitch(
                             checked = st.dnsEnabled,
                             onCheckedChange = { on -> onPrivateDns(on, dnsHost) },
                             enabled = !s.busy && dnsSupported && (!dnsBad || st.dnsEnabled),
+                            hue = EnergyHue.Cobalt,
                         )
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TweaksOps.DNS_PRESETS.forEach { (label, host) ->
-                            FilterChip(selected = dnsHost == host, onClick = { dnsHost = host }, label = { Text(label) })
+                            EnergyChip(
+                                selected = dnsHost == host,
+                                onClick = { dnsHost = host },
+                                hue = EnergyHue.Cobalt,
+                                label = { Text(label) },
+                            )
                         }
                     }
-                    OutlinedTextField(
+                    EnergyTextField(
                         value = dnsHost,
                         onValueChange = { dnsHost = it.trim() },
-                        label = { Text("DNS hostname") },
+                        label = "DNS hostname",
                         singleLine = true,
                         isError = dnsBad,
-                        supportingText = { Text(if (dnsBad) "Not a valid hostname" else "TVFreedom checks DNS resolution and reverts if unreachable.") },
-                        shape = MaterialTheme.shapes.large,
+                        hue = if (dnsBad) EnergyHue.Coral else EnergyHue.Cobalt,
+                        supportingText = if (dnsBad) "Not a valid hostname" else "TVFreedom checks DNS resolution and reverts if unreachable.",
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (dnsHost != st.dnsHost && !dnsBad && dnsSupported) {
@@ -259,64 +264,62 @@ fun TweaksContent(
 
         item(key = "perf:label") { GroupLabel("Speed & cleanup") }
         item(key = "perf:anim") {
-            SegmentedListItem(
+            TvToggleRow(
+                index = 0,
+                count = 6,
                 checked = st.fastAnimations,
                 onCheckedChange = { fast -> onAnimations(if (fast) "0.5" else "1.0") },
-                shapes = seg(0, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Speed, null) },
                 supportingContent = { Text("Current scale: ${st.animScale}x (0.5x makes menus feel snappier)") },
-                trailingContent = { Switch(st.fastAnimations, null) },
             ) { Text("Faster animations") }
         }
         item(key = "perf:redirect") {
-            SegmentedListItem(
+            TvToggleRow(
+                index = 1,
+                count = 6,
                 checked = st.safeRedirectEnabled,
                 onCheckedChange = onSafeRedirect,
-                shapes = seg(1, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
                 supportingContent = { Text("Redirects Home without disabling stock launcher (Fire OS, TCL, fragile Google TV 14). Keeps held Volume working.") },
-                trailingContent = { Switch(st.safeRedirectEnabled, null) },
             ) { Text("Safe Home Redirect mode") }
         }
         item(key = "perf:cast") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 2,
+                count = 6,
                 onClick = onFixChromecast,
-                shapes = seg(2, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
                 supportingContent = { Text("Re-enables and wakes Chromecast (mediashell) if casting stopped.") },
             ) { Text("Fix broken Chromecast") }
         }
         item(key = "perf:ntp") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 3,
+                count = 6,
                 onClick = onFixNtp,
-                shapes = seg(3, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Refresh, null) },
                 supportingContent = { Text("Sets time.google.com + 10s timeout for budget TVs that lose clock on boot.") },
             ) { Text("Fix TV clock (NTP)") }
         }
         item(key = "perf:overscan") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 4,
+                count = 6,
                 onClick = onResetOverscan,
-                shapes = seg(4, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Tv, null) },
                 supportingContent = { Text("Resets HDMI overscan if edges of the screen are cut off.") },
             ) { Text("Reset HDMI overscan") }
         }
         item(key = "perf:cache") {
-            SegmentedListItem(
+            TvGlassRow(
+                index = 5,
+                count = 6,
                 onClick = onClearCaches,
-                shapes = seg(5, 6),
-                colors = segColors(),
                 enabled = !s.busy,
                 leadingContent = { Icon(Icons.Clean, null) },
                 trailingContent = { Icon(Icons.Next, null) },
@@ -329,10 +332,7 @@ fun TweaksContent(
 
         item(key = "shot:label") { GroupLabel("TV screenshot") }
         item(key = "shot:card") {
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-            ) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val bmp = remember(tw.screenshotPng) { tw.screenshotPng?.let { decodeImage(it, 1280) } }
                     if (bmp != null) {
@@ -355,7 +355,7 @@ fun TweaksContent(
     }
 
     warnDownload?.let { launcher ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { warnDownload = null },
@@ -365,18 +365,18 @@ fun TweaksContent(
                 Text("TVFreedom will fetch the latest release APK from github.com/${launcher.githubRepo} and show its package and signing fingerprint before installing.")
             },
             confirmButton = {
-                Button(onClick = { warnDownload = null; onDownloadLauncher(launcher) }, shapes = ButtonDefaults.shapes()) {
+                EnergyButton(onClick = { warnDownload = null; onDownloadLauncher(launcher) }) {
                     Text("Download")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { warnDownload = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyGhostButton(onClick = { warnDownload = null }) { Text("Cancel") }
             },
         )
     }
 
     tw.pendingDownload?.let { dl ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onCancelDownload,
@@ -387,21 +387,25 @@ fun TweaksContent(
                     Text("Release ${dl.tag} (${dl.sig.versionName.ifEmpty { "v${dl.sig.versionCode}" }})")
                     Text(dl.sig.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     Text("Signer SHA-256:", style = MaterialTheme.typography.labelMedium)
-                    Text(dl.sig.certSha256, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        dl.sig.certSha256,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             confirmButton = {
-                Button(onClick = onConfirmDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Install on TV") }
+                EnergyButton(onClick = onConfirmDownload, enabled = !s.busy) { Text("Install on TV") }
             },
             dismissButton = {
-                TextButton(onClick = onCancelDownload, enabled = !s.busy, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyGhostButton(onClick = onCancelDownload, enabled = !s.busy) { Text("Cancel") }
             },
         )
     }
 
     confirmSwitch?.let { launcher ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmSwitch = null },
@@ -411,26 +415,26 @@ fun TweaksContent(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Only the TV's built-in launcher (${st.stockHomePkg.ifEmpty { "stock" }}) is ever turned off, and only after verifying Home opens ${launcher.name}. You can switch back anytime.")
                     if (st.stockHomePkg.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = disableStock, onCheckedChange = { disableStock = it })
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            EnergyCheckbox(checked = disableStock, onCheckedChange = { disableStock = it })
                             Text("Turn off TV's built-in launcher (recommended on Google TV / Fire TV)", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = { confirmSwitch = null; onSwitchHome(launcher, disableStock) }, shapes = ButtonDefaults.shapes()) {
+                EnergyButton(onClick = { confirmSwitch = null; onSwitchHome(launcher, disableStock) }) {
                     Text("Switch home")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSwitch = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                EnergyGhostButton(onClick = { confirmSwitch = null }) { Text("Cancel") }
             },
         )
     }
 
     tw.askAccessibility?.let { launcher ->
-        AlertDialog(
+        EnergyDialog(
             modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismissAccessibility,
@@ -440,10 +444,10 @@ fun TweaksContent(
                 Text("${launcher.name} includes an optional accessibility service so pressing Home always opens it even when the stock launcher stays enabled. Turn it on?")
             },
             confirmButton = {
-                Button(onClick = onConfirmAccessibility, shapes = ButtonDefaults.shapes()) { Text("Yes, turn on") }
+                EnergyButton(onClick = onConfirmAccessibility) { Text("Yes, turn on") }
             },
             dismissButton = {
-                TextButton(onClick = onDismissAccessibility, shapes = ButtonDefaults.shapes()) { Text("No thanks") }
+                EnergyGhostButton(onClick = onDismissAccessibility) { Text("No thanks") }
             },
         )
     }
@@ -466,9 +470,9 @@ fun TweaksPreview() {
                         fastAnimations = true,
                         animScale = "0.5",
                         freeStorageMb = 8900,
-                    )
+                    ),
                 ),
-            )
+            ),
         )
     }
 }

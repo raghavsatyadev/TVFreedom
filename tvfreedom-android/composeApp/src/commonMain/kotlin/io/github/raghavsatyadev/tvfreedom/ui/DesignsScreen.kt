@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.horizontalScroll
@@ -10,18 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.EnergyVolumetricOrb
+import io.github.raghavsatyadev.appkit.energy.FourPointSparkIcon
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.filamentPill
 import io.github.raghavsatyadev.tvfreedom.design.A2uiPrompt
 import io.github.raghavsatyadev.tvfreedom.design.Design
 import io.github.raghavsatyadev.tvfreedom.design.Looks
@@ -92,14 +91,13 @@ fun DesignsContent(
     }
     val appHint = if (d.apps.isNotEmpty()) "Previewed with your ${io.github.raghavsatyadev.tvfreedom.core.Text.count(d.apps.size, "TV app")}" else "Dynamic, lightweight TV launchers"
 
-    // One thumbnail per design name holds the container the full preview grows out of: the AI
-    // design first, then saved presets, then templates.
     val aiName = d.ai?.name
     val presetNames = d.presets.map { it.name }.toSet()
     fun aiKey(design: Design) = designContainerKey(design.name)
     fun presetKey(design: Design) = designContainerKey(design.name).takeIf { design.name != aiName }
     fun templateKey(design: Design) =
         designContainerKey(design.name).takeIf { design.name != aiName && design.name !in presetNames }
+
     Page("A2UI Designs", state, subtitle = appHint, onBack = onBack) {
         if (d.shot != null) item { TvScreenshot(d.shot) }
 
@@ -166,13 +164,13 @@ fun DesignsContent(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                FilterChip(
+                EnergyChip(
                     selected = d.listView,
                     onClick = { onToggleListView(true) },
                     label = { Text("List") },
                     leadingIcon = { Icon(Icons.ListView, null, Modifier.size(16.dp)) },
                 )
-                FilterChip(
+                EnergyChip(
                     selected = !d.listView,
                     onClick = { onToggleListView(false) },
                     label = { Text("Cards") },
@@ -187,7 +185,7 @@ fun DesignsContent(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 categories.forEach { cat ->
-                    FilterChip(
+                    EnergyChip(
                         selected = category == cat,
                         onClick = { category = cat },
                         label = { Text(cat) },
@@ -200,19 +198,17 @@ fun DesignsContent(
             item {
                 val pickWp = rememberImagePicker(onPickWallpaper)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
+                    EnergySecondaryButton(
                         onClick = { onPreview(picked) },
                         enabled = !state.busy,
-                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f),
                     ) {
                         Icon(Icons.Fullscreen, null, Modifier.padding(end = 6.dp).size(18.dp))
                         Text("Zoom & Landscape", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    FilledTonalButton(
+                    EnergySecondaryButton(
                         onClick = pickWp,
                         enabled = !state.busy,
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(Icons.Image, null, Modifier.padding(end = 6.dp).size(18.dp))
                         Text("Wallpaper", maxLines = 1)
@@ -282,23 +278,27 @@ fun DesignsContent(
     }
 }
 
+/** TVFreedom's signature 4-colour Google AI-era filament prompt field. */
 @Composable
 private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, onOpenSettings: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val c = MaterialTheme.colorScheme
     if (!aiReady) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = c.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth().luminousAiSweep(active = false, seedColor = c.primary),
+        GlassPanel(
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().filamentPill(continuous = false, cornerRadius = 22.dp),
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FourPointSparkIcon(size = 18.dp)
+                    Text("AI Launcher Studio", style = MaterialTheme.typography.titleSmall)
+                }
                 Text(
                     "AI A2UI launchers need Claude (in Termux or with an API key). You can still customize every A2UI template below.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant,
                 )
-                TextButton(onClick = onOpenSettings) {
+                EnergyGhostButton(onClick = onOpenSettings) {
                     Icon(Icons.Settings, null, Modifier.padding(end = 8.dp))
                     Text("Pick Claude in Settings")
                 }
@@ -306,36 +306,34 @@ private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, o
         }
         return
     }
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = c.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().luminousAiSweep(active = busy, seedColor = c.primary, cornerRadius = 28.dp),
+    GlassPanel(
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().filamentPill(continuous = busy, cornerRadius = 22.dp),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (busy) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FourPointSparkIcon(size = 18.dp)
                 Text(
-                    "Arranging TV tiles and layout…",
+                    if (busy) "Arranging TV tiles and layout…" else "Describe your TV home screen",
                     style = MaterialTheme.typography.labelLarge,
                     color = c.primary,
-                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            OutlinedTextField(
+            EnergyTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
-                minLines = 2,
-                label = { Text("Describe your TV home screen") },
-                placeholder = { Text("Split screen OLED with big clock left, frosted apps right") },
-                supportingText = { Text("Generates an editable A2UI layout. Customize any part before sending to TV.") },
-                shape = MaterialTheme.shapes.extraLarge,
+                singleLine = false,
+                placeholder = "Split screen OLED with big clock left, frosted apps right",
+                supportingText = "Generates an editable A2UI layout. Customize any part before sending to TV.",
                 trailingIcon = {
-                    FilledIconButton(
-                        onClick = { onAsk(text) },
-                        enabled = !busy && text.isNotBlank(),
-                        modifier = Modifier.padding(end = 4.dp),
-                    ) { Icon(Icons.Next, "Generate A2UI") }
+                    EnergyVolumetricOrb(
+                        onClick = { if (!busy && text.isNotBlank()) onAsk(text) },
+                        active = !busy && text.isNotBlank(),
+                        hue = EnergyHue.Violet,
+                        size = 40.dp,
+                    ) { Icon(Icons.Next, "Generate A2UI", Modifier.size(18.dp)) }
                 },
             )
             Row(
@@ -343,8 +341,9 @@ private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, o
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 A2uiPrompt.SUGGESTIONS.forEach { idea ->
-                    AssistChip(
+                    EnergyChip(
                         onClick = { text = idea },
+                        selected = false,
                         enabled = !busy,
                         label = { Text(idea, maxLines = 1) },
                     )

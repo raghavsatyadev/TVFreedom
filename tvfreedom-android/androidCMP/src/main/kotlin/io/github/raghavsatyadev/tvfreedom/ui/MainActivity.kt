@@ -20,8 +20,10 @@ import io.github.raghavsatyadev.appkit.diagnostics.ui.DiagnosticsHost
 import io.github.raghavsatyadev.appkit.theme.ThemeRevealHost
 import io.github.raghavsatyadev.appkit.updater.ui.UpdateDialog
 import io.github.raghavsatyadev.tvfreedom.TvFreedomApp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
             }
             ThemeRevealHost(themeKey = vm.themeMode) {
                 TvFreedomTheme(darkTheme = dark) {
-                    Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         TvFreedomNav(vm)
                     }
                     DiagnosticsHost()

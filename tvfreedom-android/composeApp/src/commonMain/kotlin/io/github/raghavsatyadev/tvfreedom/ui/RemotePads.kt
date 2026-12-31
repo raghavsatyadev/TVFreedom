@@ -1,9 +1,8 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -20,17 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,49 +37,60 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergyVolumetricOrb
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.OnEnergy
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.tv.KeyCodes
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-/** Tactile circular M3E D-pad with Up / Down / Left / Right and OK center pill. */
+/** Tactile circular Borealis glass D-pad with Up / Down / Left / Right and volumetric OK orb. */
 @Composable
 fun DpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Surface(
-            modifier = Modifier.size(252.dp),
+        GlassPanel(
+            modifier = Modifier.size(258.dp),
             shape = CircleShape,
-            color = c.surfaceContainerHigh,
-            tonalElevation = 2.dp,
+            hue = EnergyHue.Violet,
+            glow = { 0.35f },
         ) {
-            Box(Modifier.fillMaxSize().padding(14.dp)) {
-                FilledTonalIconButton(
+            Box(Modifier.fillMaxSize().padding(16.dp)) {
+                EnergyIconButton(
                     onClick = { onKey(KeyCodes.DPAD_UP) },
-                    modifier = Modifier.align(Alignment.TopCenter).size(62.dp),
-                ) { Icon(Icons.Up, "Up", Modifier.size(32.dp)) }
+                    modifier = Modifier.align(Alignment.TopCenter).size(60.dp),
+                ) { Icon(Icons.Up, "Up", Modifier.size(30.dp)) }
 
-                FilledTonalIconButton(
+                EnergyIconButton(
                     onClick = { onKey(KeyCodes.DPAD_DOWN) },
-                    modifier = Modifier.align(Alignment.BottomCenter).size(62.dp),
-                ) { Icon(Icons.Down, "Down", Modifier.size(32.dp)) }
+                    modifier = Modifier.align(Alignment.BottomCenter).size(60.dp),
+                ) { Icon(Icons.Down, "Down", Modifier.size(30.dp)) }
 
-                FilledTonalIconButton(
+                EnergyIconButton(
                     onClick = { onKey(KeyCodes.DPAD_LEFT) },
-                    modifier = Modifier.align(Alignment.CenterStart).size(62.dp),
-                ) { Icon(Icons.Prev, "Left", Modifier.size(32.dp)) }
+                    modifier = Modifier.align(Alignment.CenterStart).size(60.dp),
+                ) { Icon(Icons.Prev, "Left", Modifier.size(30.dp)) }
 
-                FilledTonalIconButton(
+                EnergyIconButton(
                     onClick = { onKey(KeyCodes.DPAD_RIGHT) },
-                    modifier = Modifier.align(Alignment.CenterEnd).size(62.dp),
-                ) { Icon(Icons.Next, "Right", Modifier.size(32.dp)) }
+                    modifier = Modifier.align(Alignment.CenterEnd).size(60.dp),
+                ) { Icon(Icons.Next, "Right", Modifier.size(30.dp)) }
 
-                Button(
+                EnergyVolumetricOrb(
                     onClick = { onKey(KeyCodes.DPAD_CENTER) },
-                    modifier = Modifier.align(Alignment.Center).size(86.dp),
-                    shapes = ButtonDefaults.shapes(shape = CircleShape),
-                ) { Text("OK", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) }
+                    active = true,
+                    hue = EnergyHue.Violet,
+                    size = 86.dp,
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    Text("OK", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                }
             }
         }
     }
@@ -104,7 +105,7 @@ fun TouchpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
     var accX by remember { mutableStateOf(0f) }
     var accY by remember { mutableStateOf(0f) }
     var lastStepMark by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }
-    Card(
+    GlassPanel(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
@@ -136,15 +137,15 @@ fun TouchpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
             },
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
+        hue = EnergyHue.Violet,
+        glow = { 0.28f },
     ) {
         Column(
             Modifier.fillMaxSize().padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Touch, null, Modifier.size(48.dp), tint = c.primary)
+            Icon(Icons.Touch, null, Modifier.size(48.dp), tint = EnergyHue.Violet.core)
             Spacer(Modifier.height(12.dp))
             Text("Swipe to move", style = MaterialTheme.typography.titleMedium)
             Text("Tap to select · Hold for menu", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -162,7 +163,7 @@ fun PointerControl(
     val c = MaterialTheme.colorScheme
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (uhidError.isNotEmpty()) Notice(uhidError)
-        Card(
+        GlassPanel(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -206,39 +207,35 @@ fun PointerControl(
                         }
                     }
                 },
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = c.surfaceContainerHigh),
+            hue = EnergyHue.Cobalt,
+            glow = { 0.28f },
         ) {
             Column(
                 Modifier.fillMaxSize().padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Mouse, null, Modifier.size(44.dp), tint = c.primary)
+                Icon(Icons.Mouse, null, Modifier.size(44.dp), tint = EnergyHue.Cobalt.core)
                 Spacer(Modifier.height(10.dp))
                 Text("Drag to move cursor", style = MaterialTheme.typography.titleMedium)
                 Text("Tap to click · Two fingers to scroll", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(
+            EnergySecondaryButton(
                 onClick = { onMouse(1, 0, 0, 0); onMouse(0, 0, 0, 0) },
                 modifier = Modifier.weight(1f),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Left click") }
-            FilledTonalButton(
+            EnergySecondaryButton(
                 onClick = { onMouse(2, 0, 0, 0); onMouse(0, 0, 0, 0) },
                 modifier = Modifier.weight(1f),
-                shapes = ButtonDefaults.shapes(),
             ) { Text("Right click") }
         }
     }
 }
 
 /**
- * Classic sideways game controller laid out upright on the phone:
- * Hold sideways (turn 90° counter-clockwise): D-pad/Stick under left thumb, Home/Select/Start in middle,
- * X/Y/A/B diamond under right thumb, L/R shoulders along the top edge. All labels rotate 90° to read upright.
+ * Classic sideways game controller laid out upright on the phone.
  */
 @Composable
 fun GamepadControl(
@@ -249,7 +246,7 @@ fun GamepadControl(
 ) {
     var useStick by remember { mutableStateOf(false) }
     var mask by remember { mutableIntStateOf(0) }
-    var hat by remember { mutableIntStateOf(8) } // 8 = centered (null state)
+    var hat by remember { mutableIntStateOf(8) }
     var lx by remember { mutableIntStateOf(0) }
     var ly by remember { mutableIntStateOf(0) }
 
@@ -270,28 +267,25 @@ fun GamepadControl(
     ) {
         if (uhidError.isNotEmpty()) Notice(uhidError)
 
-        // Top half (left hand when rotated sideways): L shoulder + D-pad or Stick
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                FilterChip(
+                EnergyChip(
                     selected = !useStick,
                     onClick = { useStick = false; push(newLx = 0, newLy = 0) },
                     label = { Text("D-pad") },
                 )
-                FilterChip(
+                EnergyChip(
                     selected = useStick,
                     onClick = { useStick = true; push(newHat = 8) },
                     label = { Text("Stick") },
                 )
             }
             if (useStick) {
-                // Rotate drag axes 90° counter-clockwise so landscape stick matches screen axes
                 ThumbStick(
                     onMove = { px, py -> push(newLx = py, newLy = -px) },
                     modifier = Modifier.size(164.dp),
                 )
             } else {
-                // Sideways orientation: portrait Right=Up(0), Left=Down(4), Top=Left(6), Bottom=Right(2)
                 Box(Modifier.size(164.dp)) {
                     PadButton("◀", { push(newHat = if (it) 6 else 8) }, Modifier.align(Alignment.TopCenter).size(52.dp), rotated = true)
                     PadButton("▶", { push(newHat = if (it) 2 else 8) }, Modifier.align(Alignment.BottomCenter).size(52.dp), rotated = true)
@@ -302,16 +296,14 @@ fun GamepadControl(
             PadButton("L", { setBit(4, it) }, Modifier.width(56.dp).height(96.dp), rotated = true)
         }
 
-        // Middle: Home, Select, Start
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             PadButton("SEL", { setBit(6, it) }, Modifier.size(56.dp), rotated = true)
-            FilledTonalButton(onClick = onHome, shapes = ButtonDefaults.shapes()) {
+            EnergySecondaryButton(onClick = onHome) {
                 Icon(Icons.Home, "Home", Modifier.graphicsLayer { rotationZ = 90f })
             }
             PadButton("STR", { setBit(7, it) }, Modifier.size(56.dp), rotated = true)
         }
 
-        // Bottom half (right hand when rotated sideways): classic Nintendo X/Y/A/B diamond + R shoulder
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(56.dp))
             Box(Modifier.size(176.dp)) {
@@ -334,21 +326,24 @@ private fun PadButton(
     rotated: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
+    val dark = isDarkEnergy
     var down by remember { mutableStateOf(false) }
     val bg = when {
-        down -> c.primary
-        accent -> c.primaryContainer
+        down -> EnergyHue.Violet.core
+        accent -> EnergyHue.Violet.core.copy(alpha = if (dark) 0.24f else 0.14f)
         else -> c.surfaceContainerHigh
     }
     val fg = when {
-        down -> c.onPrimary
-        accent -> c.onPrimaryContainer
+        down -> OnEnergy
+        accent -> if (dark) EnergyHue.Violet.darkInk else EnergyHue.Violet.ink
         else -> c.onSurface
     }
+    val border = if (down || accent) EnergyHue.Violet.darkInk.copy(alpha = 0.45f) else c.outlineVariant.copy(alpha = 0.45f)
     Box(
         modifier = modifier
             .clip(CircleShape)
             .background(bg)
+            .border(1.dp, border, CircleShape)
             .pointerInput(label) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -381,6 +376,7 @@ private fun ThumbStick(onMove: (Int, Int) -> Unit, modifier: Modifier = Modifier
         modifier = modifier
             .clip(CircleShape)
             .background(c.surfaceContainerHigh)
+            .border(1.dp, c.outlineVariant.copy(alpha = 0.45f), CircleShape)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -402,8 +398,8 @@ private fun ThumbStick(onMove: (Int, Int) -> Unit, modifier: Modifier = Modifier
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(c.primaryContainer, radius = size.minDimension * 0.24f, center = center + knob)
-            drawCircle(c.primary, radius = size.minDimension * 0.14f, center = center + knob)
+            drawCircle(EnergyHue.Violet.core.copy(alpha = 0.28f), radius = size.minDimension * 0.24f, center = center + knob)
+            drawCircle(EnergyHue.Violet.core, radius = size.minDimension * 0.14f, center = center + knob)
         }
     }
 }

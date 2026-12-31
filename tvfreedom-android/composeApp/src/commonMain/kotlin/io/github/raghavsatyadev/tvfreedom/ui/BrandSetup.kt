@@ -1,32 +1,25 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyChip
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
 
 /** Exact TV menu steps per brand so non-technical users don't hunt for Developer options. */
 data class BrandGuide(val name: String, val steps: List<Pair<String, String>>)
@@ -96,15 +89,15 @@ fun BrandSetupGuideContent(
 ) {
     val safeIndex = picked.coerceIn(0, BRAND_GUIDES.lastIndex)
     val guide = BRAND_GUIDES[safeIndex]
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BRAND_GUIDES.forEachIndexed { i, b ->
                 val description = "${b.name} setup steps"
-                FilterChip(
+                EnergyChip(
                     selected = i == safeIndex,
                     onClick = { onPick(i) },
                     label = { Text(b.name) },
@@ -112,19 +105,13 @@ fun BrandSetupGuideContent(
                 )
             }
         }
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             guide.steps.forEachIndexed { i, (title, body) ->
-                SegmentedListItem(
-                    onClick = {},
-                    shapes = seg(i, guide.steps.size),
-                    colors = segColors(),
+                TvGlassRow(
+                    index = i,
+                    count = guide.steps.size,
                     leadingContent = {
-                        Box(
-                            Modifier.size(32.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
+                        EnergyBadge(hue = EnergyHue.Violet) { Text("${i + 1}") }
                     },
                     supportingContent = { Text(body) },
                 ) { Text(title) }

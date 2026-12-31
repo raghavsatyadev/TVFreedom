@@ -3,7 +3,6 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +11,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,31 +24,21 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -61,14 +48,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import io.github.raghavsatyadev.appkit.energy.EnergyBadge
+import io.github.raghavsatyadev.appkit.energy.EnergyButton
+import io.github.raghavsatyadev.appkit.energy.EnergyDialog
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.EnergyScaffold
+import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
+import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
+import io.github.raghavsatyadev.appkit.energy.EnergySwitch
+import io.github.raghavsatyadev.appkit.energy.EnergyTaskBanner
+import io.github.raghavsatyadev.appkit.energy.EnergyTextField
+import io.github.raghavsatyadev.appkit.energy.EnergyVolumetricOrb
+import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.energy.LocalAppEnergyHue
+import io.github.raghavsatyadev.appkit.energy.StageLight
+import io.github.raghavsatyadev.appkit.energy.energyTopBarColors
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 
 /** Where each page (by title) was scrolled to when it was left, for as long as the app runs. */
 private val scrollSpots = mutableMapOf<String, Pair<Int, Int>>()
@@ -77,96 +84,113 @@ private val scrollSpots = mutableMapOf<String, Pair<Int, Int>>()
 fun forgetScroll() = scrollSpots.clear()
 
 /**
- * A screen: a large flexible top bar that collapses on scroll, then [content] as a lazy list. The
- * problem the last step hit (if any) and the step running now come first; nothing else is narrated.
+ * A screen: a transparent large flexible top bar over a StageLight canvas, then [content] as a lazy list.
+ * The problem the last step hit (if any) and the step running now come first; nothing else is narrated.
  */
 @Composable
 fun Page(
-  title: String,
-  state: UiState,
-  subtitle: String? = null,
-  onBack: (() -> Unit)? = null,
-  actions: @Composable RowScope.() -> Unit = {},
-  bottomBar: (@Composable () -> Unit)? = null,
-  fab: Fab? = null,
-  pinnedHeader: (@Composable () -> Unit)? = null,
-  content: LazyListScope.() -> Unit,
+    title: String,
+    state: UiState,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
+    fab: Fab? = null,
+    pinnedHeader: (@Composable () -> Unit)? = null,
+    stageHue: EnergyHue? = null,
+    content: LazyListScope.() -> Unit,
 ) {
-  // Each page keeps its place: leaving for a settings page and coming back lands where it was.
-  val saved = scrollSpots[title]
-  val list = rememberLazyListState(saved?.first ?: 0, saved?.second ?: 0)
-  DisposableEffect(title) {
-    onDispose {
-      scrollSpots[title] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+    val saved = scrollSpots[title]
+    val list = rememberLazyListState(saved?.first ?: 0, saved?.second ?: 0)
+    DisposableEffect(title) {
+        onDispose {
+            scrollSpots[title] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
+        }
     }
-  }
-  // Full label at the top and bottom of the list; just the icon while scrolling through it, so it
-  // covers less.
-  val fabExpanded by remember {
-    derivedStateOf { !list.canScrollBackward || !list.canScrollForward }
-  }
-  val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-  // The phone's back is handled by TvFreedomNav (predictive back); only intercept while a job is
-  // running.
-  if (state.busy) SystemBack(enabled = true) {}
-  Scaffold(
-    modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-    contentWindowInsets = WindowInsets.safeDrawing,
-    topBar = {
-      LargeFlexibleTopAppBar(
-        title = { Text(title) },
-        subtitle = subtitle?.let { { Text(it) } },
-        navigationIcon = {
-          if (onBack != null)
-            IconButton(onClick = onBack, enabled = !state.busy) { Icon(Icons.Back, "Back") }
+    val fabExpanded by remember {
+        derivedStateOf { !list.canScrollBackward || !list.canScrollForward }
+    }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val appHue = LocalAppEnergyHue.current
+    val resolvedHue = stageHue ?: when {
+        state.notice?.isError == true && !state.busy -> EnergyHue.Coral
+        state.busy -> EnergyHue.Cobalt
+        else -> appHue
+    }
+    if (state.busy) SystemBack(enabled = true) {}
+    EnergyScaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                subtitle = subtitle?.let { { Text(it) } },
+                navigationIcon = {
+                    if (onBack != null) {
+                        EnergyIconButton(onClick = onBack, enabled = !state.busy) {
+                            Icon(Icons.Back, "Back")
+                        }
+                    }
+                },
+                actions = actions,
+                colors = energyTopBarColors(),
+                scrollBehavior = scroll,
+            )
         },
-        actions = actions,
-        scrollBehavior = scroll,
-      )
-    },
-    bottomBar = { if (bottomBar != null) BottomBar(bottomBar) },
-    floatingActionButton = {
-      if (fab != null)
-        ExtendedFloatingActionButton(
-          onClick = fab.onClick,
-          expanded = fabExpanded,
-          icon = { Icon(fab.icon, fab.text) },
-          text = { Text(fab.text) },
-        )
-    },
-  ) { pad ->
-    Column(modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
-      val notice = state.notice
-      if (notice != null && notice.text.isNotEmpty() && !state.busy) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-          Notice(notice)
+        bottomBar = { if (bottomBar != null) BottomBar(bottomBar) },
+    ) { pad ->
+        StageLight(hue = { resolvedHue }, gain = { 0.28f })
+        Box(Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
+                val notice = state.notice
+                if (notice != null && notice.text.isNotEmpty() && !state.busy) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Notice(notice)
+                    }
+                }
+                if (state.busy && state.headline.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Working(state.headline, state.status)
+                    }
+                }
+                if (pinnedHeader != null) {
+                    pinnedHeader()
+                }
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = pad.calculateBottomPadding() + if (fab != null) 96.dp else 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    content()
+                }
+            }
+            if (fab != null) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 20.dp, bottom = 20.dp),
+                ) {
+                    if (fabExpanded) {
+                        EnergyButton(onClick = fab.onClick) {
+                            Icon(fab.icon, fab.text, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(fab.text)
+                        }
+                    } else {
+                        EnergyVolumetricOrb(onClick = fab.onClick, active = true, size = 56.dp) {
+                            Icon(fab.icon, fab.text, Modifier.size(24.dp))
+                        }
+                    }
+                }
+            }
         }
-      }
-      if (state.busy && state.headline.isNotEmpty()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-          Working(state.headline, state.status)
-        }
-      }
-      if (pinnedHeader != null) {
-        pinnedHeader()
-      }
-      LazyColumn(
-        state = list,
-        modifier = Modifier.fillMaxWidth().weight(1f),
-        // Room under the last item so the floating button never hides it.
-        contentPadding =
-          PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 4.dp,
-            bottom = pad.calculateBottomPadding() + if (fab != null) 96.dp else 24.dp,
-          ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        content()
-      }
     }
-  }
 }
 
 /**
@@ -176,309 +200,262 @@ class Fab(val text: String, val icon: ImageVector, val onClick: () -> Unit)
 
 @Composable
 private fun BottomBar(content: @Composable () -> Unit) {
-  Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) { content() }
-  }
+    GlassPanel(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) { content() }
+    }
 }
 
 /**
- * What is running now: the expressive loading indicator, a plain headline, and the latest detail
- * line.
+ * What is running now: a bioluminescent EnergyTaskBanner with headline and detail.
  */
 @Composable
 fun Working(headline: String, detail: String) {
-  Card(
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    shape = MaterialTheme.shapes.extraLarge,
-  ) {
-    Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-      LoadingIndicator(Modifier.size(48.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
-      Spacer(Modifier.width(16.dp))
-      Column(Modifier.weight(1f)) {
-        Text(
-          headline,
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        if (detail.isNotEmpty())
-          Text(
-            detail,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-          )
-      }
-    }
-  }
+    EnergyTaskBanner(
+        title = headline,
+        subtitle = detail,
+        progress = null,
+        active = true,
+        hue = EnergyHue.Cobalt,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Something the user has to know or act on: a failure, or a confirmation of a finished step. */
 @Composable
 fun Notice(notice: NoticeMessage, modifier: Modifier = Modifier) {
-  Notice(text = notice.text, isError = notice.isError, modifier = modifier)
+    Notice(text = notice.text, isError = notice.isError, modifier = modifier)
 }
 
 /** Something the user has to know or act on: a failure, or a confirmation of a finished step. */
 @Composable
 fun Notice(text: String, isError: Boolean = true, modifier: Modifier = Modifier) {
-  var expanded by remember(text) { mutableStateOf(false) }
-  var hasOverflow by remember(text) { mutableStateOf(false) }
-  val colors = MaterialTheme.colorScheme
-  val container = if (isError) colors.errorContainer else colors.secondaryContainer
-  val content = if (isError) colors.onErrorContainer else colors.onSecondaryContainer
-  val icon = if (isError) Icons.Error else Icons.Done
-  val canToggle = hasOverflow || expanded
+    var expanded by remember(text) { mutableStateOf(false) }
+    var hasOverflow by remember(text) { mutableStateOf(false) }
+    val hue = if (isError) EnergyHue.Coral else EnergyHue.Emerald
+    val accent = if (isDarkEnergy) hue.darkInk else hue.ink
+    val icon = if (isError) Icons.Error else Icons.Done
+    val canToggle = hasOverflow || expanded
 
-  Card(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .heightIn(max = 200.dp)
-        .then(
-          if (canToggle) {
-            Modifier.clickable(
-              onClickLabel = if (expanded) "Collapse notice" else "Expand notice"
-            ) {
-              expanded = !expanded
-            }
-          } else {
-            Modifier
-          }
-        ),
-    colors = CardDefaults.cardColors(containerColor = container),
-    shape = MaterialTheme.shapes.large,
-  ) {
-    Row(
-      Modifier.fillMaxWidth()
-        .then(if (expanded) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-        .padding(16.dp),
-      verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically,
+    GlassPanel(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(max = 200.dp)
+            .then(
+                if (canToggle) {
+                    Modifier.clickable(
+                        onClickLabel = if (expanded) "Collapse notice" else "Expand notice",
+                    ) {
+                        expanded = !expanded
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        shape = MaterialTheme.shapes.large,
+        hue = hue,
+        glow = { 0.45f },
     ) {
-      Icon(icon, null, tint = content)
-      Spacer(Modifier.width(12.dp))
-      Text(
-        text = text,
-        modifier = Modifier.weight(1f),
-        color = content,
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = if (expanded) Int.MAX_VALUE else 4,
-        overflow = TextOverflow.Ellipsis,
-        onTextLayout = { result -> if (!expanded) hasOverflow = result.hasVisualOverflow },
-      )
-      if (canToggle) {
-        Spacer(Modifier.width(4.dp))
-        Icon(
-          imageVector = if (expanded) Icons.Up else Icons.Expand,
-          contentDescription = if (expanded) "Collapse" else "Expand",
-          tint = content.copy(alpha = 0.8f),
-        )
-      }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (expanded) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(16.dp),
+            verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = accent)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = text,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { result -> if (!expanded) hasOverflow = result.hasVisualOverflow },
+            )
+            if (canToggle) {
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = if (expanded) Icons.Up else Icons.Expand,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint = accent.copy(alpha = 0.85f),
+                )
+            }
+        }
     }
-  }
 }
 
-/** An outcome: a big expressive shape with a tick or a warning, a headline and one line. */
+/** An outcome: a volumetric orb with a tick or warning, a headline and one line. */
 @Composable
 fun OutcomeView(ok: Boolean, headline: String, body: String) {
-  val c = MaterialTheme.colorScheme
-  Column(
-    Modifier.fillMaxWidth().padding(vertical = 16.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Icon(
-      if (ok) Icons.Done else Icons.Error,
-      null,
-      Modifier.size(64.dp),
-      tint = if (ok) c.primary else c.error,
-    )
-    Text(headline, style = MaterialTheme.typography.headlineSmall)
-    Text(
-      body,
-      style = MaterialTheme.typography.bodyLarge,
-      color = c.onSurfaceVariant,
-      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-    )
-  }
+    val hue = if (ok) EnergyHue.Emerald else EnergyHue.Coral
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EnergyVolumetricOrb(onClick = {}, active = true, hue = hue, size = 76.dp) {
+            Icon(if (ok) Icons.Done else Icons.Error, null, Modifier.size(34.dp))
+        }
+        Text(headline, style = MaterialTheme.typography.headlineSmall)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
-/**
- * An icon on one of the Material 3 Expressive shapes (cookie for good news, a softer burst
- * otherwise).
- */
+/** Volumetric circular emblem for positive / caution callouts. */
 @Composable
 fun ShapeBadge(
-  icon: ImageVector,
-  container: Color,
-  content: Color,
-  cookie: Boolean = true,
-  size: Int = 96,
+    icon: ImageVector,
+    @Suppress("UNUSED_PARAMETER") container: Color,
+    @Suppress("UNUSED_PARAMETER") content: Color,
+    cookie: Boolean = true,
+    size: Int = 96,
 ) {
-  val shape = (if (cookie) MaterialShapes.Cookie9Sided else MaterialShapes.SoftBurst).toShape()
-  Box(Modifier.size(size.dp).background(container, shape), contentAlignment = Alignment.Center) {
-    Icon(icon, null, Modifier.size((size * 0.45).dp), tint = content)
-  }
+    val hue = if (cookie) EnergyHue.Emerald else EnergyHue.Gold
+    EnergyVolumetricOrb(onClick = {}, active = true, hue = hue, size = size.dp) {
+        Icon(icon, null, Modifier.size((size * 0.44).dp))
+    }
 }
 
-/** A small label above a group of list items. */
+/** A luminous section label above a group of list items. */
 @Composable
-fun GroupLabel(text: String) {
-  Text(
-    text,
-    style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-  )
+fun GroupLabel(text: String, hue: EnergyHue = LocalAppEnergyHue.current) {
+    EnergySectionHeader(
+        title = text,
+        hue = hue,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
-/** Semantic pill badge for Safe / Caution / Blocked TV package classifications. */
+/** Semantic EnergyBadge for Safe / Caution / Blocked TV package classifications. */
 @Composable
 fun PackageSafetyBadge(kind: PackageSafetyKind, label: String, modifier: Modifier = Modifier) {
-  val tones = LocalPackageBadgeTones.current
-  val tone =
-    when (kind) {
-      PackageSafetyKind.SAFE -> tones.safe
-      PackageSafetyKind.CAUTION -> tones.caution
-      PackageSafetyKind.BLOCKED -> tones.blocked
+    val hue = when (kind) {
+        PackageSafetyKind.SAFE -> EnergyHue.Emerald
+        PackageSafetyKind.CAUTION -> EnergyHue.Gold
+        PackageSafetyKind.BLOCKED -> EnergyHue.Coral
     }
-  Surface(
-    modifier = modifier,
-    color = tone.container,
-    contentColor = tone.onContainer,
-    shape = MaterialTheme.shapes.small,
-  ) {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelSmall,
-      color = tone.onContainer,
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+    EnergyBadge(modifier = modifier, hue = hue) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** Connected corner shape for item [i] of [n] in a grouped glass list. */
+fun segShape(i: Int, n: Int): CornerBasedShape {
+    val outer = 20.dp
+    val inner = 6.dp
+    if (n <= 1) return RoundedCornerShape(outer)
+    return when (i) {
+        0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        n - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+        else -> RoundedCornerShape(inner)
+    }
+}
+
+/** Quiet smoked-glass segmented list row replacing stock Material 3 SegmentedListItem. */
+@Composable
+fun TvGlassRow(
+    index: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    hue: EnergyHue? = null,
+    glow: Float = 0.35f,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    GlassPanel(
+        modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.50f),
+        shape = segShape(index, count),
+        onClick = if (enabled) onClick else null,
+        hue = hue,
+        glow = { if (hue != null) glow else 0f },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (leadingContent != null) {
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                    Box(contentAlignment = Alignment.Center) { leadingContent() }
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                CompositionLocalProvider(
+                    LocalTextStyle provides MaterialTheme.typography.bodyLarge,
+                    LocalContentColor provides scheme.onSurface,
+                ) {
+                    content()
+                }
+                if (supportingContent != null) {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+                        LocalContentColor provides scheme.onSurfaceVariant,
+                    ) {
+                        supportingContent()
+                    }
+                }
+            }
+            if (trailingContent != null) {
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                    Box(contentAlignment = Alignment.Center) { trailingContent() }
+                }
+            }
+        }
+    }
+}
+
+/** Quiet smoked-glass toggle row with a luminous EnergySwitch. */
+@Composable
+fun TvToggleRow(
+    index: Int,
+    count: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    hue: EnergyHue = LocalAppEnergyHue.current,
+    leadingContent: (@Composable () -> Unit)? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    TvGlassRow(
+        index = index,
+        count = count,
+        modifier = modifier,
+        onClick = { onCheckedChange(!checked) },
+        enabled = enabled,
+        hue = if (checked) hue else null,
+        glow = 0.25f,
+        leadingContent = leadingContent,
+        supportingContent = supportingContent,
+        trailingContent = {
+            EnergySwitch(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = enabled,
+                hue = hue,
+            )
+        },
+        content = content,
     )
-  }
-}
-
-/** Shapes for item [i] of [n] in a segmented (connected) list. */
-@Composable fun seg(i: Int, n: Int) = ListItemDefaults.segmentedShapes(i, n)
-
-/** Segmented items sit on a raised container so each group reads as one block. */
-@Composable
-fun segColors() =
-  ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-  )
-
-/** The one main action of a screen: a medium, full-width button whose shape morphs when pressed. */
-@Composable
-fun MainAction(text: String, icon: ImageVector?, enabled: Boolean = true, onClick: () -> Unit) {
-  val h = ButtonDefaults.MediumContainerHeight
-  Button(
-    onClick = onClick,
-    modifier = Modifier.fillMaxWidth().heightIn(min = h),
-    enabled = enabled,
-    shapes = ButtonDefaults.shapesFor(h),
-    contentPadding = ButtonDefaults.contentPaddingFor(h),
-  ) {
-    if (icon != null) {
-      Icon(icon, null, Modifier.size(ButtonDefaults.iconSizeFor(h)))
-      Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(h)))
-    }
-    Text(text, style = ButtonDefaults.textStyleFor(h))
-  }
-}
-
-@Composable
-fun SecondAction(
-  text: String,
-  icon: ImageVector?,
-  enabled: Boolean = true,
-  modifier: Modifier = Modifier,
-  onClick: () -> Unit,
-) {
-  FilledTonalButton(
-    onClick = onClick,
-    modifier = modifier.heightIn(min = 52.dp),
-    enabled = enabled,
-    shapes = ButtonDefaults.shapes(),
-  ) {
-    if (icon != null) {
-      Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-      Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-    }
-    Text(text)
-  }
-}
-
-/** The raw run log, folded away: only for when something needs explaining. */
-fun LazyListScope.details(lines: List<String>, open: Boolean, toggle: () -> Unit) {
-  if (lines.isEmpty()) return
-  item(key = "details") {
-    Column {
-      TextButton(onClick = toggle) {
-        Text(if (open) "Hide details" else "Show details")
-        Icon(Icons.Expand, null, Modifier.padding(start = 4.dp))
-      }
-      AnimatedVisibility(open) { LogView(lines) }
-    }
-  }
-}
-
-@Composable
-private fun LogView(lines: List<String>) {
-  val list = rememberLazyListState()
-  LaunchedEffect(lines.size) { if (lines.isNotEmpty()) list.scrollToItem(lines.size - 1) }
-  Card(
-    Modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.large,
-    colors =
-      CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-  ) {
-    LazyColumn(Modifier.heightIn(max = 320.dp).padding(12.dp), state = list) {
-      items(lines) { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
-    }
-  }
-}
-
-/**
- * The human confirmation: the action runs only after the user types [word] exactly. Nothing else in
- * the app can press this for them.
- */
-@Composable
-fun TypedConfirm(
-  title: String,
-  body: String,
-  word: String,
-  onConfirm: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  var typed by remember { mutableStateOf("") }
-  AlertDialog(
-    modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-    properties = DialogProperties(usePlatformDefaultWidth = false),
-    onDismissRequest = onDismiss,
-    icon = { Icon(Icons.Shield, null) },
-    title = { Text(title) },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(body)
-        OutlinedTextField(
-          typed,
-          { typed = it },
-          label = { Text("Type $word to confirm") },
-          singleLine = true,
-          shape = MaterialTheme.shapes.large,
-        )
-      }
-    },
-    // Keyboards add a space after a word (and may capitalise it), so match loosely.
-    confirmButton = {
-      Button(
-        onClick = onConfirm,
-        enabled = typed.trim().equals(word, ignoreCase = true),
-        shapes = ButtonDefaults.shapes(),
-      ) {
-        Text(word)
-      }
-    },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-  )
 }

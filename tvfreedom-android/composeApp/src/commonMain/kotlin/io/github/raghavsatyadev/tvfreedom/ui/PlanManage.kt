@@ -1,22 +1,19 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
-
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
+import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
+import io.github.raghavsatyadev.appkit.energy.EnergyHue
+import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.core.Breakage
 import io.github.raghavsatyadev.tvfreedom.core.PHASES
 import io.github.raghavsatyadev.tvfreedom.core.Plan
@@ -26,8 +23,14 @@ import io.github.raghavsatyadev.tvfreedom.flow.HomeDraft
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 
 /** Manage: everything the short plan leaves out. Each step, each app and why, the kept apps and the log. */
-fun LazyListScope.planDetails(vm: TvFreedomViewModel, plan: Plan, showKept: Boolean, toggleKept: () -> Unit,
-                              showLog: Boolean, toggleLog: () -> Unit) {
+fun LazyListScope.planDetails(
+    vm: TvFreedomViewModel,
+    plan: Plan,
+    showKept: Boolean,
+    toggleKept: () -> Unit,
+    showLog: Boolean,
+    toggleLog: () -> Unit,
+) {
     val s = vm.state
     val draft = s.homeDraft
     val chosen = vm.chosenPhases()
@@ -40,19 +43,25 @@ fun LazyListScope.planDetails(vm: TvFreedomViewModel, plan: Plan, showKept: Bool
     s.extrasDraft?.let { extrasPhase(vm, it) }
     if (plan.unanswered.isNotEmpty()) item {
         val n = io.github.raghavsatyadev.tvfreedom.core.Text.count(plan.unanswered.size, "app")
-        Text(if (vm.settings.ai == Settings.Ai.NONE) "$n no list knows were kept."
+        Text(
+            if (vm.settings.ai == Settings.Ai.NONE) "$n no list knows were kept."
             else "The AI had no answer for $n, so they were kept.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     item {
-        TextButton(onClick = toggleKept) { Text(if (showKept) "Hide kept apps" else "Kept apps (${plan.kept.size})") }
+        EnergyGhostButton(onClick = toggleKept) { Text(if (showKept) "Hide kept apps" else "Kept apps (${plan.kept.size})") }
     }
     if (showKept) {
         val kept = plan.kept.sortedByKey().toList()
         kept.forEachIndexed { i, (p, why) ->
             item(key = "kept:$p") {
-                SegmentedListItem(onClick = {}, shapes = seg(i, kept.size), colors = segColors(),
-                    supportingContent = { Text(why) }) { Text(appName(p), style = MaterialTheme.typography.bodyMedium) }
+                TvGlassRow(
+                    index = i,
+                    count = kept.size,
+                    supportingContent = { Text(why) },
+                ) { Text(appName(p), style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }
@@ -66,30 +75,37 @@ private fun LazyListScope.phase(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
     val n = rows.size + 1
     item(key = "label:$phase") { GroupLabel(groupTitle(phase)) }
     item(key = "phase:$phase") {
-        SegmentedListItem(checked = on, onCheckedChange = { vm.togglePhase(phase) }, shapes = seg(0, n), colors = segColors(),
+        TvToggleRow(
+            index = 0,
+            count = n,
+            checked = on,
+            onCheckedChange = { vm.togglePhase(phase) },
             enabled = !vm.state.busy,
             supportingContent = { Text(if (rows.size == 1) "1 app" else "${rows.size} apps") },
-            trailingContent = { Switch(on, null) }) { Text(if (on) "Included" else "Skipped") }
+        ) { Text(if (on) "Included" else "Skipped") }
     }
     rows.forEachIndexed { i, r ->
         item(key = "row:$phase:${r.pkg}") {
             val checked = r.pkg !in vm.state.skippedPkgs
             val warn = Breakage.warning(r.pkg)
-            SegmentedListItem(
+            val coralInk = if (isDarkEnergy) EnergyHue.Coral.darkInk else EnergyHue.Coral.ink
+            TvGlassRow(
+                index = i + 1,
+                count = n,
                 onClick = { if (on && !vm.state.busy) vm.togglePlanApp(r.pkg) },
-                shapes = seg(i + 1, n),
-                colors = segColors(),
                 enabled = on,
-                leadingContent = { Checkbox(checked = checked && on, onCheckedChange = { vm.togglePlanApp(r.pkg) }, enabled = on && !vm.state.busy) },
+                leadingContent = {
+                    EnergyCheckbox(checked = checked && on, onCheckedChange = { vm.togglePlanApp(r.pkg) }, enabled = on && !vm.state.busy)
+                },
                 trailingContent = {
-                    IconButton(onClick = { vm.ignorePlanApp(r.pkg) }, enabled = !vm.state.busy) {
+                    EnergyIconButton(onClick = { vm.ignorePlanApp(r.pkg) }, enabled = !vm.state.busy) {
                         Icon(Icons.Block, "Stop suggesting")
                     }
                 },
                 supportingContent = {
                     Column {
                         Text("${if (r.action == UNINSTALL) "Uninstall" else "Turn off"} · ${r.reason}\n${r.pkg}")
-                        if (warn != null) Text(warn, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (warn != null) Text(warn, color = coralInk, style = MaterialTheme.typography.bodySmall)
                     }
                 },
             ) { Text(appName(r.pkg), style = MaterialTheme.typography.bodyMedium) }
@@ -104,13 +120,16 @@ private fun LazyListScope.homePhase(vm: TvFreedomViewModel, draft: HomeDraft, ph
     val n = 2
     item(key = "label:$phase") { GroupLabel(groupTitle(phase)) }
     item(key = "phase:$phase") {
-        SegmentedListItem(checked = on, onCheckedChange = { vm.togglePhase(phase) }, shapes = seg(0, n), colors = segColors(),
+        TvToggleRow(
+            index = 0,
+            count = n,
+            checked = on,
+            onCheckedChange = { vm.togglePhase(phase) },
             enabled = !vm.state.busy,
             supportingContent = { Text(if (due) "Not on this TV yet" else "Already on; include it to send new settings") },
-            trailingContent = { Switch(on, null) }) { Text(if (on) "Included" else "Skipped") }
+        ) { Text(if (on) "Included" else "Skipped") }
     }
     item(key = "home:$phase:preview") {
-        // What the TV will look like, before anything is sent.
         val logo = rememberLogo(vm)
         val c = vm.state.homeConfig ?: draft.config
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -119,10 +138,15 @@ private fun LazyListScope.homePhase(vm: TvFreedomViewModel, draft: HomeDraft, ph
         }
     }
     item(key = "home:$phase:settings") {
-        SegmentedListItem(onClick = { vm.go(Screen.HOME) }, shapes = seg(n - 1, n), colors = segColors(), enabled = !vm.state.busy,
+        TvGlassRow(
+            index = n - 1,
+            count = n,
+            onClick = { vm.go(Screen.HOME) },
+            enabled = !vm.state.busy,
             leadingContent = { Icon(if (phase == 4) Icons.Home else Icons.Place, null) },
             trailingContent = { Icon(Icons.Next, null) },
-            supportingContent = { Text(if (phase == 4) "Favourites and tiles per row" else "Weather and calendars") }) {
+            supportingContent = { Text(if (phase == 4) "Favourites and tiles per row" else "Weather and calendars") },
+        ) {
             Text("Settings")
         }
     }
