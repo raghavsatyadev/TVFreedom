@@ -53,12 +53,22 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       # useConnectedDevices = false in :baselineprofile, so this boots pixel6Api34 itself.
+      # --max-workers=1 keeps Git and Prod managed-device runs sequential so two emulators never
+      # fight for RAM/CPU on the runner.
       - name: Generate the profiles
-        run: >
-          chmod +x gradlew && ./gradlew :androidCMP:generateBaselineProfile
-          -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
-          -Pandroid.experimental.testOptions.managedDevices.emulator.showKernelLogging=true
-          --no-daemon --console=plain
+        run: |
+          chmod +x gradlew
+          generate() {
+            ./gradlew :androidCMP:generateBaselineProfile \
+              -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
+              -Pandroid.experimental.androidTest.numManagedDeviceShards=1 \
+              --max-workers=1 --no-daemon --console=plain
+          }
+          if ! generate; then
+            echo "::warning::Profile generation failed, retrying once"
+            ./gradlew cleanManagedDevices --no-daemon --console=plain || true
+            generate
+          fi
 
       - name: Upload the profiles
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
