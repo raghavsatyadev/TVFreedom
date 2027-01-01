@@ -60,7 +60,7 @@ jobs:
           chmod +x gradlew
           generate() {
             ./gradlew :androidCMP:generateBaselineProfile \
-              -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
+              -Pandroid.testoptions.manageddevices.emulator.gpu=guest \
               -Pandroid.experimental.androidTest.numManagedDeviceShards=1 \
               --max-workers=1 --no-daemon --console=plain
           }
