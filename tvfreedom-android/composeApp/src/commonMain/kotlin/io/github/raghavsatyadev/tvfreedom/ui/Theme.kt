@@ -1,6 +1,7 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
@@ -175,6 +176,7 @@ fun TvFreedomTheme(
     val badgeTones = if (darkTheme) DarkPackageBadgeTones else LightPackageBadgeTones
     CompositionLocalProvider(
         LocalAppEnergyHue provides appHue,
+        LocalContentColor provides colorScheme.onBackground,
         LocalPackageBadgeTones provides badgeTones,
     ) {
         MaterialExpressiveTheme(
