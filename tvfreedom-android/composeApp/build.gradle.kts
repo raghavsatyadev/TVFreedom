@@ -25,7 +25,7 @@ kotlin {
             implementation(appkit.bundles.compose.mp)
             implementation(appkit.compose.constraint.mp)
             implementation(appkit.bundles.lifecycle.mp)
-            implementation(appkit.navigation3.ui.mp)
+            implementation(appkit.androidx.navigation.compose)
             implementation(appkit.navigationevent.compose)
             implementation(appkit.kotlinx.coroutines.core)
             implementation(appkit.kotlinx.serialization.json)
@@ -56,10 +56,6 @@ kotlin {
             implementation(libs.anthropic)
             implementation(appkit.ktor.client.core)
             implementation(appkit.ktor.client.okhttp)
-            // Android runs ahead of CMP: androidx Navigation 3 alpha and Compose Animation alpha bring
-            // SharedContentConfig / DeferredTransitionBehavior.SeekToTarget for predictive back.
-            implementation(appkit.bundles.navigation)
-            implementation(appkit.lifecycle.viewmodel.navigation3)
             implementation(appkit.androidx.compose.animation)
         }
         getByName("androidHostTest").dependencies {
@@ -79,19 +75,3 @@ tasks.withType<Test>().configureEach { systemProperty("tvfreedom.repo", repoRoot
 
 // Lets Android Studio and the android CLI render the @Previews in commonMain.
 dependencies { androidRuntimeClasspath(appkit.androidx.compose.ui.tooling) }
-
-// CMP maps foundation/animation to an older androidx release than compose-ui; mixed Compose versions
-// crash R8 builds (NoClassDefFoundError: ComposeUiFlags). Android configurations only, so other
-// targets keep the Compose Multiplatform versions they expect.
-val composeUi: String = appkit.versions.compose.ui.get()
-val alignedComposeGroups =
-    setOf("androidx.compose.animation", "androidx.compose.foundation", "androidx.compose.runtime", "androidx.compose.ui")
-configurations.matching { it.name.startsWith("android", ignoreCase = true) }.configureEach {
-    resolutionStrategy.eachDependency {
-        val alignRipple = requested.group == "androidx.compose.material" && requested.name.startsWith("material-ripple")
-        if (requested.group in alignedComposeGroups || alignRipple) {
-            useVersion(composeUi)
-            because("one androidx Compose version across CMP and androidx tooling")
-        }
-    }
-}

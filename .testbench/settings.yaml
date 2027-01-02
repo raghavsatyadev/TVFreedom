@@ -18,14 +18,14 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "assert_ui_text", value: "Switch to light theme"}
     - {action: "tap_text", target: "Switch to light theme"}
     - {action: "wait", value: "1.5"}
@@ -35,16 +35,18 @@
     - {action: "assert_ui_text", value: "Switch to dark theme"}
     - {action: "assert_ui_not_text", value: "Switch to light theme"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "tap_text", target: "More options"}
     - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}
-    - {action: "assert_ui_text", value: "Dark theme"}
-    - {action: "tap_text", target: "Dark theme"}
+    - {action: "assert_ui_text", value: "Theme"}
+    - {action: "assert_ui_text", value: "Light"}
+    - {action: "tap_text", target: "Theme"}
     - {action: "wait", value: "1.5"}
+    - {action: "assert_ui_text", value: "Dark"}
     - {action: "press_back"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Switch to light theme"}
@@ -54,7 +56,7 @@
   visual_expectations:
     - "App starts dark with a moon toggle"
     - "Toggle switches the whole screen to light with a sun icon, still light after relaunch"
-    - "Settings 'Dark theme' switch brings dark back and it persists"
+    - "Settings 'Theme' switch brings dark back and it persists"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
@@ -77,14 +79,14 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "tap_text", target: "More options"}
     - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
@@ -113,7 +115,7 @@
     - {action: "assert_ui_text", value: "Report a problem"}
     - {action: "press_back"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "tap_text", target: "More options"}
     - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
@@ -121,10 +123,10 @@
     - {action: "assert_ui_text", value: "Report a problem|Appearance"}
     - {action: "tap_text", target: "Back"}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "assert_foreground"}
   visual_expectations:
-    - "Settings shows Appearance, Re-run Setup Guide, then Diagnostics & Logs"
+    - "Settings shows Appearance, Setup & help, then Diagnostics & Logs"
     - "What's new page shows the installed version"
     - "System Back and the top-bar arrow both return to the same screen"
   forbidden_visuals:

@@ -380,11 +380,11 @@ private val FULL_PREVIEW_SAMPLE_APPS = listOf(
     "com.android.vending", "org.jellyfin.androidtv",
 )
 
-@Preview(showBackground = true)
+@Preview(name = "Full preview portrait dark", showBackground = true)
 @Composable
 fun A2uiFullPreviewPortraitPreview() {
     val all = Looks.ALL
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
         A2uiFullPreviewContent(
             design = all[9],
             allDesigns = all,
@@ -394,11 +394,25 @@ fun A2uiFullPreviewPortraitPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Full preview portrait light", showBackground = true)
+@Composable
+private fun A2uiFullPreviewPortraitLightPreview() {
+    val all = Looks.ALL
+    TvFreedomTheme(darkTheme = false) {
+        A2uiFullPreviewContent(
+            design = all[9],
+            allDesigns = all,
+            apps = PREVIEW_APPS,
+            columns = 5,
+        )
+    }
+}
+
+@Preview(name = "Full preview landscape dark", showBackground = true)
 @Composable
 fun A2uiFullPreviewHorizontalPreview() {
     val all = Looks.ALL
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
         A2uiFullPreviewContent(
             design = all[8],
             allDesigns = all,

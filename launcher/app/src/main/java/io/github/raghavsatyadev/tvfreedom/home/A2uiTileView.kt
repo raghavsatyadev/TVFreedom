@@ -107,6 +107,7 @@ class A2uiTileView(
         fallbackTitle.ellipsize = TextUtils.TruncateAt.END
         fallbackTitle.gravity = Gravity.CENTER_HORIZONTAL
         fallbackTitle.visibility = GONE
+        fallbackTitle.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         Flex.use(fallbackTitle, Flex.MEDIUM)
         val fbLp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         fbLp.setMargins(dp(10f), 0, dp(10f), dp(10f))
@@ -119,6 +120,7 @@ class A2uiTileView(
         labelView.ellipsize = TextUtils.TruncateAt.END
         labelView.gravity = Gravity.CENTER
         labelView.includeFontPadding = true
+        labelView.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         Flex.use(labelView, Flex.MEDIUM)
         val lblLp = LayoutParams(maxOf(cardW + dp(8f), dp(82f)), LayoutParams.WRAP_CONTENT)
         lblLp.topMargin = dp(5f)
@@ -162,6 +164,7 @@ class A2uiTileView(
         hasBannerBitmap = false
         focused = card.isFocused
         appColor = apps.seedSync(item.pkg) ?: hashTint(item.pkg)
+        card.contentDescription = if (item.isAdd) context.getString(R.string.add_favourite) else item.label
 
         labelView.text = if (item.isAdd) "" else item.label
         labelView.setTextColor(colors.onSurface)

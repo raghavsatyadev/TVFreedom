@@ -115,7 +115,7 @@ class A2uiStatusBarView(
             val pills = node.strList("pills").filterNot { it.equals("bluetooth", ignoreCase = true) }.ifEmpty { listOf("inputs", "wifi", "settings") }
             for (p in pills) {
                 val btn = makePill(p, iconsOnly = true, fs = fs) ?: continue
-                capsule.addView(btn, LayoutParams(dp(34f), dp(34f)).apply { marginStart = dp(4f) })
+                capsule.addView(btn, LayoutParams(dp(48f), dp(48f)).apply { marginStart = dp(2f) })
             }
             addView(capsule, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         } else {
@@ -229,10 +229,11 @@ class A2uiStatusBarView(
         val iconsOnly = pillStyle == "icon" || pillStyle == "bare" || pillStyle == "island"
         for (p in pills) {
             val btn = makePill(p, iconsOnly, fs) ?: continue
-            val sz = if (pillStyle == "bare") dp(36f) else dp(42f)
+            val sz = dp(48f)
             val w = if (iconsOnly) sz else LayoutParams.WRAP_CONTENT
+            val gap = if (pillStyle == "bare") dp(2f) else dp(8f)
             pillRow.addView(btn, LayoutParams(w, sz).apply {
-                if (verticalPills) topMargin = dp(8f) else marginStart = dp(8f)
+                if (verticalPills) topMargin = gap else marginStart = gap
             })
         }
         if (verticalPills) {
@@ -259,14 +260,15 @@ class A2uiStatusBarView(
             else -> return null
         }
         val labelStr = act.getString(labelRes)
-        val bg = GradientDrawable().apply { cornerRadius = dp(21f).toFloat() }
+        val bg = GradientDrawable().apply { cornerRadius = dp(24f).toFloat() }
         val pill: View = if (iconsOnly) {
             ImageView(act).apply {
                 id = idRes
                 contentDescription = labelStr
                 setImageResource(iconRes)
                 scaleType = ImageView.ScaleType.CENTER
-                setPadding(0, 0, 0, 0)
+                val inset = dp(6f)
+                setPadding(inset, inset, inset, inset)
                 isFocusable = true
                 isClickable = true
                 background = bg

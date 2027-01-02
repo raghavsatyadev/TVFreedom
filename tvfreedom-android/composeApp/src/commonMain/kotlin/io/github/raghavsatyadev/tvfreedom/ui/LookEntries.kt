@@ -23,6 +23,7 @@ import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.nav.sharedContainer
 import io.github.raghavsatyadev.tvfreedom.design.Design
 
 @Composable
@@ -97,7 +98,7 @@ private fun LookListRow(
                     }
                     if (deletable) {
                         EnergyIconButton(onClick = onDelete, enabled = enabled) {
-                            Icon(Icons.Delete, "Delete preset", tint = EnergyHue.Coral.core, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Delete, "Delete preset", tint = EnergyHue.Coral.toneInk, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -145,7 +146,7 @@ private fun LookCard(
                 }
                 if (deletable) {
                     EnergyIconButton(onClick = onDelete, enabled = enabled) {
-                        Icon(Icons.Delete, "Delete preset", tint = EnergyHue.Coral.core)
+                        Icon(Icons.Delete, "Delete preset", tint = EnergyHue.Coral.toneInk)
                     }
                 }
                 EnergyIconButton(onClick = onPreview, enabled = enabled) {

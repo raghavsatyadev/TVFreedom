@@ -282,8 +282,8 @@ private fun PairingFormCard(
             HostPortRow(
                 host = pairIp,
                 port = pairPort,
-                hostLabel = "IP address",
-                portLabel = "Port",
+                hostLabel = "Pairing IP address",
+                portLabel = "Pairing port",
                 portPlaceholder = "37841",
                 portImeAction = ImeAction.Next,
                 submitted = submitted,

@@ -240,10 +240,19 @@ class A2uiAllAppsDrawer(
                     onAppsChanged(item.key)
                 }
             }
-            menu.addRow(R.drawable.ic_settings, "App info", -1) {
+            menu.addRow(R.drawable.ic_settings, act.getString(R.string.app_info), -1) {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.pkg}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { act.startActivity(intent) } catch (_: Exception) {}
+                val main = act as? MainActivity
+                if (main != null) {
+                    main.open(intent)
+                } else {
+                    try {
+                        act.startActivity(intent)
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(act, R.string.not_available, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
             menu.addRow(R.drawable.ic_settings, "Rename", -1) {
                 OnTvDialogs.showRenameDialog(act, item.pkg, item.label) { onAppsChanged(item.key) }

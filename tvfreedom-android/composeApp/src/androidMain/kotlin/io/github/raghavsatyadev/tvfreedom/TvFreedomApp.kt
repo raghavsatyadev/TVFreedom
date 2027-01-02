@@ -9,6 +9,8 @@ import io.github.raghavsatyadev.appkit.diagnostics.DiagnosticsManager
 import io.github.raghavsatyadev.appkit.settings.AgentSettingsDrop
 import io.github.raghavsatyadev.appkit.updater.AppUpdates
 import io.github.raghavsatyadev.appkit.updater.NoOpAppUpdates
+import io.github.raghavsatyadev.tvfreedom.ai.NoOpTermuxApkInstaller
+import io.github.raghavsatyadev.tvfreedom.ai.TermuxApkInstaller
 import io.github.raghavsatyadev.tvfreedom.store.SettingsTransfer
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,9 @@ open class TvFreedomApp : Application() {
 
     /** GitHub self-updater; the app module's Dev and Git flavors supply AppKit's installer. */
     protected open fun createUpdates(): AppUpdates = NoOpAppUpdates(platform.appVersionName)
+
+    /** F-Droid Termux APK installer; bound only in Dev and Git flavors (NoOp in Play Prod). */
+    protected open fun createTermuxInstaller(): TermuxApkInstaller = NoOpTermuxApkInstaller
 
     /** The resumed activity, which AppKit's updater starts the installer from. */
     @Volatile
@@ -39,7 +44,7 @@ open class TvFreedomApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        platform = AndroidPlatform(this, open, selfUpdate) { createUpdates() }
+        platform = AndroidPlatform(this, open, selfUpdate, { createUpdates() }, { createTermuxInstaller() })
         DiagnosticsManager.initialize(
             DiagnosticsConfig("TVFreedom", platform.appVersionName, "raghavsatyadev/TVFreedom"),
             AndroidDiagnosticsPlatform(this),

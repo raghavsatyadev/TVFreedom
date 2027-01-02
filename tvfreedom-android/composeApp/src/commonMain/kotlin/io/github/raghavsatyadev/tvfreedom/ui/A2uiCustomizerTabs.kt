@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +22,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyChip
@@ -229,6 +235,7 @@ internal fun AiJsonTab(
                 onValueChange = { tweak = it },
                 enabled = !busy,
                 singleLine = false,
+                minLines = 3,
                 label = "Describe what to change",
                 placeholder = "Move clock to left split panel, pure OLED black, warm amber rings",
                 modifier = Modifier.fillMaxWidth(),
@@ -248,7 +255,9 @@ internal fun AiJsonTab(
         EnergyTextField(
             value = rawText,
             onValueChange = { localRaw = it; onRawJsonChange(it); jsonError = "" },
+            label = "A2UI JSON source",
             singleLine = false,
+            minLines = 6,
             maxLines = 14,
             textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             isError = jsonError.isNotEmpty(),
@@ -315,9 +324,16 @@ private fun ToggleGroup(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun ToggleRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        EnergySwitch(checked = checked, onCheckedChange = onCheckedChange)
+        EnergySwitch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -334,6 +350,14 @@ private fun SliderRow(
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        EnergySlider(value = value, onValueChange = onValueChange, valueRange = range)
+        EnergySlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = label
+            },
+        )
     }
 }

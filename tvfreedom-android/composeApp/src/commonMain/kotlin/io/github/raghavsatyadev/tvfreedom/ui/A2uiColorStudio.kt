@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -33,6 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyChip
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
@@ -119,31 +125,58 @@ internal fun StyleTab(
                 }
 
                 if (wallpaperBytes != null) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val useCustomWp = doc.theme.wallpaperMode == "custom"
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = useCustomWp,
+                                role = Role.Switch,
+                                onValueChange = { on ->
+                                    onChange(
+                                        A2uiEditor.updateTheme(doc) {
+                                            copy(
+                                                wallpaperMode = if (on) "custom" else "none",
+                                                trueBlack = if (on) false else trueBlack,
+                                                backdrop = if (on) "wallpaper" else if (backdrop == "wallpaper") "aurora" else backdrop,
+                                            )
+                                        },
+                                    )
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "Use wallpaper on this layout",
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f),
                         )
                         EnergySwitch(
-                            checked = doc.theme.wallpaperMode == "custom",
-                            onCheckedChange = { on ->
-                                onChange(
-                                    A2uiEditor.updateTheme(doc) {
-                                        copy(
-                                            wallpaperMode = if (on) "custom" else "none",
-                                            trueBlack = if (on) false else trueBlack,
-                                            backdrop = if (on) "wallpaper" else if (backdrop == "wallpaper") "aurora" else backdrop,
-                                        )
-                                    },
-                                )
-                            },
+                            checked = useCustomWp,
+                            onCheckedChange = null,
                         )
                     }
                 }
 
                 if (hasWp) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = doc.theme.wallpaperPalette,
+                                role = Role.Switch,
+                                onValueChange = { on ->
+                                    onChange(
+                                        A2uiEditor.updateTheme(doc) {
+                                            copy(wallpaperPalette = on, accent = if (on) "" else accent)
+                                        },
+                                    )
+                                },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             "Match UI palette to wallpaper",
                             style = MaterialTheme.typography.bodyMedium,
@@ -151,13 +184,7 @@ internal fun StyleTab(
                         )
                         EnergySwitch(
                             checked = doc.theme.wallpaperPalette,
-                            onCheckedChange = { on ->
-                                onChange(
-                                    A2uiEditor.updateTheme(doc) {
-                                        copy(wallpaperPalette = on, accent = if (on) "" else accent)
-                                    },
-                                )
-                            },
+                            onCheckedChange = null,
                         )
                     }
                     StudioSlider(
@@ -227,7 +254,25 @@ internal fun StyleTab(
 
         GlassPanel(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .toggleable(
+                        value = doc.theme.trueBlack,
+                        role = Role.Switch,
+                        onValueChange = { tb ->
+                            onChange(
+                                A2uiEditor.updateTheme(doc) {
+                                    copy(
+                                        trueBlack = tb,
+                                        wallpaperMode = if (tb) "none" else wallpaperMode,
+                                        backdrop = if (tb) "oled" else if (backdrop == "oled") "aurora" else backdrop,
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -237,17 +282,7 @@ internal fun StyleTab(
                 )
                 EnergySwitch(
                     checked = doc.theme.trueBlack,
-                    onCheckedChange = { tb ->
-                        onChange(
-                            A2uiEditor.updateTheme(doc) {
-                                copy(
-                                    trueBlack = tb,
-                                    wallpaperMode = if (tb) "none" else wallpaperMode,
-                                    backdrop = if (tb) "oled" else if (backdrop == "oled") "aurora" else backdrop,
-                                )
-                            },
-                        )
-                    },
+                    onCheckedChange = null,
                 )
             }
         }
@@ -407,6 +442,14 @@ private fun StudioSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        EnergySlider(value = value, onValueChange = onValueChange, valueRange = range)
+        EnergySlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = label
+            },
+        )
     }
 }

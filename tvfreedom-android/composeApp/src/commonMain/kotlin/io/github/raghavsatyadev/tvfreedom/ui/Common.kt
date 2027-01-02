@@ -21,10 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,8 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,27 +46,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import io.github.raghavsatyadev.appkit.energy.EnergyBadge
 import io.github.raghavsatyadev.appkit.energy.EnergyButton
-import io.github.raghavsatyadev.appkit.energy.EnergyDialog
-import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergyScaffold
-import io.github.raghavsatyadev.appkit.energy.EnergySecondaryButton
 import io.github.raghavsatyadev.appkit.energy.EnergySectionHeader
 import io.github.raghavsatyadev.appkit.energy.EnergySwitch
 import io.github.raghavsatyadev.appkit.energy.EnergyTaskBanner
-import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import io.github.raghavsatyadev.appkit.energy.EnergyVolumetricOrb
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.appkit.energy.LocalAppEnergyHue
@@ -77,11 +70,9 @@ import io.github.raghavsatyadev.appkit.energy.StageLight
 import io.github.raghavsatyadev.appkit.energy.energyTopBarColors
 import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 
-/** Where each page (by title) was scrolled to when it was left, for as long as the app runs. */
-private val scrollSpots = mutableMapOf<String, Pair<Int, Int>>()
-
-/** A new plan starts at the top. */
-fun forgetScroll() = scrollSpots.clear()
+/** High-contrast foreground/icon/border ink for [this] hue across Dark and Light Borealis surfaces. */
+val EnergyHue.toneInk: Color
+    @Composable get() = if (isDarkEnergy) darkInk else ink
 
 /**
  * A screen: a transparent large flexible top bar over a StageLight canvas, then [content] as a lazy list.
@@ -100,13 +91,7 @@ fun Page(
     stageHue: EnergyHue? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    val saved = scrollSpots[title]
-    val list = rememberLazyListState(saved?.first ?: 0, saved?.second ?: 0)
-    DisposableEffect(title) {
-        onDispose {
-            scrollSpots[title] = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset
-        }
-    }
+    val list = rememberLazyListState()
     val fabExpanded by remember {
         derivedStateOf { !list.canScrollBackward || !list.canScrollForward }
     }
@@ -297,7 +282,7 @@ fun OutcomeView(ok: Boolean, headline: String, body: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        EnergyVolumetricOrb(onClick = {}, active = true, hue = hue, size = 76.dp) {
+        EnergyVolumetricOrb(onClick = null, active = true, hue = hue, size = 76.dp) {
             Icon(if (ok) Icons.Done else Icons.Error, null, Modifier.size(34.dp))
         }
         Text(headline, style = MaterialTheme.typography.headlineSmall)
@@ -320,7 +305,7 @@ fun ShapeBadge(
     size: Int = 96,
 ) {
     val hue = if (cookie) EnergyHue.Emerald else EnergyHue.Gold
-    EnergyVolumetricOrb(onClick = {}, active = true, hue = hue, size = size.dp) {
+    EnergyVolumetricOrb(onClick = null, active = true, hue = hue, size = size.dp) {
         Icon(icon, null, Modifier.size((size * 0.44).dp))
     }
 }
@@ -441,8 +426,15 @@ fun TvToggleRow(
     TvGlassRow(
         index = index,
         count = count,
-        modifier = modifier,
-        onClick = { onCheckedChange(!checked) },
+        modifier = modifier
+            .clip(segShape(index, count))
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+        onClick = null,
         enabled = enabled,
         hue = if (checked) hue else null,
         glow = 0.25f,
@@ -458,4 +450,28 @@ fun TvToggleRow(
         },
         content = content,
     )
+}
+
+@Preview(name = "Working dark", showBackground = true)
+@Composable
+fun WorkingPreview() {
+    TvFreedomTheme(darkTheme = true) { Working(headline = "Removing bloatware", detail = "12 of 40 apps") }
+}
+
+@Preview(name = "Working light", showBackground = true)
+@Composable
+private fun WorkingLightPreview() {
+    TvFreedomTheme(darkTheme = false) { Working(headline = "Removing bloatware", detail = "12 of 40 apps") }
+}
+
+@Preview(name = "Notice error dark", showBackground = true)
+@Composable
+fun NoticePreview() {
+    TvFreedomTheme(darkTheme = true) { Notice("Turn on USB debugging on the TV, then try again.") }
+}
+
+@Preview(name = "Notice success light", showBackground = true)
+@Composable
+fun NoticeSuccessPreview() {
+    TvFreedomTheme(darkTheme = false) { Notice("Private DNS set to dns.adguard-dns.com.", isError = false) }
 }

@@ -349,7 +349,6 @@ class TvFreedomViewModel(internal val platform: AppPlatform) : ViewModel() {
     job("Making a plan") {
       val t = tv ?: return@job
       val info = state.info ?: return@job
-      forgetScroll()
       update { copy(log = emptyList(), screen = Screen.PLAN, plan = null) }
       runner.backup(t, info)
       val ai = classifier()

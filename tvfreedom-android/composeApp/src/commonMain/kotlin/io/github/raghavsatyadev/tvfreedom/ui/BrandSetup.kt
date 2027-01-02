@@ -13,8 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyBadge
@@ -93,15 +92,14 @@ fun BrandSetupGuideContent(
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BRAND_GUIDES.forEachIndexed { i, b ->
-                val description = "${b.name} setup steps"
                 EnergyChip(
                     selected = i == safeIndex,
                     onClick = { onPick(i) },
+                    role = Role.RadioButton,
                     label = { Text(b.name) },
-                    modifier = Modifier.semantics { contentDescription = description },
                 )
             }
         }

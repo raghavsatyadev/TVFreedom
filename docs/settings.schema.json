@@ -36,7 +36,7 @@
     },
     "claudeKey": {
       "type": "string",
-      "description": "Claude API key used when ai is CLAUDE; \"\" for none. Exported in plain text."
+      "description": "Claude API key used when ai is CLAUDE; \"\" clears it. Write-only on import (stored encrypted via Android Keystore and omitted from exportJson)."
     },
     "claudeModel": {
       "type": "string",

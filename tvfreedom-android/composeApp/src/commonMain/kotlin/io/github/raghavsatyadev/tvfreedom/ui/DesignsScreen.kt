@@ -319,18 +319,21 @@ private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, o
                     color = c.primary,
                 )
             }
+            val canAsk = !busy && text.isNotBlank()
             EnergyTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !busy,
                 singleLine = false,
+                minLines = 2,
                 placeholder = "Split screen OLED with big clock left, frosted apps right",
                 supportingText = "Generates an editable A2UI layout. Customize any part before sending to TV.",
                 trailingIcon = {
                     EnergyVolumetricOrb(
-                        onClick = { if (!busy && text.isNotBlank()) onAsk(text) },
-                        active = !busy && text.isNotBlank(),
+                        onClick = { if (canAsk) onAsk(text) },
+                        enabled = canAsk,
+                        active = canAsk,
                         hue = EnergyHue.Violet,
                         size = 40.dp,
                     ) { Icon(Icons.Next, "Generate A2UI", Modifier.size(18.dp)) }
@@ -353,11 +356,25 @@ private fun AskField(aiReady: Boolean, busy: Boolean, onAsk: (String) -> Unit, o
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Designs dark", showBackground = true)
 @Composable
 fun DesignsPreview() {
     val picked = Looks.ALL.first()
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
+        DesignsContent(
+            state = UiState(info = PREVIEW_INFO, designs = DesignsUi(apps = PREVIEW_APPS, columns = 5, picked = picked)),
+            aiReady = true,
+            onBack = {}, onPick = {}, onCustomize = {}, onDeletePreset = {},
+            onAskAi = {}, onOpenSettings = {}, onSend = {}, onUndo = {},
+        )
+    }
+}
+
+@Preview(name = "Designs light", showBackground = true)
+@Composable
+private fun DesignsLightPreview() {
+    val picked = Looks.ALL.first()
+    TvFreedomTheme(darkTheme = false) {
         DesignsContent(
             state = UiState(info = PREVIEW_INFO, designs = DesignsUi(apps = PREVIEW_APPS, columns = 5, picked = picked)),
             aiReady = true,

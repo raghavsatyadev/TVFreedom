@@ -145,7 +145,7 @@ fun TouchpadControl(onKey: (Int) -> Unit, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Touch, null, Modifier.size(48.dp), tint = EnergyHue.Violet.core)
+            Icon(Icons.Touch, null, Modifier.size(48.dp), tint = EnergyHue.Violet.toneInk)
             Spacer(Modifier.height(12.dp))
             Text("Swipe to move", style = MaterialTheme.typography.titleMedium)
             Text("Tap to select · Hold for menu", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -215,7 +215,7 @@ fun PointerControl(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Mouse, null, Modifier.size(44.dp), tint = EnergyHue.Cobalt.core)
+                Icon(Icons.Mouse, null, Modifier.size(44.dp), tint = EnergyHue.Cobalt.toneInk)
                 Spacer(Modifier.height(10.dp))
                 Text("Drag to move cursor", style = MaterialTheme.typography.titleMedium)
                 Text("Tap to click · Two fingers to scroll", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -333,12 +333,13 @@ private fun PadButton(
         accent -> EnergyHue.Violet.core.copy(alpha = if (dark) 0.24f else 0.14f)
         else -> c.surfaceContainerHigh
     }
+    val violetInk = if (dark) EnergyHue.Violet.darkInk else EnergyHue.Violet.ink
     val fg = when {
         down -> OnEnergy
-        accent -> if (dark) EnergyHue.Violet.darkInk else EnergyHue.Violet.ink
+        accent -> violetInk
         else -> c.onSurface
     }
-    val border = if (down || accent) EnergyHue.Violet.darkInk.copy(alpha = 0.45f) else c.outlineVariant.copy(alpha = 0.45f)
+    val border = if (down || accent) violetInk.copy(alpha = 0.45f) else c.outlineVariant.copy(alpha = 0.45f)
     Box(
         modifier = modifier
             .clip(CircleShape)

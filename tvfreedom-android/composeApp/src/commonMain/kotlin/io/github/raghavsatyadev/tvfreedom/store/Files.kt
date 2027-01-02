@@ -6,10 +6,12 @@ import okio.FileSystem
 import okio.Path
 import kotlin.time.Clock
 
-/** Key-value settings kept by the platform (SharedPreferences on Android). */
+/** Key-value settings kept by the platform (SharedPreferences on Android; secrets use Android Keystore). */
 interface Prefs {
     fun string(key: String, default: String): String
     fun putString(key: String, value: String)
+    fun secretString(key: String, default: String = ""): String = string(key, default)
+    fun putSecretString(key: String, value: String) = putString(key, value)
     fun bool(key: String, default: Boolean): Boolean
     fun putBool(key: String, value: Boolean)
 }

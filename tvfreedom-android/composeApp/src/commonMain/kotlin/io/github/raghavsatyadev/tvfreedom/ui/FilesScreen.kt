@@ -209,7 +209,7 @@ fun FilesContent(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmDelete = null },
             hue = EnergyHue.Coral,
-            icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.core) },
+            icon = { Icon(Icons.Delete, null, tint = coralInk) },
             title = { Text("Delete ${file.name}?") },
             text = { Text("Permanently removes ${file.path} from the TV.") },
             confirmButton = {
@@ -268,15 +268,26 @@ private fun fileIcon(kind: TvFileKind) = when (kind) {
     TvFileKind.OTHER -> Icons.File
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Files dark", showBackground = true)
 @Composable
 fun FilesPreview() {
+    FilesPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Files light", showBackground = true)
+@Composable
+private fun FilesLightPreview() {
+    FilesPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun FilesPreviewSample(darkTheme: Boolean) {
     val files = listOf(
         TvFile("Movies", "/sdcard/Download/Movies", true, 4096, "2026-11-28 20:15", TvFileKind.FOLDER, "inode/directory"),
         TvFile("Documentary_4K.mkv", "/sdcard/Download/Documentary_4K.mkv", false, 1_850_000_000L, "2026-11-29 19:00", TvFileKind.VIDEO, "video/x-matroska"),
         TvFile("SmartTube.apk", "/sdcard/Download/SmartTube.apk", false, 36_500_000L, "2026-11-29 18:10", TvFileKind.APK, "application/vnd.android.package-archive"),
     )
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = darkTheme) {
         FilesContent(state = UiState(info = PREVIEW_INFO, files = FilesUi(files = files)))
     }
 }

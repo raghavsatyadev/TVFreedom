@@ -42,12 +42,12 @@ Everything runs from your phone without a computer or root access. You check the
 
 ### 1. Install on your phone
 1. Open the **[latest GitHub Release](https://github.com/raghavsatyadev/TVFreedom/releases/latest)** and download the APK matching your phone's CPU:
-   - `TVFreedom-0.5.9-arm64-v8a.apk` for almost all modern Android phones
-   - `TVFreedom-0.5.9-armeabi-v7a.apk` for older 32-bit Android phones
-   - `TVFreedom-0.5.9-x86_64.apk` or `TVFreedom-0.5.9-x86.apk` for emulators
+   - `TVFreedom-0.5.14-arm64-v8a.apk` for almost all modern Android phones
+   - `TVFreedom-0.5.14-armeabi-v7a.apk` for older 32-bit Android phones
+   - `TVFreedom-0.5.14-x86_64.apk` or `TVFreedom-0.5.14-x86.apk` for emulators
    - `TVFreedomHome.apk` is optional (bundled inside the phone app for the TV launcher)
    - `SHA256SUMS.txt` lists checksums for every file
-   - If you are updating from an older universal `TVFreedom.apk`, install the matching ABI split manually (there is no universal APK in v0.5.9).
+   - If you are updating from an older universal `TVFreedom.apk`, install the matching ABI split manually (there is no universal phone APK in `v0.5.14`).
 2. Open the APK on your phone to install (allow **Install unknown apps** for your browser or file manager if prompted).
 3. Follow the first-run setup guide: it adapts to your TV brand, asks for local network access on newer Android versions, and lets you scan, enter an IP, or pair with a 6-digit code (or tap **Skip** to connect later).
 4. **No AI** is the default and works offline with built-in lists for 522 TV models across 147 brands. Supported phones can optionally pick **Gemini Nano**, **Claude in Termux**, or **Claude API** in **Settings**.
@@ -63,7 +63,7 @@ Tip: You can keep TVFreedom updated automatically alongside other GitHub-release
 3. Keep your phone and TV on the **same home Wi-Fi**.
 
 ### 3. Clean up your TV
-1. Open TVFreedom on your phone and tap your TV on the **Connect your TV** screen (or open **Manual IP, pairing & setup help** to enter `ip:port` or pair with a 6-digit code on Android TV 11+).
+1. Open TVFreedom on your phone and tap your TV on the **TVFreedom** home screen (or tap the radar orb to rescan Wi-Fi, or open **Manual IP, pairing & setup help** to enter `ip:port` or pair with a 6-digit code on Android TV 11+).
 2. When *Allow debugging?* appears on the TV, tick **Always allow from this computer** and press **OK** on your remote.
 3. Review the suggested list, untick anything you want to keep, type **GO**, and wait for the TV to restart. To undo everything later, open the app and tap **Restore**.
 
@@ -75,7 +75,7 @@ Tip: You can keep TVFreedom updated automatically alongside other GitHub-release
 - **Built-in safety guard:** Protects system core, Wi-Fi, remote, HDMI inputs, Cast, voice search, launcher/setup essentials, OTA, vendor HALs, and known crash-loop combinations. Nothing runs until you review the list and type **GO**.
 - **Backup and one-tap Restore:** Saves a backup before every change. Undo an entire run, restore a backup, re-enable everything, or revert individual changes (gated by typing **RESTORE**).
 - **Connected TV hub tools:** Once connected, the TV hub opens a **Remote** (D-pad, touchpad, pointer, game controller, keyboard), **Apps & install** (browse, stop, uninstall, sideload APKs and bundles), **Files**, **Tweaks & home screen**, **Live monitor** (CPU, RAM, storage, network), **ADB shell**, and **Who has access** (view and revoke ADB keys).
-- **Optional TVFreedomHome launcher (`v2.49`):** Includes **20 A2UI v1.0 home screen designs** with live previews, **ClockDream** screensaver modes (`classic`, `dots24`, `museum`, `splitflap`), a **Quick Settings** drawer (RAM/storage, Free memory, OLED Burn-In Care, columns, Night Voice-Lift EQ, App Folders), Continue Watching, Now Playing, and an opt-in safe home redirect.
+- **Optional TVFreedomHome launcher (`v2.51`):** Includes **20 A2UI v1.0 home screen designs** with live previews, **ClockDream** screensaver modes (`classic`, `dots24`, `museum`, `splitflap`), a **Quick Settings** drawer (RAM/storage, Free memory, OLED Burn-In Care, columns, Night Voice-Lift EQ, App Folders), Continue Watching, Now Playing, and an opt-in safe home redirect.
 - **Light and dark themes:** Toggle in the top bar with a circular reveal animation. GitHub Release APKs include in-app update checks and opt-in local diagnostics (never uploaded automatically).
 
 ## Privacy and Permissions

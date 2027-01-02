@@ -1,15 +1,11 @@
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,11 +19,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyChip
-import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergyOpenRing
@@ -372,96 +366,6 @@ fun MonitorContent(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun AppMonitorItem(
-  row: AppMonitorRow,
-  index: Int,
-  total: Int,
-  expanded: Boolean,
-  protected: Boolean,
-  onToggle: () -> Unit,
-  onOpen: () -> Unit,
-  onStop: () -> Unit,
-) {
-  val summary = buildList {
-    if (row.cpuPct > 0f) add("CPU ${MonitorParse.oneDecimal(row.cpuPct.toDouble())}%")
-    if (row.rssMb > 0f) add("RAM ${row.rssMb.roundToInt()} MB")
-    if (row.totalBytes > 0L) add("Net ${MonitorParse.formatBytes(row.totalBytes)}")
-    if (row.connections.isNotEmpty()) add("${row.connections.size} conn")
-  }
-    .joinToString(" · ")
-    .ifEmpty { "Idle" }
-
-  TvGlassRow(
-    index = index,
-    count = total,
-    onClick = onToggle,
-    supportingContent = {
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(summary, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
-        Text(
-          row.pkg,
-          fontFamily = FontFamily.Monospace,
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AnimatedVisibility(expanded) {
-          Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (row.totalBytes > 0L) {
-              Text(
-                "Data: Down ${MonitorParse.formatBytes(row.rxBytes)} · Up ${MonitorParse.formatBytes(row.txBytes)}",
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-              )
-            }
-            if (row.processes.isNotEmpty()) {
-              Text(
-                "Processes (${row.processes.size}):",
-                style = MaterialTheme.typography.labelMedium,
-              )
-              row.processes.take(5).forEach { p ->
-                Text(
-                  "PID ${p.pid} · ${p.rssKb / 1024} MB · ${MonitorParse.oneDecimal(p.cpuPct.toDouble())}% · ${p.name}",
-                  fontFamily = FontFamily.Monospace,
-                  style = MaterialTheme.typography.labelSmall,
-                )
-              }
-            }
-            if (row.connections.isNotEmpty()) {
-              Text(
-                "Connections (${row.connections.size}):",
-                style = MaterialTheme.typography.labelMedium,
-              )
-              row.connections.take(8).forEach { cn ->
-                Text(
-                  "${cn.proto} ${cn.remote} (${cn.state})",
-                  fontFamily = FontFamily.Monospace,
-                  style = MaterialTheme.typography.labelSmall,
-                )
-              }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              EnergyGhostButton(onClick = onOpen) {
-                Icon(Icons.Play, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Open")
-              }
-              if (!protected) {
-                EnergyGhostButton(onClick = onStop, hue = EnergyHue.Coral) {
-                  Icon(Icons.Stop, null, Modifier.size(16.dp))
-                  Spacer(Modifier.width(6.dp))
-                  Text("Force stop")
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-  ) {
-    Text(appName(row.pkg))
   }
 }
 

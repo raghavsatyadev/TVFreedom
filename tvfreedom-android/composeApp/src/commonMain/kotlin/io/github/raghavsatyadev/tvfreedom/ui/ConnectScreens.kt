@@ -139,6 +139,12 @@ fun ConnectHomeContent(
         toLightLabel = "Switch to light theme",
         toDarkLabel = "Switch to dark theme",
       )
+      EnergyIconButton(
+        onClick = onDiscover,
+        enabled = !state.busy && !state.scanning,
+      ) {
+        Icon(Icons.Refresh, "Rescan Wi-Fi")
+      }
       OverflowMenu(
         listOf(
           OverflowMenuItem(
@@ -165,6 +171,7 @@ fun ConnectHomeContent(
           TvRadarSweepOrb(
             scanning = state.scanning,
             candidateCount = state.candidates.size,
+            hasSavedTvs = state.savedTvs.isNotEmpty(),
             onScan = onDiscover,
           )
         }

@@ -27,7 +27,6 @@ class SettingsTransfer(private val storage: Storage) {
         put("app", APP_ID)
         put("ai", s.ai.name)
         put("termuxModel", s.termuxModel.name)
-        put("claudeKey", s.claudeKey)
         put("claudeModel", s.claudeModel)
         put("uninstallUserApps", s.uninstallUserApps)
         put("stopUpdates", s.stopUpdates)

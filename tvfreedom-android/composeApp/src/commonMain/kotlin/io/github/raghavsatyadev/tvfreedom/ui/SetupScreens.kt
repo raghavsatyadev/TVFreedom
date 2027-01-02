@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.components.EcosystemApps
 import io.github.raghavsatyadev.appkit.components.RelatedAppsSection
@@ -26,6 +27,10 @@ import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import io.github.raghavsatyadev.appkit.energy.EnergyThemeSwitchRow
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
+import io.github.raghavsatyadev.appkit.theme.AppThemeMode
+import io.github.raghavsatyadev.appkit.updater.AppUpdates
+import io.github.raghavsatyadev.appkit.updater.NoOpAppUpdates
+import io.github.raghavsatyadev.appkit.updater.ui.UpdateSettingsRow
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 
 /** Which AI plans the packages the guard and the lists leave open, and how user apps are removed. */
@@ -147,26 +152,69 @@ private fun UninstallSwitch(s: Settings) {
 
 @Composable
 fun SettingsScreen(vm: TvFreedomViewModel) {
-    val ignored = vm.state.ignoredApps.sorted()
-    Page("Settings", vm.state, onBack = { vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) }) {
+    val popBack = LocalNavBack.current
+    val openUrl = rememberOpenUrl()
+    var autoUp by remember { mutableStateOf(vm.settings.checkUpdates) }
+    SettingsContent(
+        state = vm.state,
+        themeMode = vm.themeMode,
+        appVersion = vm.platform.appVersionName,
+        selfUpdate = vm.platform.selfUpdate,
+        updates = vm.platform.updates,
+        autoCheckUpdates = autoUp,
+        onAutoCheckUpdatesChange = { autoUp = it; vm.settings.checkUpdates = it },
+        onThemeModeChange = vm::pickThemeMode,
+        onBack = { popBack?.invoke() ?: vm.go(if (vm.state.info != null) Screen.TV else Screen.CONNECT) },
+        onRerunSetup = { vm.go(Screen.SETUP) },
+        onUnignoreApp = vm::unignorePlanApp,
+        onOpenChangelog = vm::openChangelog,
+        onReportProblem = { openUrl(vm.githubIssueUrl(deviceReport = false)) },
+        aiSection = { aiSettings(vm) },
+        customListSlot = { CustomListCard(vm) },
+        brandCardSlot = { BrandCard(vm) },
+    )
+}
+
+/** Stateless, previewable Settings screen. */
+@Composable
+fun SettingsContent(
+    state: UiState,
+    themeMode: AppThemeMode = AppThemeMode.DARK,
+    appVersion: String = "0.5.14",
+    selfUpdate: Boolean = true,
+    updates: AppUpdates = NoOpAppUpdates(appVersion),
+    autoCheckUpdates: Boolean = true,
+    onAutoCheckUpdatesChange: (Boolean) -> Unit = {},
+    onThemeModeChange: (AppThemeMode) -> Unit = {},
+    onBack: () -> Unit = {},
+    onRerunSetup: () -> Unit = {},
+    onUnignoreApp: (String) -> Unit = {},
+    onOpenChangelog: () -> Unit = {},
+    onReportProblem: () -> Unit = {},
+    aiSection: LazyListScope.() -> Unit = {},
+    customListSlot: @Composable () -> Unit = {},
+    brandCardSlot: @Composable () -> Unit = {},
+) {
+    val ignored = state.ignoredApps.sorted()
+    Page("Settings", state, onBack = onBack) {
         item(key = "appearance:label") { GroupLabel("Appearance") }
         item(key = "appearance:switch") {
             GlassPanel(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 EnergyThemeSwitchRow(
-                    mode = vm.themeMode,
-                    onModeChange = vm::pickThemeMode,
+                    mode = themeMode,
+                    onModeChange = onThemeModeChange,
                     title = "Theme",
                     lightLabel = "Light",
                     darkLabel = "Dark",
                 )
             }
         }
-        item(key = "setup:label") { GroupLabel("Re-run Setup Guide") }
+        item(key = "setup:label") { GroupLabel("Setup & help") }
         item(key = "help:setup") {
             TvGlassRow(
                 index = 0,
                 count = 1,
-                onClick = { vm.go(Screen.SETUP) },
+                onClick = onRerunSetup,
                 leadingContent = { Icon(Icons.Tv, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("What TVFreedom does, TV debugging & Wi-Fi connect") },
@@ -175,9 +223,9 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
         if (DiagnosticsManager.currentConfig() != null) {
             item(key = "diagnostics") { DiagnosticsSettingsSection() }
         }
-        aiSettings(vm)
+        aiSection()
         item(key = "lists:label") { GroupLabel("Debloat lists") }
-        item(key = "lists:custom") { CustomListCard(vm) }
+        item(key = "lists:custom") { customListSlot() }
         if (ignored.isNotEmpty()) {
             item(key = "ignored:label") { GroupLabel("Stopped suggesting (${ignored.size})") }
             ignored.forEachIndexed { i, pkg ->
@@ -185,7 +233,7 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
                     TvGlassRow(
                         index = i,
                         count = ignored.size,
-                        onClick = { vm.unignorePlanApp(pkg) },
+                        onClick = { onUnignoreApp(pkg) },
                         supportingContent = { Text("$pkg · tap to suggest again") },
                         trailingContent = { Icon(Icons.Close, "Suggest again") },
                     ) { Text(appName(pkg)) }
@@ -193,43 +241,48 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             }
         }
         item(key = "brand:label") { GroupLabel("Company branding") }
-        item(key = "brand:card") { BrandCard(vm) }
+        item(key = "brand:card") { brandCardSlot() }
         item(key = "updates:label") { GroupLabel("Updates & feedback") }
-        val auto = if (vm.platform.selfUpdate) 1 else 0
-        if (vm.platform.selfUpdate) item(key = "updates:auto") {
-            var autoUp by remember { mutableStateOf(vm.settings.checkUpdates) }
+        if (updates.isEnabled) {
+            item(key = "updates:manual") {
+                GlassPanel(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                    UpdateSettingsRow(updates = updates)
+                }
+            }
+        }
+        val auto = if (selfUpdate) 1 else 0
+        if (selfUpdate) item(key = "updates:auto") {
             TvToggleRow(
                 index = 0,
                 count = 3,
-                checked = autoUp,
-                onCheckedChange = { autoUp = it; vm.settings.checkUpdates = it },
+                checked = autoCheckUpdates,
+                onCheckedChange = onAutoCheckUpdatesChange,
                 leadingContent = { Icon(Icons.Update, null) },
                 supportingContent = { Text("Checks GitHub Releases every 30 min") },
             ) { Text("Check for updates") }
         }
         item(key = "updates:changelog") {
-            val newer = vm.state.updates.latestNew
+            val newer = state.updates.latestNew
             TvGlassRow(
                 index = auto,
                 count = auto + 2,
-                onClick = vm::openChangelog,
+                onClick = onOpenChangelog,
                 hue = if (newer != null) EnergyHue.Gold else null,
                 leadingContent = { Icon(Icons.Info, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = {
                     Text(
                         if (newer != null) "Update available: ${newer.tag}"
-                        else "Version ${vm.platform.appVersionName} · see release notes",
+                        else "Version $appVersion · see release notes",
                     )
                 },
             ) { Text("What's new") }
         }
         item(key = "help:report") {
-            val openUrl = rememberOpenUrl()
             TvGlassRow(
                 index = auto + 1,
                 count = auto + 2,
-                onClick = { openUrl(vm.githubIssueUrl(deviceReport = false)) },
+                onClick = onReportProblem,
                 leadingContent = { Icon(Icons.Bug, null) },
                 trailingContent = { Icon(Icons.Next, null) },
                 supportingContent = { Text("Pre-fills a GitHub issue with your TV model (no personal info)") },
@@ -239,9 +292,31 @@ fun SettingsScreen(vm: TvFreedomViewModel) {
             val apps = buildList {
                 add(EcosystemApps.MediaServerSetupKit)
                 add(EcosystemApps.WardenPlus)
-                if (vm.platform.selfUpdate) add(EcosystemApps.ReleaseDeck)
+                if (selfUpdate) add(EcosystemApps.ReleaseDeck)
             }
             RelatedAppsSection(apps = apps)
         }
+    }
+}
+
+@Preview(name = "Settings dark", showBackground = true)
+@Composable
+private fun SettingsDarkPreview() {
+    TvFreedomTheme(darkTheme = true) {
+        SettingsContent(
+            state = UiState(ignoredApps = setOf("com.mitv.tvhome.mitvplus")),
+            themeMode = AppThemeMode.DARK,
+        )
+    }
+}
+
+@Preview(name = "Settings light", showBackground = true)
+@Composable
+private fun SettingsLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        SettingsContent(
+            state = UiState(ignoredApps = setOf("com.mitv.tvhome.mitvplus")),
+            themeMode = AppThemeMode.LIGHT,
+        )
     }
 }

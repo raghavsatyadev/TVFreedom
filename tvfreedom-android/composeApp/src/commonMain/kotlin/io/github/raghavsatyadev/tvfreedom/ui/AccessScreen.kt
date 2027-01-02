@@ -96,7 +96,7 @@ fun AccessContent(
                 TvGlassRow(
                     index = 0,
                     count = 1,
-                    leadingContent = { Icon(Icons.Shield, null, tint = EnergyHue.Emerald.core) },
+                    leadingContent = { Icon(Icons.Shield, null, tint = EnergyHue.Emerald.toneInk) },
                 ) {
                     Text("Only this phone's session")
                 }
@@ -114,7 +114,7 @@ fun AccessContent(
                             Icon(
                                 if (safe) Icons.Shield else Icons.Warning,
                                 null,
-                                tint = if (safe) EnergyHue.Emerald.core else EnergyHue.Coral.core,
+                                tint = if (safe) EnergyHue.Emerald.toneInk else EnergyHue.Coral.toneInk,
                             )
                         },
                         trailingContent = if (!client.isThisPhone) ({
@@ -146,7 +146,7 @@ fun AccessContent(
                         Icon(
                             Icons.Key,
                             null,
-                            tint = if (key.isThisPhone) EnergyHue.Emerald.core else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (key.isThisPhone) EnergyHue.Emerald.toneInk else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     supportingContent = {
@@ -182,7 +182,7 @@ fun AccessContent(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmRevoke = false },
             hue = EnergyHue.Coral,
-            icon = { Icon(Icons.Shield, null, tint = EnergyHue.Coral.core) },
+            icon = { Icon(Icons.Shield, null, tint = EnergyHue.Coral.toneInk) },
             title = { Text("Revoke other ADB keys?") },
             text = {
                 Text(
@@ -202,9 +202,20 @@ fun AccessContent(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Access dark", showBackground = true)
 @Composable
 fun AccessPreview() {
+    AccessPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Access light", showBackground = true)
+@Composable
+private fun AccessLightPreview() {
+    AccessPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun AccessPreviewSample(darkTheme: Boolean) {
     val report = AccessReport(
         connected = listOf(
             AdbClient("192.168.1.37", 49122, 5555, isThisPhone = true, markedMine = true),
@@ -215,7 +226,7 @@ fun AccessPreview() {
             AuthorizedKey("raghav@laptop", "14:9A:0B:33:E1:72:44:8F:01:22:33:44:55:66:77:88", "2d ago", false, ""),
         ),
     )
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = darkTheme) {
         AccessContent(state = UiState(info = PREVIEW_INFO, access = AccessUi(report = report)))
     }
 }

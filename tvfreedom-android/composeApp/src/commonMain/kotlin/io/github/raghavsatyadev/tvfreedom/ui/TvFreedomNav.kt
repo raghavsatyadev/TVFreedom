@@ -1,33 +1,39 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package io.github.raghavsatyadev.tvfreedom.ui
 
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.scene.NavigationBackHandler
-import androidx.navigation3.scene.SinglePaneSceneStrategy
-import androidx.navigation3.scene.rememberNavigationEventState
-import androidx.navigation3.scene.rememberSceneState
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
-import androidx.navigation3.ui.NavDisplay
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.raghavsatyadev.appkit.motion.animationsEnabled
+import io.github.raghavsatyadev.appkit.nav.AppNavTransitions
+import io.github.raghavsatyadev.appkit.nav.CONTAINER_DURATION
+import io.github.raghavsatyadev.appkit.nav.LocalSharedTransitionScope
+import io.github.raghavsatyadev.appkit.nav.ProvideNavVisibility
+import io.github.raghavsatyadev.appkit.nav.sharedContainer
+
+/** Optional callback for screens reachable from multiple parents (Settings, Changelog) to pop one step. */
+@Suppress("CompositionLocalAllowlist")
+internal val LocalNavBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * The screen back leads to from [screen], or null where back leaves the app.
@@ -49,7 +55,7 @@ internal fun backTarget(
     else -> if (hasTv) Screen.TV else Screen.CONNECT
 }
 
-/** The back stack for [current]: its chain of back targets, oldest first. While a job runs it is just [current]. */
+/** The logical back chain for [current], oldest first (used by [settleOrigins] to prune stale card origins). */
 internal fun backStackFor(
     current: Screen,
     busy: Boolean,
@@ -67,119 +73,158 @@ internal fun backStackFor(
     return stack
 }
 
-private const val SLIDE_DURATION = 350
-private const val SLIDE_FADE_IN = 220
-private const val SLIDE_FADE_IN_DELAY = 50
-private const val SLIDE_FADE_OUT = 150
-private const val HOLD_FADE_DURATION = 80
+private fun String?.toScreenOrNull(): Screen? =
+    this?.let { route -> Screen.entries.firstOrNull { it.name == route } }
+
+private fun NavHostController.hasInBackStack(target: Screen): Boolean =
+    runCatching { getBackStackEntry(target.name) }.isSuccess
 
 /**
- * Screen-to-screen motion runs on fixed-length M3 emphasized tweens, not springs: the predictive edge
- * swipe seeks the pop transition under the finger, and only a duration-based spec scrubs cleanly.
+ * Pure Android `androidx.navigation:navigation-compose:2.10.2` host with native `SeekableTransitionState`
+ * predictive back, zero-hack `SharedTransitionLayout` container morphs (`containerPopEnter = EnterTransition.None`),
+ * automatic system back-to-home at root (`currentBackStack.size == 1`), and conditional busy-lock back guard.
  */
-private val SlideSpec = tween<IntOffset>(SLIDE_DURATION, easing = Emphasized)
-private val SlideFadeIn = fadeIn(tween(SLIDE_FADE_IN, delayMillis = SLIDE_FADE_IN_DELAY))
-private val SlideFadeOut = fadeOut(tween(SLIDE_FADE_OUT))
-// A fresh ContentTransform each time: NavDisplay may set its z-index.
-private fun noMotion(): ContentTransform = EnterTransition.None togetherWith ExitTransition.None
-
-/** Forward: the new screen slides in a quarter from the end while the old one drifts back and fades. */
-private fun tvFreedomPushTransition(animate: Boolean): ContentTransform =
-    if (!animate) noMotion()
-    else (slideInHorizontally(SlideSpec) { it / 4 } + SlideFadeIn) togetherWith
-        (slideOutHorizontally(SlideSpec) { -it / 10 } + SlideFadeOut)
-
-/**
- * The push in reverse, shared by in-app back, hardware Back and the predictive edge swipe so all three
- * move on the exact same tweens (the swipe scrubs it under the finger).
- */
-private fun tvFreedomPopTransition(animate: Boolean): ContentTransform =
-    if (!animate) noMotion()
-    else (slideInHorizontally(SlideSpec) { -it / 10 } + SlideFadeIn) togetherWith
-        (slideOutHorizontally(SlideSpec) { it / 4 } + SlideFadeOut)
-
-/**
- * A screen opened from a card grows out of it and shrinks back into it, for the back arrow, the Back
- * key and the edge swipe alike. The scenes hold still and all the moving happens in the shared bounds
- * (see [sharedContainer]): the new scene is in from the first frame (0.99 alpha keeps it in the seekable
- * transition) and the old one stays put, fading only in the last frames once the bounds have landed.
- */
-private fun containerTransition(animate: Boolean): ContentTransform =
-    if (!animate) noMotion()
-    else fadeIn(tween(CONTAINER_DURATION), initialAlpha = 0.99f) togetherWith
-        fadeOut(tween(HOLD_FADE_DURATION, delayMillis = CONTAINER_DURATION - HOLD_FADE_DURATION))
-
-/** Shows the view model's screen with Navigation 3 and full edge-aware predictive-back motion. */
 @Composable
 fun TvFreedomNav(vm: TvFreedomViewModel) {
     val s = vm.state
-    val hasTv = s.info != null
-    val onboarded = vm.settings.onboarded
     val animate = animationsEnabled()
-    val desired = remember(s.screen, s.busy, hasTv, onboarded, s.containerOrigins) {
-        backStackFor(s.screen, s.busy, hasTv, onboarded, s.containerOrigins)
-    }
-    val backStack = remember { mutableStateListOf<Screen>().apply { addAll(desired) } }
-    androidx.compose.runtime.SideEffect {
-        if (backStack.size != desired.size || backStack.indices.any { backStack[it] != desired[it] }) {
-            backStack.clear()
-            backStack.addAll(desired)
+    val startScreen = remember { s.screen }
+    val navController = rememberNavController()
+    var syncedScreen by remember { mutableStateOf(startScreen) }
+
+    // 1. VM -> NavHostController (forward opens, explicit back actions, first-run completion, disconnect).
+    LaunchedEffect(s.screen) {
+        if (s.screen == syncedScreen) return@LaunchedEffect
+        syncedScreen = s.screen
+        val currentRoute = navController.currentDestination?.route
+        if (currentRoute == s.screen.name) return@LaunchedEffect
+
+        if (navController.hasInBackStack(s.screen)) {
+            navController.popBackStack(s.screen.name, inclusive = false)
+            return@LaunchedEffect
+        }
+
+        when {
+            s.screen == Screen.CONNECT -> {
+                navController.navigate(Screen.CONNECT.name) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            s.screen == Screen.TV && !navController.hasInBackStack(Screen.CONNECT) -> {
+                navController.navigate(Screen.CONNECT.name) {
+                    popUpTo(0) { inclusive = true }
+                }
+                navController.navigate(Screen.TV.name) { launchSingleTop = true }
+            }
+            s.screen == Screen.RUN && navController.hasInBackStack(Screen.TV) -> {
+                navController.navigate(Screen.RUN.name) {
+                    popUpTo(Screen.TV.name) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+            s.screen == Screen.CUSTOMIZE_DESIGN && currentRoute == Screen.DESIGN_PREVIEW.name &&
+                navController.hasInBackStack(Screen.DESIGNS) -> {
+                navController.navigate(Screen.CUSTOMIZE_DESIGN.name) {
+                    popUpTo(Screen.DESIGNS.name) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+            else -> {
+                navController.navigate(s.screen.name) { launchSingleTop = true }
+            }
         }
     }
-    val onBack: () -> Unit = {
-        if (s.screen == Screen.TV) vm.disconnect()
-        else backStack.getOrNull(backStack.size - 2)?.let(vm::go)
+
+    // 2. NavHostController -> VM when system Back or predictive-back swipe commits a pop.
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val navScreen = currentEntry?.destination?.route.toScreenOrNull()
+    LaunchedEffect(navScreen) {
+        if (navScreen != null && navScreen != s.screen && s.screen == syncedScreen) {
+            val prevScreen = s.screen
+            syncedScreen = navScreen
+            if (prevScreen == Screen.CUSTOMIZE_DESIGN) {
+                vm.customizerRawJson = null
+            }
+            if (prevScreen == Screen.TV && navScreen == Screen.CONNECT) {
+                vm.disconnect()
+            } else {
+                vm.go(navScreen)
+            }
+        }
     }
-    // The scene state is built inside SharedTransitionLayout and handed its scope, so Nav3 keeps the
-    // shared bounds in step with the scene change: a screen opened from a card or row grows from (and
-    // shrinks back into) it for push, pop and the predictive edge swipe alike.
+
+    val popBack: () -> Unit = remember(navController) {
+        {
+            if (!vm.state.busy && navController.previousBackStackEntry != null) {
+                navController.popBackStack()
+            }
+        }
+    }
+
+    fun grows(route: String?): Boolean =
+        route.toScreenOrNull()?.let { vm.state.originOf(it) != null } == true
+
     SharedTransitionLayout {
-        val decoratedEntries = rememberDecoratedNavEntries(
-            backStack = backStack,
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-            ),
-            entryProvider = entryProvider {
-                entry<Screen>(
-                    // Origins only change on a forward open of their own screen (see settleOrigins), so
-                    // this and the entry's pinned origin below always agree.
-                    metadata = { screen -> if (vm.state.originOf(screen) != null) growsFromCard else emptyMap() },
-                ) { screen ->
-                    // Pinned for the life of the entry: it shrinks back into the card it grew out of.
-                    val origin = remember { vm.state.originOf(screen) }
-                    CompositionLocalProvider(LocalEntryVisibilityScope provides LocalNavAnimatedContentScope.current) {
-                        val container = origin?.let {
-                            Modifier.sharedContainer(it.key, fullScreen = true, cardCorner = it.cornerDp.dp)
-                        } ?: Modifier
-                        Box(container) { NavScreen(screen, vm) }
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalNavBack provides popBack,
+        ) {
+            NavHost(
+                navController = navController,
+                startDestination = startScreen.name,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = {
+                    if (grows(targetState.destination.route)) AppNavTransitions.containerEnter(animate)
+                    else AppNavTransitions.pushEnter(animate)
+                },
+                exitTransition = {
+                    if (grows(targetState.destination.route)) AppNavTransitions.containerExit(CONTAINER_DURATION, animate)
+                    else AppNavTransitions.pushExit(animate)
+                },
+                popEnterTransition = {
+                    if (grows(initialState.destination.route)) AppNavTransitions.containerPopEnter
+                    else AppNavTransitions.popEnter(animate)
+                },
+                popExitTransition = {
+                    if (grows(initialState.destination.route)) AppNavTransitions.containerPopExit(CONTAINER_DURATION, animate)
+                    else AppNavTransitions.popExit(animate)
+                },
+                predictivePopEnterTransition = {
+                    if (grows(initialState.destination.route)) AppNavTransitions.containerPopEnter
+                    else AppNavTransitions.predictivePopEnter(animate)
+                },
+                predictivePopExitTransition = {
+                    if (grows(initialState.destination.route)) AppNavTransitions.containerPopExit(CONTAINER_DURATION, animate)
+                    else AppNavTransitions.predictivePopExit(animate)
+                },
+            ) {
+                Screen.entries.forEach { screen ->
+                    composable(route = screen.name) {
+                        val origin = remember { vm.state.originOf(screen) }
+                        ProvideNavVisibility(this) {
+                            val container = origin?.let {
+                                Modifier.sharedContainer(
+                                    key = it.key,
+                                    fullScreen = true,
+                                    cardCorner = it.cornerDp.dp,
+                                    backdrop = MaterialTheme.colorScheme.surface,
+                                )
+                            } ?: Modifier
+                            Box(container.fillMaxSize()) {
+                                NavScreen(screen, vm)
+                            }
+                        }
                     }
                 }
-            },
-        )
-        val sceneState = rememberSceneState(
-            entries = decoratedEntries,
-            sceneStrategies = listOf(SinglePaneSceneStrategy()),
-            sharedTransitionScope = this,
-            onBack = onBack,
-        )
-        val backEventState = rememberNavigationEventState(sceneState)
-        NavigationBackHandler(sceneState, backEventState, onBackCompleted = onBack)
-        // One state object for every back (edge swipe, back key, in-app button):
-        // swapping it mid-gesture stops the screen following the finger.
-        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-            NavDisplay(
-                sceneState = sceneState,
-                navigationEventState = backEventState,
-                transitionSpec = {
-                    if (targetState.grows()) containerTransition(animate) else tvFreedomPushTransition(animate)
-                },
-                popTransitionSpec = {
-                    if (initialState.grows()) containerTransition(animate) else tvFreedomPopTransition(animate)
-                },
-                predictivePopTransitionSpec = {
-                    if (initialState.grows()) containerTransition(animate) else tvFreedomPopTransition(animate)
-                },
+            }
+
+            // Conditional busy-lock composed after NavHost so active ADB jobs block accidental back exits
+            // without clearing or rebuilding the navigation back stack.
+            NavigationBackHandler(
+                state = rememberNavigationEventState(NavigationEventInfo.None),
+                isBackEnabled = s.busy,
+                onBackCompleted = {},
             )
         }
     }

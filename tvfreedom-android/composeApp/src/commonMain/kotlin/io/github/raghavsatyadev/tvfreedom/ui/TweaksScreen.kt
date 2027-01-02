@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,15 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.github.raghavsatyadev.appkit.energy.EnergyBadge
-import io.github.raghavsatyadev.appkit.energy.EnergyButton
-import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
 import io.github.raghavsatyadev.appkit.energy.EnergyChip
-import io.github.raghavsatyadev.appkit.energy.EnergyDialog
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
@@ -217,7 +215,20 @@ fun TweaksContent(
                 glow = { if (st.dnsEnabled) 0.30f else 0f },
             ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    val switchEnabled = !s.busy && dnsSupported && (!dnsBad || st.dnsEnabled)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .toggleable(
+                                value = st.dnsEnabled,
+                                enabled = switchEnabled,
+                                role = Role.Switch,
+                                onValueChange = { on -> onPrivateDns(on, dnsHost) },
+                            ),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(Modifier.weight(1f)) {
                             Text("Private DNS", style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -230,8 +241,8 @@ fun TweaksContent(
                         }
                         EnergySwitch(
                             checked = st.dnsEnabled,
-                            onCheckedChange = { on -> onPrivateDns(on, dnsHost) },
-                            enabled = !s.busy && dnsSupported && (!dnsBad || st.dnsEnabled),
+                            onCheckedChange = null,
+                            enabled = switchEnabled,
                             hue = EnergyHue.Cobalt,
                         )
                     }
@@ -354,109 +365,41 @@ fun TweaksContent(
         }
     }
 
-    warnDownload?.let { launcher ->
-        EnergyDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { warnDownload = null },
-            icon = { Icon(Icons.Download, null) },
-            title = { Text("Download ${launcher.name}?") },
-            text = {
-                Text("TVFreedom will fetch the latest release APK from github.com/${launcher.githubRepo} and show its package and signing fingerprint before installing.")
-            },
-            confirmButton = {
-                EnergyButton(onClick = { warnDownload = null; onDownloadLauncher(launcher) }) {
-                    Text("Download")
-                }
-            },
-            dismissButton = {
-                EnergyGhostButton(onClick = { warnDownload = null }) { Text("Cancel") }
-            },
-        )
-    }
-
-    tw.pendingDownload?.let { dl ->
-        EnergyDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = onCancelDownload,
-            icon = { Icon(Icons.Shield, null) },
-            title = { Text("Install ${dl.launcher.name}?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Release ${dl.tag} (${dl.sig.versionName.ifEmpty { "v${dl.sig.versionCode}" }})")
-                    Text(dl.sig.pkg, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                    Text("Signer SHA-256:", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        dl.sig.certSha256,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                EnergyButton(onClick = onConfirmDownload, enabled = !s.busy) { Text("Install on TV") }
-            },
-            dismissButton = {
-                EnergyGhostButton(onClick = onCancelDownload, enabled = !s.busy) { Text("Cancel") }
-            },
-        )
-    }
-
-    confirmSwitch?.let { launcher ->
-        EnergyDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { confirmSwitch = null },
-            icon = { Icon(Icons.Home, null) },
-            title = { Text("Make ${launcher.name} the home screen?") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Only the TV's built-in launcher (${st.stockHomePkg.ifEmpty { "stock" }}) is ever turned off, and only after verifying Home opens ${launcher.name}. You can switch back anytime.")
-                    if (st.stockHomePkg.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            EnergyCheckbox(checked = disableStock, onCheckedChange = { disableStock = it })
-                            Text("Turn off TV's built-in launcher (recommended on Google TV / Fire TV)", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                EnergyButton(onClick = { confirmSwitch = null; onSwitchHome(launcher, disableStock) }) {
-                    Text("Switch home")
-                }
-            },
-            dismissButton = {
-                EnergyGhostButton(onClick = { confirmSwitch = null }) { Text("Cancel") }
-            },
-        )
-    }
-
-    tw.askAccessibility?.let { launcher ->
-        EnergyDialog(
-            modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 520.dp).fillMaxWidth(),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = onDismissAccessibility,
-            icon = { Icon(Icons.Shield, null) },
-            title = { Text("Enable ${launcher.name}'s Home button helper?") },
-            text = {
-                Text("${launcher.name} includes an optional accessibility service so pressing Home always opens it even when the stock launcher stays enabled. Turn it on?")
-            },
-            confirmButton = {
-                EnergyButton(onClick = onConfirmAccessibility) { Text("Yes, turn on") }
-            },
-            dismissButton = {
-                EnergyGhostButton(onClick = onDismissAccessibility) { Text("No thanks") }
-            },
-        )
-    }
+    TweaksDialogs(
+        busy = s.busy,
+        stockHomePkg = st.stockHomePkg,
+        warnDownload = warnDownload,
+        pendingDownload = tw.pendingDownload,
+        confirmSwitch = confirmSwitch,
+        disableStock = disableStock,
+        askAccessibility = tw.askAccessibility,
+        onDismissWarnDownload = { warnDownload = null },
+        onDownloadLauncher = onDownloadLauncher,
+        onConfirmDownload = onConfirmDownload,
+        onCancelDownload = onCancelDownload,
+        onDisableStockChange = { disableStock = it },
+        onConfirmSwitch = onSwitchHome,
+        onDismissConfirmSwitch = { confirmSwitch = null },
+        onConfirmAccessibility = onConfirmAccessibility,
+        onDismissAccessibility = onDismissAccessibility,
+    )
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Tweaks dark", showBackground = true)
 @Composable
 fun TweaksPreview() {
-    TvFreedomTheme {
+    TweaksPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Tweaks light", showBackground = true)
+@Composable
+private fun TweaksLightPreview() {
+    TweaksPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun TweaksPreviewSample(darkTheme: Boolean) {
+    TvFreedomTheme(darkTheme = darkTheme) {
         TweaksContent(
             state = UiState(
                 info = PREVIEW_INFO,

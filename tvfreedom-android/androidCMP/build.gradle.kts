@@ -106,6 +106,9 @@ android {
         resValues = true
     }
     sourceSets["main"].assets.directories.add(layout.buildDirectory.dir("generated/tvfreedomAssets").get().asFile.path)
+    // APK self-installer (PackageInstaller / Termux F-Droid fetch) compiles only into Dev & Git, never Play Prod.
+    sourceSets["Dev"].kotlin.srcDir("src/selfInstall/kotlin")
+    sourceSets["Git"].kotlin.srcDir("src/selfInstall/kotlin")
     packaging {
         resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/DEPENDENCIES",
             "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/INDEX.LIST",

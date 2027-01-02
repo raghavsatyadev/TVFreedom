@@ -27,8 +27,8 @@ class Settings(private val prefs: Prefs) {
     }
 
     var claudeKey: String
-        get() = prefs.string("claude_key", "")
-        set(v) = prefs.putString("claude_key", v.trim())
+        get() = prefs.secretString("claude_key", "")
+        set(v) = prefs.putSecretString("claude_key", v.trim())
 
     var claudeModel: String
         get() = prefs.string("claude_model", DEFAULT_CLAUDE_MODEL)

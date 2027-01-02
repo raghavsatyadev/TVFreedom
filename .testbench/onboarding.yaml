@@ -17,7 +17,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
@@ -42,16 +42,16 @@
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "relaunch"}
     - {action: "wait", value: "2"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi|Scanning Wi-Fi"}
     - {action: "assert_ui_not_text", value: "A clean TV without ads"}
   visual_expectations:
     - "Four-segment progress bar over read-only feature rows, nothing to pick"
     - "TV debugging step lists numbered brand steps plus port 5555 and pairing-code notes"
-    - "Ready step shows Not connected yet, the Restore note, and lands on Connect your TV"
+    - "Ready step shows Not connected yet, the Restore note, and lands on TVFreedom home"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
@@ -74,7 +74,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
@@ -89,7 +89,7 @@
     - {action: "tap_text", target: "Continue"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Turn on TV debugging"}
-    - {action: "tap_text", target: "Xiaomi / Mi TV setup steps"}
+    - {action: "tap_text", target: "Xiaomi / Mi TV"}
     - {action: "wait", value: "1"}
     - {action: "scroll_to_text", target: "Turn on USB & Network debugging"}
     - {action: "assert_ui_text", value: "Turn on USB & Network debugging"}
@@ -103,6 +103,8 @@
     - {action: "tap_text", target: "Pair with a 6-digit code (Android 11+)"}
     - {action: "wait", value: "1"}
     - {action: "scroll_to_text", target: "6-digit pairing code"}
+    - {action: "assert_ui_text", value: "Pairing IP address"}
+    - {action: "assert_ui_text", value: "Pairing port"}
     - {action: "assert_ui_text", value: "6-digit pairing code"}
     - {action: "tap_text", target: "Connect later"}
     - {action: "wait", value: "1.5"}
@@ -110,12 +112,12 @@
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
   visual_expectations:
     - "In-app back arrow returns to the first step"
     - "Brand chips update the numbered TV debugging steps"
-    - "Connect step exposes manual IP/port fields and secret pairing code form"
+    - "Connect step exposes distinct manual IP/port fields and secret pairing code form"
   forbidden_visuals:
     - "Blank white or black screen after launch"
     - "App crash dialog ('keeps stopping' / ANR)"
@@ -137,7 +139,7 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
@@ -145,22 +147,23 @@
     - {action: "tap_text", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "tap_text", target: "More options"}
     - {action: "wait", value: "1"}
     - {action: "tap_text", target: "Settings"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}
+    - {action: "assert_ui_text", value: "Setup & help"}
     - {action: "assert_ui_text", value: "Re-run Setup Guide"}
-    - {action: "tap_text", target: "TV debugging"}
+    - {action: "tap_text", target: "Re-run Setup Guide"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
     - {action: "press_back"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "Appearance"}
     - {action: "assert_ui_not_text", value: "A clean TV without ads"}
-    - {action: "tap_text", target: "TV debugging"}
+    - {action: "tap_text", target: "Re-run Setup Guide"}
     - {action: "wait", value: "1.5"}
     - {action: "assert_ui_text", value: "A clean TV without ads"}
     - {action: "tap_text", target: "Continue"}
@@ -177,10 +180,10 @@
     - {action: "tap_text", target: "Open TVFreedom"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
   visual_expectations:
-    - "Skip lands on the 'Connect your TV' home"
+    - "Skip lands on the TVFreedom home screen"
     - "Setup guide opens from Settings and system Back returns to Settings"
   forbidden_visuals:
     - "Blank white or black screen after launch"

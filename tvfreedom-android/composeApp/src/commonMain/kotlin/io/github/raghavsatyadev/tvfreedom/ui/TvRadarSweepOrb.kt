@@ -18,13 +18,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyCometPill
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyVolumetricOrb
+import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.appkit.energy.rememberContinuousEnergyTime
 import io.github.raghavsatyadev.appkit.motion.animationsEnabled
 import kotlin.math.PI
@@ -44,12 +43,14 @@ internal fun TvRadarSweepOrb(
     candidateCount: Int,
     onScan: () -> Unit,
     modifier: Modifier = Modifier,
+    hasSavedTvs: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motionOn = animationsEnabled()
+    val emeraldDot = if (isDarkEnergy) EnergyHue.Emerald.core else EnergyHue.Emerald.ink
     val activeHue = when {
         scanning -> EnergyHue.Cobalt
-        candidateCount > 0 -> EnergyHue.Emerald
+        candidateCount > 0 || hasSavedTvs -> EnergyHue.Emerald
         else -> EnergyHue.Violet
     }
 
@@ -62,8 +63,8 @@ internal fun TvRadarSweepOrb(
 
     val statusText = when {
         scanning -> "Scanning Wi-Fi…"
-        candidateCount == 1 -> "1 TV on Wi-Fi"
-        candidateCount > 1 -> "$candidateCount TVs on Wi-Fi"
+        candidateCount == 1 -> "1 TV on Wi-Fi · Tap to rescan"
+        candidateCount > 1 -> "$candidateCount TVs on Wi-Fi · Tap to rescan"
         else -> "Tap orb to scan"
     }
 
@@ -140,7 +141,7 @@ internal fun TvRadarSweepOrb(
                         center = pt,
                     )
                     drawCircle(
-                        color = EnergyHue.Emerald.core,
+                        color = emeraldDot,
                         radius = 5.5.dp.toPx(),
                         center = pt,
                     )
@@ -148,12 +149,13 @@ internal fun TvRadarSweepOrb(
             }
 
             EnergyVolumetricOrb(
-                onClick = { if (!scanning) onScan() },
-                active = scanning || candidateCount > 0,
+                onClick = onScan,
+                enabled = !scanning,
+                active = scanning || candidateCount > 0 || hasSavedTvs,
                 hue = activeHue,
                 size = 78.dp,
                 continuous = scanning,
-                modifier = Modifier.semantics { contentDescription = statusText },
+                contentDescription = if (scanning) "Scanning Wi-Fi for TVs" else "Rescan Wi-Fi for TVs",
             ) {
                 Icon(
                     imageVector = Icons.Tv,

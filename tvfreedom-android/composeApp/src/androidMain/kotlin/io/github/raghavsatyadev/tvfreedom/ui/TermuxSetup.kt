@@ -22,8 +22,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.raghavsatyadev.tvfreedom.AndroidPlatform
+import io.github.raghavsatyadev.tvfreedom.ai.NoOpTermuxApkInstaller
+import io.github.raghavsatyadev.tvfreedom.ai.TermuxApkInstaller
 import io.github.raghavsatyadev.tvfreedom.ai.TermuxClaude
-import io.github.raghavsatyadev.tvfreedom.ai.TermuxInstaller
 import io.github.raghavsatyadev.tvfreedom.store.Settings
 import kotlinx.coroutines.launch
 import io.github.raghavsatyadev.tvfreedom.ui.TermuxStep as Step
@@ -36,19 +38,19 @@ import io.github.raghavsatyadev.tvfreedom.ui.TermuxStep as Step
 actual fun TermuxSetup(vm: TvFreedomViewModel) {
     val ctx = LocalContext.current
     val termux = TermuxClaude(ctx)
-    val installer = remember { TermuxInstaller(ctx) }
+    val installer = (vm.platform as? AndroidPlatform)?.termuxInstaller ?: NoOpTermuxApkInstaller
     val scope = rememberCoroutineScope()
     var get by remember { mutableStateOf<Get>(Get.Idle) }
     var progress by remember { mutableFloatStateOf(0f) }
     fun getTermux() {
-        if (!installer.canInstall()) { get = Get.Settings; ctx.startActivity(installer.unknownSources()); return }
+        if (!installer.canInstall()) { get = Get.Settings; installer.openUnknownSources(); return }
         get = Get.Downloading
         progress = 0f
         scope.launch {
             get = when (val r = installer.install { progress = it }) {
-                TermuxInstaller.Result.Installed -> Get.Idle.also { vm.probeTermux() }
-                TermuxInstaller.Result.NeedsPermission -> Get.Settings.also { ctx.startActivity(installer.unknownSources()) }
-                is TermuxInstaller.Result.Failed -> Get.Failed(r.why)
+                TermuxApkInstaller.Result.Installed -> Get.Idle.also { vm.probeTermux() }
+                TermuxApkInstaller.Result.NeedsPermission -> Get.Settings.also { installer.openUnknownSources() }
+                is TermuxApkInstaller.Result.Failed -> Get.Failed(r.why)
             }
         }
     }
@@ -74,7 +76,7 @@ actual fun TermuxSetup(vm: TvFreedomViewModel) {
             Step.INSTALL_TERMUX -> if (bigPages() && !TermuxClaude.installed(ctx)) StepCard(step, "Termux can't run on this phone yet",
                 "This phone uses a newer memory layout that Termux doesn't support yet. Use Gemini Nano instead.",
                 "Use Gemini Nano", Icons.Next) { vm.pickAi(Settings.Ai.NANO) }
-            else if (!vm.platform.selfUpdate) StepCard(step, "Install Termux",
+            else if (!vm.platform.selfUpdate || !installer.isSupported) StepCard(step, "Install Termux",
                 "Claude runs inside a free app called Termux. Get it from F-Droid, then come back.",
                 "Get it from F-Droid", Icons.Next) { openFdroid(ctx) }
             else when (val g = get) {
@@ -84,7 +86,7 @@ actual fun TermuxSetup(vm: TvFreedomViewModel) {
                     "", Icons.Next, progress = progress, note = PLAY_PROTECT) {}
                 Get.Settings -> StepCard(step, "Allow TVFreedom to install Termux",
                     "Turn on the switch for TVFreedom, then come back.", "Open settings", Icons.Settings) {
-                    ctx.startActivity(installer.unknownSources())
+                    installer.openUnknownSources()
                 }
                 is Get.Failed -> StepCard(step, "Termux did not install", g.why, "Try again", Icons.Refresh,
                     second = "Get it from F-Droid instead" to { openFdroid(ctx) }) { getTermux() }

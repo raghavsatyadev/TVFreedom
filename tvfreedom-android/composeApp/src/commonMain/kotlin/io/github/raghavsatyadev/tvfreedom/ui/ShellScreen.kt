@@ -173,9 +173,11 @@ fun ShellContent(
                             hue = EnergyHue.Cobalt,
                             modifier = Modifier.weight(1f),
                         )
+                        val canRun = !s.busy && input.isNotBlank()
                         EnergyVolumetricOrb(
-                            onClick = { if (!s.busy && input.isNotBlank()) submit(input) },
-                            active = !s.busy && input.isNotBlank(),
+                            onClick = { if (canRun) submit(input) },
+                            enabled = canRun,
+                            active = canRun,
                             hue = EnergyHue.Cobalt,
                             size = 48.dp,
                         ) {
@@ -199,7 +201,7 @@ fun ShellContent(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(Icons.Terminal, null, tint = EnergyHue.Cobalt.core)
+                        Icon(Icons.Terminal, null, tint = EnergyHue.Cobalt.toneInk)
                         Text(
                             "Shell on ${s.savedTv?.displayName ?: s.info?.model ?: "TV"}",
                             style = MaterialTheme.typography.titleMedium,
@@ -248,7 +250,7 @@ fun ShellContent(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { pendingConfirm = null },
             hue = EnergyHue.Coral,
-            icon = { Icon(Icons.Warning, null, tint = EnergyHue.Coral.core) },
+            icon = { Icon(Icons.Warning, null, tint = EnergyHue.Coral.toneInk) },
             title = { Text("Run command that changes TV?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,7 +286,7 @@ fun ShellContent(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Shell dark", showBackground = true)
 @Composable
 fun ShellPreview() {
     val entries =
@@ -292,7 +294,20 @@ fun ShellPreview() {
             ShellEntry(1L, "getprop ro.product.model", "MiTV-MOOR0"),
             ShellEntry(2L, "df -h /data", "/dev/block/dm-3  11G  2.4G  8.8G  21% /data"),
         )
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
+        ShellContent(state = UiState(info = PREVIEW_INFO, shell = ShellUi(entries = entries)))
+    }
+}
+
+@Preview(name = "Shell light", showBackground = true)
+@Composable
+private fun ShellLightPreview() {
+    val entries =
+        listOf(
+            ShellEntry(1L, "getprop ro.product.model", "MiTV-MOOR0"),
+            ShellEntry(2L, "df -h /data", "/dev/block/dm-3  11G  2.4G  8.8G  21% /data"),
+        )
+    TvFreedomTheme(darkTheme = false) {
         ShellContent(state = UiState(info = PREVIEW_INFO, shell = ShellUi(entries = entries)))
     }
 }

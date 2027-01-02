@@ -19,14 +19,14 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Tap orb to scan|Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "assert_ui_not_text", value: "10.0.2.15:5555"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "assert_ui_text", value: "Manual IP, pairing & setup help"}
@@ -37,12 +37,12 @@
     - {action: "wait", value: "1"}
     - {action: "assert_ui_not_text", value: "Scan Wi-Fi for TV"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Tap orb to scan|Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "assert_foreground"}
   visual_expectations:
-    - "Top bar 'TVFreedom' with theme toggle and menu icon"
-    - "Hero glass card with violet radar orb and 'Tap orb to scan' pill"
+    - "Top bar 'TVFreedom' with theme toggle, rescan icon, and menu icon"
+    - "Hero glass card with radar orb and 'Tap orb to scan' or 'TV on Wi-Fi · Tap to rescan' pill"
     - "Manual IP and pairing row is reachable; rescan ends without an error"
     - "Rescan keeps the found TVs on screen; the phone's own address is never listed"
   forbidden_visuals:
@@ -67,14 +67,14 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "tap_text", target: "Manual IP, pairing"}
     - {action: "wait", value: "1.5"}
@@ -91,7 +91,7 @@
     - {action: "relaunch"}
     - {action: "wait", value: "12"}
     - {action: "assert_ui_not_text", value: "is not an address"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "tap_text", target: "Manual IP, pairing"}
     - {action: "wait", value: "1.5"}
@@ -104,7 +104,7 @@
     - {action: "tap_text", target: "Connect"}
     - {action: "wait_for_ui_text", value: "Could not reach 192.0.2.1:5555", timeout_sec: 120}
     - {action: "wait", value: "1.5"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "assert_foreground"}
   visual_expectations:
     - "Bottom sheet 'Connect options & help' with an ip:port field"
@@ -132,14 +132,14 @@
     - {action: "grant_permission", value: "android.permission.ACCESS_LOCAL_NETWORK", screenshot: false}
     - {action: "launch"}
     - {action: "assert_foreground"}
-    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Connect your TV", timeout_sec: 25}
+    - {action: "wait_for_ui_text", value: "Not now|A clean TV without ads|Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi", timeout_sec: 25}
     - {action: "tap_text_optional", target: "Not now"}
     - {action: "tap_text_optional", target: "Later"}
     - {action: "tap_text_optional", target: "Skip"}
     - {action: "wait", value: "1.5"}
     - {action: "wait", value: "12"}
-    - {action: "assert_ui_not_text", value: "Looking for TVs"}
-    - {action: "assert_ui_text", value: "Connect your TV"}
+    - {action: "assert_ui_not_text", value: "Scanning Wi-Fi"}
+    - {action: "assert_ui_text", value: "Tap orb to scan|TV on Wi-Fi|TVs on Wi-Fi"}
     - {action: "scroll_to_text", target: "Manual IP, pairing & setup help"}
     - {action: "tap_text", target: "Manual IP, pairing"}
     - {action: "wait", value: "1.5"}
@@ -159,7 +159,7 @@
     - {action: "wait", value: "1.5"}
     - {action: "scroll_to_text", target: "Turn on debugging"}
     - {action: "assert_ui_text", value: "Turn on debugging"}
-    - {action: "tap_text", target: "Xiaomi / Mi TV setup steps"}
+    - {action: "tap_text", target: "Xiaomi / Mi TV"}
     - {action: "wait", value: "1.5"}
     - {action: "scroll_to_text", target: "Turn on USB & Network debugging"}
     - {action: "assert_ui_text", value: "Turn on USB & Network debugging"}

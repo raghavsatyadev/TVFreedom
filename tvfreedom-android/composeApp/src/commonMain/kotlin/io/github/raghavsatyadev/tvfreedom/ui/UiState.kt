@@ -14,8 +14,10 @@ import io.github.raghavsatyadev.tvfreedom.store.SavedTv
 import io.github.raghavsatyadev.tvfreedom.store.Take
 import io.github.raghavsatyadev.tvfreedom.tv.Candidate
 import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
+import kotlinx.serialization.Serializable
 import okio.Path
 
+@Serializable
 enum class Screen {
   SETUP,
   CONNECT,

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
 import io.github.raghavsatyadev.appkit.energy.EnergyHue
@@ -28,6 +29,7 @@ import io.github.raghavsatyadev.appkit.energy.EnergyTextField
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.tvfreedom.flow.HomeDraft
 import io.github.raghavsatyadev.tvfreedom.tv.HomeOps
+import io.github.raghavsatyadev.tvfreedom.tv.LauncherConfig
 import kotlinx.coroutines.launch
 
 /**
@@ -35,17 +37,53 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun HomeScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
-    val draft = s.homeDraft
-    Page("Home screen settings", s, onBack = { vm.go(Screen.PLAN) }) {
-        if (draft != null) item(key = "form:${draft.hashCode()}") { HomeForm(vm, draft) }
+    HomeScreenContent(
+        state = vm.state,
+        onBack = { vm.go(Screen.PLAN) },
+        onLocate = vm::phonePlace,
+        brandSlot = { BrandCard(vm) },
+        onSave = vm::saveHome,
+    )
+}
+
+/** Stateless, previewable Home screen settings page. */
+@Composable
+fun HomeScreenContent(
+    state: UiState,
+    onBack: () -> Unit = {},
+    autoLocate: Boolean = true,
+    onLocate: suspend () -> Place? = { null },
+    brandSlot: @Composable () -> Unit = {},
+    onSave: (LauncherConfig, Boolean, Boolean) -> Unit = { _, _, _ -> },
+) {
+    val draft = state.homeDraft
+    Page("Home screen settings", state, onBack = onBack) {
+        if (draft != null) {
+            item(key = "form:${draft.hashCode()}") {
+                HomeForm(
+                    state = state,
+                    draft = draft,
+                    autoLocate = autoLocate,
+                    onLocate = onLocate,
+                    brandSlot = brandSlot,
+                    onSave = onSave,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
+private fun HomeForm(
+    state: UiState,
+    draft: HomeDraft,
+    autoLocate: Boolean,
+    onLocate: suspend () -> Place?,
+    brandSlot: @Composable () -> Unit,
+    onSave: (LauncherConfig, Boolean, Boolean) -> Unit,
+) {
     val scope = rememberCoroutineScope()
-    val c = vm.state.homeConfig ?: draft.config
+    val c = state.homeConfig ?: draft.config
     val favourites = remember { mutableStateListOf<String>().apply { addAll(c.favourites) } }
     var columns by remember { mutableStateOf(c.columns) }
     var place by remember { mutableStateOf(c.place) }
@@ -54,19 +92,21 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
     var calendars by remember { mutableStateOf(c.calendars) }
     var black by remember { mutableStateOf(c.trueBlack) }
     var watching by remember { mutableStateOf(c.continueWatching) }
-    var stopMiTvPlus by remember { mutableStateOf(vm.state.stopMiTvPlusBg) }
+    var stopMiTvPlus by remember { mutableStateOf(state.stopMiTvPlusBg) }
     var locating by remember { mutableStateOf("") }
     val old = draft.olderLauncher
 
     fun locate() = scope.launch {
         locating = "Finding this phone's town…"
-        val p = vm.phonePlace()
+        val p = onLocate()
         locating = if (p == null) "This phone couldn't tell where it is. Type the town and its coordinates." else ""
         if (p != null) { place = p.name.ifEmpty { place }; lat = p.latitude; lon = p.longitude }
     }
-    val permission = rememberPermission(Permission.LOCATION) { if (it) locate() }
-    LaunchedEffect(Unit) {
-        if (lat.isEmpty()) if (permission.granted) locate() else permission.ask()
+    val permission = if (autoLocate) rememberPermission(Permission.LOCATION) { if (it) locate() } else null
+    LaunchedEffect(autoLocate) {
+        if (autoLocate && lat.isEmpty() && permission != null) {
+            if (permission.granted) locate() else permission.ask()
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,7 +246,7 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SecondAction("Use this phone's location", Icons.Place) {
-                    if (permission.granted) locate() else permission.ask()
+                    if (permission == null || permission.granted) locate() else permission.ask()
                 }
                 EnergyTextField(
                     value = calendars,
@@ -220,10 +260,10 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
         }
 
         GroupLabel("Company branding")
-        BrandCard(vm)
+        brandSlot()
 
         MainAction("Use these settings", Icons.Done) {
-            vm.saveHome(
+            onSave(
                 c.copy(
                     favourites = favourites.toList(),
                     columns = columns,
@@ -234,8 +274,8 @@ private fun HomeForm(vm: TvFreedomViewModel, draft: HomeDraft) {
                     trueBlack = black,
                     continueWatching = watching,
                 ),
-                keepTvFavourites = draft.installed != null && favourites.toList() == draft.config.favourites,
-                stopMiTvPlusBg = stopMiTvPlus && !miTvAlreadyOff,
+                draft.installed != null && favourites.toList() == draft.config.favourites,
+                stopMiTvPlus && !miTvAlreadyOff,
             )
         }
     }
@@ -269,3 +309,43 @@ private val KNOWN_APPS = mapOf(
     "com.zee5.androidtv" to "ZEE5",
     HomeOps.LAUNCHER to "TVFreedom home",
 )
+
+@Composable
+private fun HomeScreenPreviewSample(darkTheme: Boolean) {
+    val draft = HomeDraft(
+        apps = PREVIEW_APPS,
+        config = LauncherConfig(
+            favourites = listOf("com.netflix.ninja", "com.google.android.youtube.tv"),
+            columns = 4,
+            place = "Bengaluru",
+            latitude = "12.97",
+            longitude = "77.59",
+        ),
+        homeOff = emptyList(),
+        dreamOff = emptyList(),
+        oldScreensaver = HomeOps.CLOCK_DREAM,
+        installed = 45L,
+        bundled = 45L,
+        fromLists = true,
+        reported = true,
+        currentHome = HomeOps.LAUNCHER,
+    )
+    TvFreedomTheme(darkTheme = darkTheme) {
+        HomeScreenContent(
+            state = UiState(info = PREVIEW_INFO, homeDraft = draft, homeConfig = draft.config),
+            autoLocate = false,
+        )
+    }
+}
+
+@Preview(name = "Home settings dark", showBackground = true)
+@Composable
+private fun HomeScreenDarkPreview() {
+    HomeScreenPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Home settings light", showBackground = true)
+@Composable
+private fun HomeScreenLightPreview() {
+    HomeScreenPreviewSample(darkTheme = false)
+}

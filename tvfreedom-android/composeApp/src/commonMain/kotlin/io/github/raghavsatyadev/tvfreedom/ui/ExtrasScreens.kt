@@ -9,8 +9,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
@@ -19,11 +26,14 @@ import io.github.raghavsatyadev.appkit.energy.EnergyHue
 import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.GlassPanel
 import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
+import io.github.raghavsatyadev.appkit.updater.AppUpdateState
+import io.github.raghavsatyadev.tvfreedom.core.Text as CoreText
 import io.github.raghavsatyadev.tvfreedom.store.ReleaseInfo
 import io.github.raghavsatyadev.tvfreedom.store.UpdateCheck
 import io.github.raghavsatyadev.tvfreedom.tv.AccessOps
 import io.github.raghavsatyadev.tvfreedom.tv.AccessReport
 import kotlin.time.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
@@ -72,6 +82,8 @@ fun TvFreedomViewModel.refreshAccess() {
                     AccessOps(t).inspect(link.localIp(), link.keyBase64(), link.keyFingerprint(), known)
                 }
             update { copy(access = access.copy(report = report)) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             tell("Could not check ADB access: ${e.message}")
         } finally {
@@ -113,6 +125,9 @@ fun TvFreedomViewModel.answerDebugPrompt(allow: Boolean, alwaysAllow: Boolean) =
 fun TvFreedomViewModel.checkUpdates(force: Boolean = false) {
     if (!force && (!platform.selfUpdate || !settings.checkUpdates)) return
     if (state.updates.checking) return
+    if (!force && platform.updates.isEnabled) {
+        platform.updates.check(manual = false)
+    }
     update { copy(updates = updates.copy(checking = true)) }
     viewModelScope.launch {
         try {
@@ -122,8 +137,12 @@ fun TvFreedomViewModel.checkUpdates(force: Boolean = false) {
                 }
             val newest = if (platform.selfUpdate) list.firstOrNull { it.isNewer } else null
             update { copy(updates = updates.copy(releases = list, latestNew = newest)) }
-        } catch (_: Throwable) {
-            // Offline or GitHub rate-limited: stay quiet unless user explicitly opened Changelog.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (force) {
+                tell("Could not load release notes: ${CoreText.why(e)}")
+            }
         } finally {
             update { copy(updates = updates.copy(checking = false)) }
         }
@@ -138,7 +157,11 @@ fun TvFreedomViewModel.openChangelog() {
 @Suppress("UNUSED_PARAMETER")
 fun TvFreedomViewModel.installUpdate(release: ReleaseInfo) {
     if (!platform.selfUpdate) return
-    platform.updates.check(manual = true)
+    if (platform.updates.state.value is AppUpdateState.Available) {
+        platform.updates.install()
+    } else {
+        platform.updates.check(manual = true)
+    }
 }
 
 fun TvFreedomViewModel.githubIssueUrl(deviceReport: Boolean): String =
@@ -148,15 +171,18 @@ fun TvFreedomViewModel.githubIssueUrl(deviceReport: Boolean): String =
 @Composable
 fun ChangelogScreen(vm: TvFreedomViewModel) {
     val openUrl = rememberOpenUrl()
+    val popBack = LocalNavBack.current
     ChangelogContent(
         state = vm.state,
         appVersion = vm.platform.appVersionName,
         onBack = {
-            val s = vm.state
-            vm.go(
-                backTarget(Screen.CHANGELOG, s.info != null, vm.settings.onboarded, s.containerOrigins)
-                    ?: Screen.SETTINGS,
-            )
+            popBack?.invoke() ?: run {
+                val s = vm.state
+                vm.go(
+                    backTarget(Screen.CHANGELOG, s.info != null, vm.settings.onboarded, s.containerOrigins)
+                        ?: Screen.SETTINGS,
+                )
+            }
         },
         onRefresh = { vm.checkUpdates(force = true) },
         onOpenUrl = openUrl,
@@ -253,8 +279,9 @@ fun ChangelogContent(
                             )
                         }
                         if (rel.notes.isNotEmpty()) {
+                            val formatted = remember(rel.notes) { formatReleaseNotesMarkdown(rel.notes) }
                             Text(
-                                rel.notes,
+                                formatted,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -266,15 +293,109 @@ fun ChangelogContent(
     }
 }
 
-@Preview(showBackground = true)
+internal fun formatReleaseNotesMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
+    val lines = raw.lines()
+    var wroteAny = false
+    for (rawLine in lines) {
+        val trimmed = rawLine.trim()
+        if (trimmed.isEmpty()) continue
+        if (trimmed.startsWith("**Full Changelog**:", ignoreCase = true) ||
+            trimmed.startsWith("Full Changelog:", ignoreCase = true)
+        ) {
+            val tail = trimmed.substringAfterLast('/').takeIf { "..." in it }?.replace("...", " → ")
+            if (tail != null) {
+                if (wroteAny) append('\n')
+                append("Compare: $tail")
+                wroteAny = true
+            }
+            continue
+        }
+        if (wroteAny) append('\n')
+        wroteAny = true
+        val heading = trimmed.removePrefix("### ").removePrefix("## ").removePrefix("# ")
+        if (heading.length != trimmed.length) {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                appendInlineMarkdown(heading)
+            }
+            continue
+        }
+        val bullet = when {
+            trimmed.startsWith("- ") -> "• " + trimmed.drop(2)
+            trimmed.startsWith("* ") -> "• " + trimmed.drop(2)
+            else -> trimmed
+        }
+        appendInlineMarkdown(bullet)
+    }
+}
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(line: String) {
+    var i = 0
+    while (i < line.length) {
+        when {
+            line.startsWith("**", i) -> {
+                val end = line.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                        append(line.substring(i + 2, end))
+                    }
+                    i = end + 2
+                } else {
+                    append('*')
+                    i++
+                }
+            }
+            line[i] == '`' -> {
+                val end = line.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+                        append(line.substring(i + 1, end))
+                    }
+                    i = end + 1
+                } else {
+                    append('`')
+                    i++
+                }
+            }
+            line[i] == '[' -> {
+                val closeBracket = line.indexOf(']', i + 1)
+                val openParen = if (closeBracket > i) closeBracket + 1 else -1
+                val closeParen = if (openParen in line.indices && line[openParen] == '(') line.indexOf(')', openParen + 1) else -1
+                if (closeBracket > i && closeParen > openParen) {
+                    append(line.substring(i + 1, closeBracket))
+                    i = closeParen + 1
+                } else {
+                    append('[')
+                    i++
+                }
+            }
+            else -> {
+                append(line[i])
+                i++
+            }
+        }
+    }
+}
+
+@Preview(name = "Changelog dark", showBackground = true)
 @Composable
 fun ChangelogPreview() {
+    ChangelogPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Changelog light", showBackground = true)
+@Composable
+private fun ChangelogLightPreview() {
+    ChangelogPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun ChangelogPreviewSample(darkTheme: Boolean) {
     val releases =
         listOf(
             ReleaseInfo(
                 "v0.6.0",
                 "TVFreedom 0.6.0",
-                "- Full Remote with mouse pointer & gamepad\n- App manager, APK/bundle sideloader & Wi-Fi files",
+                "## What's Changed\n- **Full Remote** with mouse pointer & `uhid` gamepad\n- App manager, APK/bundle sideloader & Wi-Fi files",
                 "",
                 "2026-11-30",
                 true,
@@ -282,13 +403,13 @@ fun ChangelogPreview() {
             ReleaseInfo(
                 "v0.5.1",
                 "TVFreedom 0.5.1",
-                "- Bundled TVFreedomHome.apk and plain restore labels",
+                "- Bundled `TVFreedomHome.apk` and plain restore labels",
                 "",
                 "2026-11-26",
                 false,
             ),
         )
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = darkTheme) {
         ChangelogContent(
             state = UiState(updates = UpdatesUi(releases = releases, latestNew = releases.first())),
             appVersion = "0.5.1",

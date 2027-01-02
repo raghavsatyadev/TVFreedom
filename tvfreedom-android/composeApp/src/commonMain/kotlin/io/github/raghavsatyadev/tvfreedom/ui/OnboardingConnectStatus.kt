@@ -160,7 +160,7 @@ internal fun LiveStageCard(
                 if (!connectedDone) {
                     EnergyOpenRing(size = 24.dp, strokeWidth = 3.dp, hue = EnergyHue.Cobalt)
                 } else {
-                    Icon(Icons.Done, null, tint = EnergyHue.Emerald.core, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Done, null, tint = EnergyHue.Emerald.toneInk, modifier = Modifier.size(22.dp))
                 }
                 Text(statusText, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface, modifier = Modifier.weight(1f))
             }

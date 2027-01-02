@@ -102,7 +102,7 @@ internal fun AppFlightBadge(
     val dark = isDarkEnergy
     val bg = hue.core.copy(alpha = if (dark) 0.24f else 0.14f)
     val fg = if (dark) hue.darkInk else hue.ink
-    val stroke = hue.darkInk.copy(alpha = 0.45f)
+    val stroke = fg.copy(alpha = 0.45f)
 
     Row(
         modifier = Modifier
@@ -225,7 +225,7 @@ internal fun AppUninstallConfirmDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         hue = EnergyHue.Coral,
-        icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.core) },
+        icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.toneInk) },
         title = { Text("Uninstall ${app.label}?") },
         text = { Text("Removes ${app.pkg} and its data from this TV. You can reinstall it later from the store or an APK.") },
         confirmButton = {

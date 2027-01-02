@@ -156,6 +156,7 @@ private fun PairCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = "ip:port the TV shows",
+                placeholder = "192.168.1.20:37841",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
             EnergyTextField(
@@ -164,6 +165,7 @@ private fun PairCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 label = "6-digit code",
+                placeholder = "123456",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             )
             MainAction("Pair and connect", Icons.Link, enabled = !busy && code.length == 6 && address.isNotBlank()) {
@@ -208,7 +210,7 @@ fun ForgetTvDialog(name: String, onForget: () -> Unit, onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         hue = EnergyHue.Coral,
-        icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.core) },
+        icon = { Icon(Icons.Delete, null, tint = EnergyHue.Coral.toneInk) },
         title = { Text("Forget $name?") },
         text = { Text("Removes it from this phone's saved TVs. Nothing on the TV changes.") },
         confirmButton = {

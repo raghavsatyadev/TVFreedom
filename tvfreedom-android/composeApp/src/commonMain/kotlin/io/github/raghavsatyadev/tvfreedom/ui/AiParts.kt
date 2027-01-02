@@ -64,7 +64,7 @@ fun StepCard(
 fun AiStatusLine(text: String, ready: Boolean = false) {
     Row(Modifier.padding(start = 4.dp).heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
         if (ready) {
-            Icon(Icons.Done, null, tint = EnergyHue.Emerald.core, modifier = Modifier.padding(end = 8.dp))
+            Icon(Icons.Done, null, tint = EnergyHue.Emerald.toneInk, modifier = Modifier.padding(end = 8.dp))
         }
         Text(
             text,

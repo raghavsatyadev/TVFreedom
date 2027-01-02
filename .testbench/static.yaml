@@ -24,7 +24,7 @@
     bash scripts/ci-local.sh --format-only
 
 - id: tvfreedom_static_android_guard
-  name: "Static: Play-safe Prod manifest and Dark/Light only"
+  name: "Static: Play-safe Prod manifest/DEX, pure navigation-compose, and Dark/Light only"
   journey: static
   driver: static_cmd
   tier: smoke
@@ -32,4 +32,4 @@
   timeout_sec: 240
   component_tags: ["tvfreedom.adb", "TVFreedom"]
   command: |-
-    python -c "import pathlib,re,sys; a=pathlib.Path('tvfreedom-android/androidCMP/src'); read=lambda p:(a/p).read_text(encoding='utf-8'); prod=read('Prod/AndroidManifest.xml'); bad=[n for n in ('REQUEST_INSTALL_PACKAGES','REQUEST_DELETE_PACKAGES') if not re.search(n+r'.\s+tools:node=.remove', prod) or n in read('main/AndroidManifest.xml')]; kt=[f for f in pathlib.Path('tvfreedom-android').glob('*/src/**/*.kt')]; bad+=[f.name for f in kt if re.search('isSystemInDarkTheme|AppThemeMode[.]SYSTEM|FOLLOW_SYSTEM|Follow [Ss]ystem', f.read_text(encoding='utf-8'))]; print('files', len(kt), 'violations', bad); sys.exit(1 if bad or not kt else 0)"
+    python -c "import pathlib,re,sys; a=pathlib.Path('tvfreedom-android/androidCMP/src'); read=lambda p:(a/p).read_text(encoding='utf-8'); prod=read('Prod/AndroidManifest.xml'); bad=[n for n in ('REQUEST_INSTALL_PACKAGES','REQUEST_DELETE_PACKAGES') if not re.search(n+r'.\s+tools:node=.remove', prod) or n in read('main/AndroidManifest.xml')]; kt=[f for f in pathlib.Path('tvfreedom-android').glob('*/src/**/*.kt')]; bad+=[f.name for f in kt if re.search('isSystemInDarkTheme|AppThemeMode[.]SYSTEM|FOLLOW_SYSTEM|Follow [Ss]ystem', f.read_text(encoding='utf-8'))]; bad+=['nav3:'+f.name for f in kt if 'androidx.navigation3' in f.read_text(encoding='utf-8') or 'appkit.nav3' in f.read_text(encoding='utf-8')]; prod_kt=[f for f in kt if 'selfInstall' not in f.parts and 'Dev' not in f.parts and 'Git' not in f.parts]; bad+=['installer:'+f.name for f in prod_kt if re.search('PackageInstaller|ACTION_MANAGE_UNKNOWN_APP_SOURCES', f.read_text(encoding='utf-8'))]; print('files', len(kt), 'violations', bad); sys.exit(1 if bad or not kt else 0)"

@@ -317,11 +317,22 @@ private val PREVIEW_SAMPLE_APPS =
         "com.spotify.tv.android",
     )
 
-@Preview(showBackground = true)
+@Preview(name = "Customizer dark", showBackground = true)
 @Composable
 fun A2uiCustomizerPreview() {
+    A2uiCustomizerPreviewSample(darkTheme = true)
+}
+
+@Preview(name = "Customizer light", showBackground = true)
+@Composable
+private fun A2uiCustomizerLightPreview() {
+    A2uiCustomizerPreviewSample(darkTheme = false)
+}
+
+@Composable
+private fun A2uiCustomizerPreviewSample(darkTheme: Boolean) {
     val split = Looks.ALL[1]
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = darkTheme) {
         A2uiCustomizerContent(
             design = split,
             apps = PREVIEW_APPS,

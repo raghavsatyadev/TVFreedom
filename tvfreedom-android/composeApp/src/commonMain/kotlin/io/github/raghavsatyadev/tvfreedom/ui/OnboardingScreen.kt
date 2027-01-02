@@ -265,7 +265,7 @@ fun TvFreedomOnboardingContent(
                     subtitle = if (tvConnected) {
                         "Nothing changes on your TV until you review the list and confirm."
                     } else {
-                        "Turn on debugging on the TV, then tap Scan Wi-Fi on the home screen."
+                        "Turn on debugging on the TV, then tap the radar orb on the home screen to scan Wi-Fi."
                     },
                     summaryItems = listOf(
                         OnboardingSummaryHighlight(

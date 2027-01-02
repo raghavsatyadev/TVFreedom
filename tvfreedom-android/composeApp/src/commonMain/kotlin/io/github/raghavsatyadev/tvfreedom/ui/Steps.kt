@@ -100,8 +100,8 @@ fun LazyListScope.stepList(
                 glow = if (step.phase == now) 0.55f else 0.30f,
                 leadingContent = {
                     when (step.phase) {
-                        failed -> Icon(Icons.Close, null, tint = EnergyHue.Coral.core)
-                        in done -> Icon(Icons.Done, null, tint = EnergyHue.Emerald.core)
+                        failed -> Icon(Icons.Close, null, tint = EnergyHue.Coral.toneInk)
+                        in done -> Icon(Icons.Done, null, tint = EnergyHue.Emerald.toneInk)
                         now -> EnergyOpenRing(size = 24.dp, strokeWidth = 3.dp, hue = EnergyHue.Cobalt)
                         else -> Text("${i + 1}", style = MaterialTheme.typography.titleMedium)
                     }
@@ -133,7 +133,7 @@ fun LazyListScope.userApps(plan: Plan) {
                     Icon(
                         if (row == null) Icons.Done else Icons.Close,
                         null,
-                        tint = if (row == null) EnergyHue.Emerald.core else EnergyHue.Coral.core,
+                        tint = if (row == null) EnergyHue.Emerald.toneInk else EnergyHue.Coral.toneInk,
                     )
                 },
                 supportingContent = {

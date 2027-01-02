@@ -360,7 +360,7 @@ fun RemoteContent(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = { confirmRestart = false },
             hue = EnergyHue.Coral,
-            icon = { Icon(Icons.Power, null, tint = EnergyHue.Coral.core) },
+            icon = { Icon(Icons.Power, null, tint = EnergyHue.Coral.toneInk) },
             title = { Text("Restart TV?") },
             text = { Text("Reboots the TV and checks that its home screen comes back.") },
             confirmButton = {
@@ -391,10 +391,10 @@ private fun modeIcon(mode: RemoteMode) =
         RemoteMode.GAMEPAD -> Icons.Gamepad
     }
 
-@Preview(showBackground = true)
+@Preview(name = "Remote D-pad dark", showBackground = true)
 @Composable
 fun RemoteDpadPreview() {
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
         RemoteContent(
             title = "Living Room TV",
             notice = null,
@@ -403,10 +403,22 @@ fun RemoteDpadPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Remote D-pad light", showBackground = true)
+@Composable
+private fun RemoteDpadLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        RemoteContent(
+            title = "Living Room TV",
+            notice = null,
+            remote = RemoteUi(mode = RemoteMode.DPAD, shortcuts = STREAMING_CATALOG.take(3), ready = true),
+        )
+    }
+}
+
+@Preview(name = "Remote gamepad dark", showBackground = true)
 @Composable
 fun RemoteGamepadPreview() {
-    TvFreedomTheme {
+    TvFreedomTheme(darkTheme = true) {
         RemoteContent(
             title = "Living Room TV",
             notice = null,

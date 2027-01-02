@@ -5,9 +5,14 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.core.content.ContextCompat
 import io.github.raghavsatyadev.tvfreedom.ai.ClaudeClassifier
 import io.github.raghavsatyadev.tvfreedom.ai.NanoClassifier
+import io.github.raghavsatyadev.tvfreedom.ai.NoOpTermuxApkInstaller
+import io.github.raghavsatyadev.tvfreedom.ai.TermuxApkInstaller
 import io.github.raghavsatyadev.tvfreedom.ai.TermuxClaude
 import io.github.raghavsatyadev.tvfreedom.core.Classifier
 import io.github.raghavsatyadev.tvfreedom.flow.RunService
@@ -35,9 +40,14 @@ import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
-import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /** The Android side of [AppPlatform]: files, prefs, adb, the foreground service, AI and location. */
 class AndroidPlatform(
@@ -45,8 +55,10 @@ class AndroidPlatform(
     override val open: StateFlow<Int>,
     override val selfUpdate: Boolean,
     updates: () -> AppUpdates,
+    termuxInstaller: () -> TermuxApkInstaller = { NoOpTermuxApkInstaller },
 ) : AppPlatform {
     override val updates: AppUpdates by lazy(updates)
+    val termuxInstaller: TermuxApkInstaller by lazy(termuxInstaller)
     override val storage = Storage(FileSystem.SYSTEM, ctx.filesDir.toOkioPath(), ctx.cacheDir.toOkioPath(),
         AndroidAssets(ctx), SharedPrefs(ctx.getSharedPreferences("tvfreedom", Context.MODE_PRIVATE)))
     override val brand = Brand(FileSystem.SYSTEM, ctx.filesDir.toOkioPath(), AndroidImages, storage.settings)
@@ -122,8 +134,81 @@ class AndroidPlatform(
 private class SharedPrefs(private val p: SharedPreferences) : Prefs {
     override fun string(key: String, default: String) = p.getString(key, default) ?: default
     override fun putString(key: String, value: String) = p.edit().putString(key, value).apply()
+    override fun secretString(key: String, default: String): String {
+        val raw = p.getString(key, null) ?: return default
+        if (raw.isEmpty()) return default
+        if (raw.startsWith(ENC_PREFIX)) {
+            return KeystoreSecretCipher.decrypt(raw.removePrefix(ENC_PREFIX)) ?: default
+        }
+        // Migrate legacy plaintext value to Android Keystore AES-GCM at rest immediately.
+        putSecretString(key, raw)
+        return raw
+    }
+    override fun putSecretString(key: String, value: String) {
+        if (value.isEmpty()) {
+            p.edit().remove(key).apply()
+            return
+        }
+        val encrypted = KeystoreSecretCipher.encrypt(value)
+        if (encrypted != null) {
+            p.edit().putString(key, ENC_PREFIX + encrypted).apply()
+        }
+    }
     override fun bool(key: String, default: Boolean) = p.getBoolean(key, default)
     override fun putBool(key: String, value: Boolean) = p.edit().putBoolean(key, value).apply()
+
+    private companion object {
+        const val ENC_PREFIX = "enc:v1:"
+    }
+}
+
+private object KeystoreSecretCipher {
+    private const val KEYSTORE = "AndroidKeyStore"
+    private const val ALIAS = "tvfreedom_secret_prefs_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private const val IV_BYTES = 12
+    private const val TAG_BITS = 128
+
+    @Synchronized
+    private fun getOrCreateKey(): SecretKey {
+        val ks = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        gen.init(
+            KeyGenParameterSpec.Builder(
+                ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return gen.generateKey()
+    }
+
+    fun encrypt(plaintext: String): String? = runCatching {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        val ct = cipher.doFinal(plaintext.encodeToByteArray())
+        val combined = ByteArray(iv.size + ct.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ct, 0, combined, iv.size, ct.size)
+        Base64.encodeToString(combined, Base64.NO_WRAP)
+    }.getOrNull()
+
+    fun decrypt(encoded: String): String? = runCatching {
+        val combined = Base64.decode(encoded, Base64.NO_WRAP)
+        if (combined.size <= IV_BYTES) return null
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            getOrCreateKey(),
+            GCMParameterSpec(TAG_BITS, combined, 0, IV_BYTES),
+        )
+        cipher.doFinal(combined, IV_BYTES, combined.size - IV_BYTES).decodeToString()
+    }.getOrNull()
 }
 
 private class AndroidAssets(private val ctx: Context) : Assets {

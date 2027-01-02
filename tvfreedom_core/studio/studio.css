@@ -12,7 +12,8 @@
   --outline: rgb(255 255 255 / 0.12);
   --primary: #b39dff;
   --on-primary: #07130d;
-  --energy-grad: linear-gradient(135deg, #8b5cf6 0%, #6366f1 55%, #77c6fe 100%);
+  --on-energy: #07130d;
+  --energy-grad: linear-gradient(135deg, #9b7bff 0%, #808cff 55%, #77c6fe 100%);
   --primary-container: rgb(139 92 246 / 0.22);
   --primary-rim: rgb(179 157 255 / 0.36);
   --on-primary-container: #ede9fe;
@@ -37,8 +38,9 @@
   --ink-muted: #4a5568;
   --outline: rgb(20 32 72 / 0.11);
   --primary: #5b3fd6;
-  --on-primary: #07130d;
-  --energy-grad: linear-gradient(135deg, #8b5cf6 0%, #6366f1 55%, #77c6fe 100%);
+  --on-primary: #ffffff;
+  --on-energy: #07130d;
+  --energy-grad: linear-gradient(135deg, #9b7bff 0%, #808cff 55%, #77c6fe 100%);
   --primary-container: rgb(139 92 246 / 0.11);
   --primary-rim: rgb(139 92 246 / 0.32);
   --on-primary-container: #3b1d99;
@@ -76,7 +78,7 @@ header {
 .mark {
   flex: none;
   width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
-  background: var(--energy-grad); color: var(--on-primary); font-weight: 800;
+  background: var(--energy-grad); color: var(--on-energy); font-weight: 800;
   box-shadow: 0 6px 20px -6px rgb(139 92 246 / 0.55);
 }
 h1 { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.025em; }
@@ -124,7 +126,7 @@ button {
 button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .btn-primary {
-  background: var(--energy-grad); color: var(--on-primary); font-weight: 700;
+  background: var(--energy-grad); color: var(--on-energy); font-weight: 700;
   border-color: rgb(255 255 255 / 0.28); padding: 13px 24px; border-radius: 999px; flex: 1 1 auto;
   box-shadow: 0 6px 22px -6px rgb(139 92 246 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.35);
 }

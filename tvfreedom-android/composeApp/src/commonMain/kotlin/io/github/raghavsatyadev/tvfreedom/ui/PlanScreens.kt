@@ -17,7 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.raghavsatyadev.appkit.energy.EnergyCheckbox
 import io.github.raghavsatyadev.appkit.energy.EnergyGhostButton
@@ -26,7 +29,9 @@ import io.github.raghavsatyadev.appkit.energy.EnergyIconButton
 import io.github.raghavsatyadev.appkit.energy.EnergySwitch
 import io.github.raghavsatyadev.appkit.energy.isDarkEnergy
 import io.github.raghavsatyadev.tvfreedom.core.Breakage
+import io.github.raghavsatyadev.tvfreedom.core.DISABLE
 import io.github.raghavsatyadev.tvfreedom.core.Plan
+import io.github.raghavsatyadev.tvfreedom.core.Removal
 import io.github.raghavsatyadev.tvfreedom.core.UNINSTALL
 
 /** The plan: how many things go, in groups with per-app ticks and breakage warnings, and one main button. */
@@ -166,7 +171,15 @@ private fun LazyListScope.group(vm: TvFreedomViewModel, plan: Plan, phase: Int) 
                 hue = if (on) EnergyHue.Violet else null,
                 glow = 0.25f,
                 supportingContent = { Text(if (ticked == rows.size) "${rows.size}" else "$ticked of ${rows.size}") },
-                trailingContent = { EnergySwitch(checked = on, onCheckedChange = { vm.togglePhase(phase) }, enabled = !vm.state.busy) },
+                trailingContent = {
+                    val phaseLabel = groupTitle(phase)
+                    EnergySwitch(
+                        checked = on,
+                        onCheckedChange = { vm.togglePhase(phase) },
+                        enabled = !vm.state.busy,
+                        modifier = Modifier.semantics { contentDescription = "Enable $phaseLabel" },
+                    )
+                },
             ) { Text(groupTitle(phase)) }
             if (open) rows.forEachIndexed { i, r ->
                 val checked = r.pkg !in skipped
@@ -266,39 +279,117 @@ private fun LazyListScope.moreRows(vm: TvFreedomViewModel) {
 /** A run in progress (apply, restore, restart) and how it ended. */
 @Composable
 fun RunScreen(vm: TvFreedomViewModel) {
-    val s = vm.state
+    RunContent(
+        state = vm.state,
+        readBytes = vm::readBytes,
+        onDone = { vm.go(Screen.TV) },
+        onRestore = vm::openRestore,
+    )
+}
+
+/** Stateless, previewable Run / Outcome screen. */
+@Composable
+fun RunContent(
+    state: UiState,
+    readBytes: (okio.Path) -> ByteArray? = { null },
+    onDone: () -> Unit = {},
+    onRestore: () -> Unit = {},
+) {
     var showLog by rememberSaveable { mutableStateOf(false) }
-    val outcome = s.outcome
+    val outcome = state.outcome
     val stageHue = when {
-        s.busy -> EnergyHue.Cobalt
+        state.busy -> EnergyHue.Cobalt
         outcome?.ok == true -> EnergyHue.Emerald
         outcome?.ok == false -> EnergyHue.Coral
         else -> EnergyHue.Violet
     }
     Page(
-        title = if (s.busy) "Working" else outcome?.headline ?: "Done",
-        state = s,
-        onBack = { vm.go(Screen.TV) }.takeIf { !s.busy },
+        title = if (state.busy) "Working" else outcome?.headline ?: "Done",
+        state = state,
+        onBack = onDone.takeIf { !state.busy },
         stageHue = stageHue,
     ) {
-        if (s.busy) item(key = "keep_open") {
+        if (state.busy) item(key = "keep_open") {
             Text(
                 "Keep this app open.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (s.runSteps.isNotEmpty()) {
-            val failed = s.runPhase.takeIf { !s.busy && outcome?.ok == false }
-            stepList(s.runSteps, now = s.runPhase.takeIf { s.busy }, done = s.runDone, failed = failed)
+        if (state.runSteps.isNotEmpty()) {
+            val failed = state.runPhase.takeIf { !state.busy && outcome?.ok == false }
+            stepList(state.runSteps, now = state.runPhase.takeIf { state.busy }, done = state.runDone, failed = failed)
         }
-        if (outcome != null && !s.busy) {
+        if (outcome != null && !state.busy) {
             item(key = "outcome") { OutcomeView(outcome.ok, outcome.headline, outcome.body) }
             outcome.ramAfter?.let { after -> item(key = "ram") { RamCard(outcome.ramBefore, after) } }
-            outcome.screen?.let { file -> item(key = "shot") { TvScreenshot(remember(file) { vm.readBytes(file) }) } }
-            item(key = "done") { MainAction("Done", Icons.Done, hue = if (outcome.ok) EnergyHue.Emerald else EnergyHue.Violet) { vm.go(Screen.TV) } }
-            if (!outcome.ok) item(key = "restore") { SecondAction("Restore", Icons.History, modifier = Modifier.fillMaxWidth(), onClick = vm::openRestore) }
+            outcome.screen?.let { file -> item(key = "shot") { TvScreenshot(remember(file) { readBytes(file) }) } }
+            item(key = "done") { MainAction("Done", Icons.Done, hue = if (outcome.ok) EnergyHue.Emerald else EnergyHue.Violet, onClick = onDone) }
+            if (!outcome.ok) item(key = "restore") { SecondAction("Restore", Icons.History, modifier = Modifier.fillMaxWidth(), onClick = onRestore) }
         }
-        details(s.log, showLog) { showLog = !showLog }
+        details(state.log, showLog) { showLog = !showLog }
+    }
+}
+
+@Composable
+private fun PlanSummaryPreviewContent() {
+    val samplePlan = Plan(
+        info = PREVIEW_INFO,
+        remove = listOf(
+            Removal("com.mitv.tvhome.mitvplus", DISABLE, 1, "ad service", "community"),
+            Removal("com.xiaomi.mipicks", DISABLE, 2, "bloat store", "community"),
+        ),
+        kept = mapOf("com.netflix.ninja" to "streaming"),
+        conflicts = emptyList(),
+        alreadyOff = emptyList(),
+        unanswered = emptyList(),
+    )
+    Page(
+        title = "Plan",
+        state = UiState(info = PREVIEW_INFO, plan = samplePlan, phases = setOf(1, 2)),
+        subtitle = "${PREVIEW_INFO.brand} ${PREVIEW_INFO.model}",
+        onBack = {},
+        bottomBar = { MainAction("Clean", Icons.Clean, onClick = {}) },
+    ) {
+        item(key = "count") { Headline(samplePlan, count = 2, skipped = emptySet()) }
+        stepList(plainSteps(samplePlan, draft = null, phases = listOf(1, 2), hasLogo = false))
+    }
+}
+
+@Preview(name = "Plan dark", showBackground = true)
+@Composable
+private fun PlanDarkPreview() {
+    TvFreedomTheme(darkTheme = true) { PlanSummaryPreviewContent() }
+}
+
+@Preview(name = "Plan light", showBackground = true)
+@Composable
+private fun PlanLightPreview() {
+    TvFreedomTheme(darkTheme = false) { PlanSummaryPreviewContent() }
+}
+
+@Preview(name = "Run outcome dark", showBackground = true)
+@Composable
+private fun RunOutcomeDarkPreview() {
+    TvFreedomTheme(darkTheme = true) {
+        RunContent(
+            state = UiState(
+                info = PREVIEW_INFO,
+                outcome = Outcome(true, "TV cleaned", "Turned off 18 ad & bloat apps.", ramBefore = 620, ramAfter = 940),
+            ),
+        )
+    }
+}
+
+@Preview(name = "Run outcome light", showBackground = true)
+@Composable
+private fun RunOutcomeLightPreview() {
+    TvFreedomTheme(darkTheme = false) {
+        RunContent(
+            state = UiState(
+                info = PREVIEW_INFO,
+                outcome = Outcome(true, "TV cleaned", "Turned off 18 ad & bloat apps.", ramBefore = 620, ramAfter = 940),
+            ),
+        )
     }
 }
